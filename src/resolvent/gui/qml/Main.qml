@@ -16,6 +16,21 @@ Window {
     minimumWidth: 480; minimumHeight: 400
     visible: false
     onClosing: keeper.save()
+    // Keyboard use: when Tab moves to a control outside the visible part of a page, scroll it into view.
+    onActiveFocusItemChanged: {
+        var item = activeFocusItem
+        if (!item) return
+        for (var p = item.parent; p; p = p.parent) {
+            if (p.contentY !== undefined && p.contentHeight !== undefined && p.height > 0 && p.contentHeight > p.height) {
+                var r = item.mapToItem(p.contentItem, 0, 0)
+                var margin = 16
+                if (r.y < p.contentY + margin) p.contentY = Math.max(0, r.y - margin)
+                else if (r.y + item.height > p.contentY + p.height - margin)
+                    p.contentY = Math.min(p.contentHeight - p.height, r.y + item.height - p.height + margin)
+                return
+            }
+        }
+    }
     color: theme.mica ? "transparent" : theme.c.canvas
     // Colors for the built-in controls (tooltips, scroll bars, the busy circle).
     palette.window: theme.c.solid

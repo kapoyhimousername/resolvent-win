@@ -40,7 +40,9 @@ Item {
         hoverEnabled: true
         onClicked: { pg.open(modelData.run_id); chosen() }
         Accessible.name: modelData.run_id
-        background: Rectangle { radius: 6; color: pg.selected === parent.modelData.run_id ? theme.c.accBg : (parent.hovered ? theme.c.track : "transparent") }
+        focusPolicy: Qt.StrongFocus
+        background: Rectangle { radius: 6; color: pg.selected === parent.modelData.run_id ? theme.c.accBg : (parent.hovered ? theme.c.track : "transparent")
+                                FocusRing { control: parent.parent; round: 6 } }
         contentItem: ColumnLayout {
             spacing: 2
             Clip { text: pg.runName(parent.parent.modelData)
@@ -244,7 +246,7 @@ Item {
                     visible: !!pg.summary && pg.summary.devices.length > 0
                     Layout.fillWidth: true
                     Heading { eyebrow: "Your devices"; title: "What to set"
-                              helpBody: "Each device card uses only the protocols that device supports. A change is worth making only when the same picks win across four Standard tests: two at peak and two off-peak, on two days." }
+                              helpBody: "Each device card uses only the protocols that device supports. A change is worth making only when the same picks win across four Standard or Thorough tests: two at peak and two off-peak, on two days (see Decide)." }
                     Repeater {
                         model: pg.summary ? pg.summary.devices : []
                         delegate: ColumnLayout {

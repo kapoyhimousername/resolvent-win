@@ -35,10 +35,7 @@ AbstractButton {
         border.color: b.accent ? "transparent" : theme.c.stroke2
         border.width: 1
         opacity: b.enabled ? 1 : 0.45
-        Rectangle {
-            anchors.fill: parent; anchors.margins: -3; radius: 6; color: "transparent"
-            border.color: theme.c.acc; border.width: 2; visible: b.visualFocus
-        }
+        FocusRing { control: b; round: 4 }
     }
     contentItem: Item {
         RowLayout {

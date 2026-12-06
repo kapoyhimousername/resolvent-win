@@ -15,6 +15,7 @@ AbstractButton {
     onClicked: flip()
     implicitHeight: Math.max(58, contentItem.implicitHeight + 16)
     hoverEnabled: true
+    focusPolicy: Qt.StrongFocus     // reachable with Tab, activated with Space
     Accessible.role: Accessible.CheckBox
     Accessible.name: resolver.name || ""
     Accessible.checked: on
@@ -24,6 +25,7 @@ AbstractButton {
         radius: 6
         color: r.on ? theme.c.solid : (r.hovered ? theme.c.card : theme.c.card2)
         border.color: r.on ? theme.c.acc : theme.c.stroke
+        FocusRing { control: r; round: 6 }
     }
     contentItem: RowLayout {
         spacing: 10

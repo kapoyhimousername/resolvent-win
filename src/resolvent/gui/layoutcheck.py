@@ -114,7 +114,10 @@ def check(root: QQuickItem, label: str = "") -> tuple[list[str], int]:
             if not _in_flickable(item) and (r.right() > win_w + 1 or r.bottom() > win_h + 1):
                 problems.append(f"{label}: image runs past the window: {src}")
             continue
-        if (item.inherits("QQuickRectangle") or item.inherits("QQuickControl")) and _visible(item) and item.width() > 0:
+        # A focus ring sits 3 px outside its control on purpose, so it is not a box that runs out.
+        is_ring = item.metaObject().className().startswith("FocusRing")
+        if (item.inherits("QQuickRectangle") or item.inherits("QQuickControl")) and _visible(item) and item.width() > 0 \
+                and not is_ring:
             # A chip, tag, button or panel must stay inside the box it sits in (outside scrolling areas, and
             # unless that box clips its content on purpose, like a progress bar).
             outer = _box(item)
@@ -231,6 +234,40 @@ def missing_icons() -> list[str]:
     return sorted(out)
 
 
+def keyboard_walk(app: Any, main: Any, pages: tuple[str, ...] = ("test", "results", "settings", "about"),
+                  size: tuple[int, int] = (760, 600)) -> list[str]:
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QKeyEvent
+
+    out: list[str] = []
+    main.resize(*size)
+    for page in pages:
+        main.window.setProperty("page", page)
+        _wait(app, 0.8)
+        seen: list[Any] = []
+        for _ in range(120):
+            app.sendEvent(main.window, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Tab, Qt.KeyboardModifier.NoModifier))
+            app.sendEvent(main.window, QKeyEvent(QEvent.Type.KeyRelease, Qt.Key.Key_Tab, Qt.KeyboardModifier.NoModifier))
+            _wait(app, 0.03)
+            f = main.window.activeFocusItem()
+            if f is None:
+                out.append(f"keyboard {page}: Tab left no control with focus")
+                break
+            if any(f is x for x in seen):
+                break                              # went all the way round
+            seen.append(f)
+            name = str(f.property("text") or f.property("title") or f.metaObject().className().split("_QML")[0])
+            ring = any(x.metaObject().className().startswith("FocusRing") and x.isVisible() for x in walk(f))
+            if f.inherits("QQuickAbstractButton") and not ring:
+                out.append(f"keyboard {page}: {name[:40]!r} has focus but shows no focus ring")
+            r = f.mapRectToItem(main.window.contentItem(), f.boundingRect())
+            if r.bottom() > main.height() + 1 or r.top() < -1:
+                out.append(f"keyboard {page}: {name[:40]!r} has focus but is outside the window (not scrolled to)")
+        if len(seen) < 3:
+            out.append(f"keyboard {page}: Tab reached only {len(seen)} controls")
+    return list(dict.fromkeys(out))
+
+
 def find(main: Any, name: str) -> QObject | None:
     """The QML item with this objectName (QML items are found by walking the visual tree)."""
     for item in walk(main.window.contentItem()):
@@ -317,6 +354,9 @@ def run(out_path: str | None = None, wait_s: float = 60.0) -> int:
     _wait(app, 0.3)
     problems, elided = sweep(app, main, pages=("test", "results", "settings", "about"))
     problems = list(dict.fromkeys(problems0)) + problems
+    # Keyboard: Tab must reach every control on each page, and each one must scroll into view with its
+    # focus ring showing.
+    problems += keyboard_walk(app, main)
     # The Test page with each kind of network (made up), so every card and tag is checked.
     if os.environ.get("RESOLVENT_SAMPLE_RUNS"):
         from resolvent.gui import sampledata

@@ -75,7 +75,7 @@ ScrollView {
                 eyebrow: "Current network"
                 title: pg.net ? pg.net.name : "Reading the network"
                 helpTitle: "How Resolvent recognizes networks"
-                helpBody: "Resolvent reads the network when it starts and whenever Windows reports a change. It recognizes a network by its router and its internet provider, so results from the same network line up across tests."
+                helpBody: "Resolvent reads the network when it starts and whenever Windows reports a change. It recognizes a network by its router's hardware (MAC) address and its internet provider, never by the router's address alone, so results from the same network line up across tests even when two networks use the same addresses."
             }
             Flow {
                 Layout.fillWidth: true
@@ -207,9 +207,11 @@ ScrollView {
                         Accessible.name: modelData.title
                         ToolTip.visible: hovered; ToolTip.delay: 500; ToolTip.text: modelData.description
                         onClicked: { pg.profile = modelData.name; pg.refresh() }
+                        focusPolicy: Qt.StrongFocus
                         background: Rectangle {
                             radius: 8; color: pb.on ? theme.c.solid : theme.c.card2
                             border.color: pb.on ? theme.c.acc : theme.c.stroke; border.width: pb.on ? 2 : 1
+                            FocusRing { control: pb; round: 8 }
                         }
                         contentItem: ColumnLayout {
                             spacing: 2
@@ -274,7 +276,7 @@ ScrollView {
                 helpBody: "Each resolver is tested over every protocol it offers from the ones you picked above. \"This network's DNS\" is the line to beat: it is what your devices use when nothing else is set."
             }
             BtnRow {
-                Btn { text: "Select the defaults"; tip: "Pick the 12 recommended resolvers"; onClicked: { pg.picked = pg.cat.resolvers.filter(function (r) { return r["default"] }).map(function (r) { return r.id }); pg.refresh() } }
+                Btn { text: "Select the defaults"; tip: "Pick the recommended resolvers"; onClicked: { pg.picked = pg.cat.resolvers.filter(function (r) { return r["default"] }).map(function (r) { return r.id }); pg.refresh() } }
                 Btn { text: "Select none"; tip: "Clear the list"; onClicked: { pg.picked = []; pg.refresh() } }
             }
             GridLayout {

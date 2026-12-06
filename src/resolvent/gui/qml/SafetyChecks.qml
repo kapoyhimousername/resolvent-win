@@ -81,6 +81,7 @@ Item {
             Rectangle { visible: sc.cur.red; anchors.fill: parent; radius: 8; color: theme.c.redBg }
         }
         contentItem: ColumnLayout {
+          objectName: "safetyDialog"     // for the UI test: the dialog's own buttons, not the page's behind it
           spacing: 12
           Flickable {
             id: bodyScroll
@@ -148,7 +149,7 @@ Item {
                 id: confirmBox
                 Layout.fillWidth: true
                 title: sc.cur.confirm
-                tip: "Tick this after you checked it yourself. Continue stays off until you do."
+                tip: "Tick this box after you check it yourself. Continue stays off until you do."
                 onFlip: on = !on
             }
             Para { visible: sc.error !== ""; text: sc.error; color: theme.c.red }

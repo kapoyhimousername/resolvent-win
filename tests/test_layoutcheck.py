@@ -161,3 +161,55 @@ def test_snap_zones_include_the_minimum_and_halves():
     assert all(w >= 480 and h >= 400 for w, h in sizes)
     assert (480, 460) in sizes        # half of 1920 x 1080 at 200%: 480 x (540 - 48 taskbar - 32 title bar)
     assert any(w == 1280 for w, _ in layoutcheck.zones(1.5))  # 1920 at 150% maximized
+
+
+def test_keyboard_walk_catches_a_missing_ring_and_a_control_out_of_view(app, tmp_path):
+    qml_dir = os.path.join(os.path.dirname(layoutcheck.__file__), "qml")
+    parts = QUrl.fromLocalFile(os.path.join(qml_dir, "parts")).toString()
+    qml = tmp_path / "scene.qml"
+    qml.write_text(
+        f"import QtQuick\nimport QtQuick.Controls\nimport '{parts}'\n"
+        "Rectangle { width: 300; height: 200\n"
+        " property var theme: QtObject { property var c: ({acc: 'blue'}) }\n"
+        " Flickable { anchors.fill: parent; contentHeight: 900\n"
+        "  AbstractButton { y: 10; width: 100; height: 30; focusPolicy: Qt.StrongFocus; text: 'with ring'\n"
+        "   background: Rectangle { FocusRing { control: parent.parent } } }\n"
+        "  AbstractButton { y: 60; width: 100; height: 30; focusPolicy: Qt.StrongFocus; text: 'no ring' }\n"
+        "  AbstractButton { y: 700; width: 100; height: 30; focusPolicy: Qt.StrongFocus; text: 'far down'\n"
+        "   background: Rectangle { FocusRing { control: parent.parent } } } } }\n")
+    view = QQuickView()
+    view.setSource(QUrl.fromLocalFile(str(qml)))
+    assert not view.errors(), view.errors()
+    view.show()
+    view.requestActivate()
+    layoutcheck._wait(app, 0.4)
+    problems = _walk_with_view(app, view)
+    assert any("'no ring' has focus but shows no focus ring" in p for p in problems), problems
+    assert any("'far down' has focus but is outside the window" in p for p in problems), problems
+
+
+def _walk_with_view(app, view):
+    """keyboard_walk with a plain QQuickView standing in for the main window."""
+    from types import SimpleNamespace
+
+    class Win:
+        def setProperty(self, *a):
+            pass
+
+        def contentItem(self):
+            return view.contentItem()
+
+        def activeFocusItem(self):
+            return view.activeFocusItem()
+
+    real_send = app.sendEvent
+
+    class App:
+        def sendEvent(self, _target, ev):
+            return real_send(view, ev)
+
+        def processEvents(self):
+            app.processEvents()
+
+    main = SimpleNamespace(window=Win(), resize=lambda w, h: None, height=lambda: view.height())
+    return layoutcheck.keyboard_walk(App(), main, pages=("x",))

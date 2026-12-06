@@ -10,6 +10,7 @@ AbstractButton {
     property bool compact: false
     implicitHeight: Math.max(40, contentItem.implicitHeight + 16)
     hoverEnabled: true
+    focusPolicy: Qt.StrongFocus     // reachable with Tab, activated with Space
     Accessible.name: text
     ToolTip.visible: compact && hovered
     ToolTip.text: text
@@ -18,6 +19,7 @@ AbstractButton {
         color: n.current ? theme.c.accBg : n.hovered ? theme.c.track : "transparent"
         Rectangle { visible: n.current; width: 3; height: 16; radius: 2; color: theme.c.acc
                     anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter }
+        FocusRing { control: n; round: 4 }
     }
     contentItem: RowLayout {
         spacing: 12

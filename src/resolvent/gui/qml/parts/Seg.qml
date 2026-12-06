@@ -30,6 +30,7 @@ Flow {
             implicitWidth: Math.ceil(tm.advanceWidth) + 28
             implicitHeight: Math.max(32, Math.ceil(tm.height) + 14)
             hoverEnabled: true
+            focusPolicy: Qt.StrongFocus     // reachable with Tab, activated with Space
             Accessible.role: Accessible.RadioButton
             Accessible.name: modelData.name
             Accessible.checked: on
@@ -39,6 +40,7 @@ Flow {
                 radius: 6
                 color: sb.on ? theme.c.accBg : (sb.hovered ? theme.c.track : "transparent")
                 border.color: sb.on ? theme.c.acc : theme.c.stroke
+                FocusRing { control: sb; round: 6 }
             }
             contentItem: Text {
                 text: sb.modelData.name; color: sb.on ? theme.c.acc : theme.c.tx

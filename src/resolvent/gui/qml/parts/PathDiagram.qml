@@ -12,7 +12,7 @@ GridLayout {
     columns: narrow ? 1 : Math.max(1, nodes.length * 2 - 1)
     columnSpacing: 0; rowSpacing: 0
     Repeater {
-        model: path.nodes.length * 2 - 1
+        model: Math.max(0, path.nodes.length * 2 - 1)
         delegate: Item {
             id: cell
             required property int index

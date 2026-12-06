@@ -35,7 +35,7 @@ The Test page has, from top to bottom, everything you need to set up one test.
 
 ### Current network
 
-The first card names the network and shows its tags: the connection type (Wi-Fi, cable, or mobile data), the internet provider, whether IPv6 works, and the nearest Cloudflare site.
+The first card names the network, shows whether IPv6 works and the nearest Cloudflare site, and draws the path a DNS query takes: this PC and its connection (Wi-Fi, cable, or mobile data), the router (its address and hardware address), the internet provider, and the DNS servers the network hands out. Hover over a box for what it means.
 
 - **Scan again** reads the network again. Resolvent also notices by itself when Windows reports a change, for example when you switch Wi-Fi networks.
 - **Edit this network** opens a dialog with three settings:
@@ -43,13 +43,13 @@ The first card names the network and shows its tags: the connection type (Wi-Fi,
   - **Type:** "Home or office", or "Mobile data". Mobile data tests run at a lighter pace, and the card shows how much data the chosen test uses.
   - **Peak hours:** when most people on your provider are online. The default is 7 pm to 11 pm. Resolvent uses these hours to sort tests into peak and off-peak for the decision (section 6).
 
-Resolvent recognizes a network by its router and its internet provider, so a name you give is kept the next time you connect.
+Resolvent recognizes a network by its router's hardware (MAC) address and its internet provider, so a name you give is kept the next time you connect. It never goes by the router's address alone: two networks can use the same addresses (for example 192.168.254.1 on both the PLDT Deco and the Converge Flint 2) and still stay apart.
 
-**The Converge network with the Flint 2 router is locked.** The card says so, and testing stays off there. Its DNS is tested with the Linux tool on the ThinkBook instead. Every other network can be tested.
+**The Converge network with the Flint 2 router is locked.** The card says so, and testing stays off there. Its DNS is tested with the Linux tool on the ThinkBook instead. Every other network can be tested. In the rare case that Windows could not read the router's hardware address and the provider lookup also failed, a network at the Flint 2's address stays locked too, because Resolvent cannot tell the two apart. **Scan again** after a moment usually fixes that.
 
 ### DNS on this PC
 
-If you typed DNS servers into Windows (Settings > Network & internet > your network > DNS server assignment), this card says which ones Windows uses, and which ones the network hands out.
+If you typed DNS servers into Windows (Settings > Network & internet > your network > DNS server assignment), this card says which ones Windows uses, and which ones the network hands out. A router often hands out its own address, but it can be set to hand out other servers instead, and then those are what your devices use.
 
 Resolvent sends every test query straight to each resolver, so your Windows DNS setting does not change any result. The servers the network hands out are tested as **This network's DNS**, because that is what your other devices use. For example, on a Deco that hands out AdGuard DNS (94.140.14.49 and 94.140.14.59), "This network's DNS" means those two servers, even on a PC where you typed 8.8.4.4 and 1.1.1.1.
 
@@ -130,7 +130,7 @@ Resolvent pings your router once a second during the test. When the ping jumps (
 
 **Stop the test** ends the test early. The results then cover what was measured.
 
-When the test ends, the page says so, with **Open the results**. **If you turned off web protection, turn it on again now.**
+When the test ends, the page says so, with **Open the results**. If you were working in another window, Resolvent's taskbar button flashes. While a test runs, the taskbar button also shows its progress. **If you turned off web protection, turn it on again now.**
 
 ## 6. Results
 
@@ -147,7 +147,10 @@ On the left (or at the top on a narrow window) is the list of your tests, newest
 - **What to set** gives one card per device: this PC (Windows DNS settings), the TP-Link Deco XE75 Pro, the ASUS ZenWiFi BT8, Android Private DNS (one DoT name), and an iPhone encrypted DNS profile (one DoH server). Each card uses only the protocols that device supports. When a device takes two or more servers, the card offers two choices:
   - **Different companies** (the default): if one company has an outage, the other still answers.
   - **Same company**: the best company's servers only. They send you to the same content servers whichever one answers, so streaming and downloads behave the same, but one outage takes them all down.
+- **Open the report** opens the test as one page in your browser, to read, print, or send. It follows the browser's light or dark mode.
 - **Open the test folder** opens the test's files (section 8).
+
+While a test is shown, the window's title names it, for example "PLDT Deco, 3 Dec 20:15 - Resolvent".
 
 ### Compare
 
@@ -211,6 +214,7 @@ Each test folder holds:
 | `summary.json` | The analysis: scores, ranges, ranking, device picks, and local conditions |
 | `results.csv` | One row per resolver address and protocol, for spreadsheets |
 | `summary.txt` | The results as plain text |
+| `report.html` | The results as one page for a browser |
 
 The settings folder holds only your changes. The built-in lists ship inside the app, so an update can improve them without overwriting your changes.
 

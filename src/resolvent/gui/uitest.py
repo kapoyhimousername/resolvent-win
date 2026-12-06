@@ -29,9 +29,10 @@ def need(main: Any, name: str) -> Any:
     return item
 
 
-def _buttons(main: Any, text: str) -> list[QObject]:
+def _buttons(main: Any, text: str, within: Any = None) -> list[QObject]:
+    """Visible buttons and chips with this text, inside `within` (an item) or anywhere in the window."""
     out = []
-    for item in walk(main.window.contentItem()):
+    for item in walk(within if within is not None else main.window.contentItem()):
         name = item.metaObject().className()
         if (name.startswith("Btn_QMLTYPE") or name.startswith("CheckChip_QMLTYPE")) and item.isVisible():
             if str(item.property("text") or item.property("title") or "") == text:
@@ -39,11 +40,11 @@ def _buttons(main: Any, text: str) -> list[QObject]:
     return out
 
 
-def _click(app: Any, main: Any, text: str, wait_s: float = 10.0) -> bool:
+def _click(app: Any, main: Any, text: str, wait_s: float = 10.0, within: Any = None) -> bool:
     """Click the visible, enabled button or chip with this text. Waits for it to appear and be enabled."""
     end = time.time() + wait_s
     while time.time() < end:
-        for b in _buttons(main, text):
+        for b in _buttons(main, text, within):
             if b.property("enabled"):
                 QMetaObject.invokeMethod(b, "click")
                 _wait(app, 0.3)
@@ -111,14 +112,16 @@ def run(out_path: str | None = None) -> int:
          _until(app, lambda: checks.property("report") is not None and not checks.property("checking"), 60))
     confirms = ["Web protection is off, or my antivirus has none", "No VPN is connected",
                 "No ad blocker or filter is running on this PC", "No DNS app is running"]
+    dialog = need(main, "safetyDialog")
     for i, confirm in enumerate(confirms):
         nxt = "Continue" if i < 3 else "Start the test"
-        locked_before = not any(b.property("enabled") for b in _buttons(main, nxt))
+        locked_before = not any(b.property("enabled") for b in _buttons(main, nxt, dialog))
         step(f"safety check {i + 1}: {nxt} is off until the box is ticked", locked_before)
-        if not step(f"safety check {i + 1}: tick the box", _click(app, main, confirm)):
+        if not step(f"safety check {i + 1}: tick the box", _click(app, main, confirm, within=dialog)):
             return finish()
-        if not step(f"safety check {i + 1}: {nxt}", _click(app, main, nxt, 20),
-                    "Continue stayed off (HTTPS interception found?)" if i == 0 else ""):
+        ok = _click(app, main, nxt, 20, within=dialog)
+        if not step(f"safety check {i + 1}: {nxt}", ok,
+                    "" if ok else "Continue stayed off (HTTPS interception found?)" if i == 0 else "the button stayed off"):
             return finish()
 
     running = need(main, "runningPage")

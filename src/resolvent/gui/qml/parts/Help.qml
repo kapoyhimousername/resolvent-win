@@ -9,6 +9,7 @@ AbstractButton {
     property string body: ""
     implicitWidth: Math.max(24, Math.round(12 * theme.text) + 12); implicitHeight: implicitWidth
     hoverEnabled: true
+    focusPolicy: Qt.StrongFocus     // reachable with Tab, activated with Space
     Accessible.name: "Help: " + title
     ToolTip.visible: hovered && !tipPop.visible
     ToolTip.delay: 500
@@ -16,6 +17,7 @@ AbstractButton {
     background: Rectangle {
         radius: width / 2; color: h.hovered ? theme.c.accBg : "transparent"
         border.color: theme.c.stroke2; border.width: 1
+        FocusRing { control: h; round: 12 }
     }
     contentItem: Text { text: "?"; color: theme.c.tx2; font.pixelSize: Math.round(12 * theme.text); font.weight: Font.Bold
                         horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
