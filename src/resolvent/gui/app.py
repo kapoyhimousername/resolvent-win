@@ -80,6 +80,15 @@ def _keeper_class():
     return GeometryKeeper
 
 
+def _relay_class():
+    from PySide6.QtCore import QObject, Signal
+
+    class SettingRelay(QObject):
+        changed = Signal(str)
+
+    return SettingRelay
+
+
 def GeometryKeeper(parent):  # noqa: N802 - built lazily so importing this module needs no Qt
     return _keeper_class()(parent)
 
@@ -124,6 +133,11 @@ class MainWindow:
         theme: Any = self.theme
         self.theme.set_mica(winfx.apply(self.window, bool(theme.dark)))
         self.theme.changed.connect(lambda: winfx.set_dark_title_bar(self.window, bool(theme.dark)))
+        # Follow changes to the text size and to transparency effects made in Settings while the window is
+        # open. Windows wakes a background thread, and the signal carries the change to the window's thread.
+        self._settings_relay = _relay_class()(self.engine)
+        self._settings_relay.changed.connect(self._windows_setting_changed)
+        winfx.watch_user_keys([winfx.ACCESSIBILITY_KEY, winfx.PERSONALIZE_KEY], self._settings_relay.changed.emit)
         if start_engine:
             self.backend.start()
 
@@ -142,6 +156,15 @@ class MainWindow:
             if any(sc.availableGeometry().intersects(title_bar) for sc in QGuiApplication.screens()):
                 self.window.setPosition(x, y)
         self.maximized = bool(ui.get("maximized", False))
+
+    def _windows_setting_changed(self, key: str) -> None:
+        from resolvent.gui import winfx
+
+        theme: Any = self.theme
+        if key == winfx.ACCESSIBILITY_KEY:
+            self.theme.reload_text()
+        else:
+            self.theme.set_mica(winfx.apply(self.window, bool(theme.dark)))
 
     # The self-test and the tests talk to the window through these.
     def show(self) -> None:

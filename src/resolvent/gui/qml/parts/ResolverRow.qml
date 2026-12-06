@@ -41,7 +41,7 @@ AbstractButton {
             Layout.fillWidth: true
             Layout.rightMargin: r.roomy ? 0 : 8
             Text { text: r.resolver.name || ""; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold
-                   Layout.fillWidth: true; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
+                   Layout.fillWidth: true; wrapMode: Text.Wrap; maximumLineCount: 4; elide: Text.ElideRight }
             Text {
                 Layout.fillWidth: true; wrapMode: Text.Wrap
                 color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text)

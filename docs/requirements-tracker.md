@@ -33,7 +33,7 @@ Last checked: 6 December 2026, during Stage 1. The engine's share of each "In pr
 | R14 | Buttons that open the matching Windows settings: power, sleep, Windows Update, Wi-Fi, adapter DNS, VPN, Windows Security, Task Manager | 2 | In progress |
 | R15 | All text follows the writing style rules in the plan (complete sentences, no LLM patterns) | 1, 2 | In progress |
 | R16 | No text overflow at any size. Automated layout checks at 100% to 200% scaling and many window widths (the mockup's DoH3 chip fault) | 2 | In progress |
-| R17 | Presentable in every Snap Layout zone and at any size the user drags to. Minimum 480 x 400 (was 640 x 560, see the Stage 2 notes), collapsing sidebar, remembered position | 2 | In progress |
+| R17 | Presentable in every Snap Layout zone and at any size the user drags to. Minimum 480 x 400 (approved 7 December 2026, was 640 x 560), collapsing sidebar, remembered position | 2 | In progress |
 | R18 | Better than the old Ultimate DNS Bench, UDB Enterprise Architect, and Resolvent 1.2.0 combined, with every flaw found in the review fixed | 1, 2 | In progress |
 
 ## Identity, icon, and brand
@@ -131,3 +131,11 @@ Last checked: 6 December 2026, during Stage 1. The engine's share of each "In pr
 - R16: the layout check also fills the window with made-up data for the parts a fresh install cannot show: four kinds of network, finished tests for Compare and Decide, the network editor, and the resolver dialog. These samples are written only for the check, into its own folder. It also reports chips, tags, and buttons that run out of their box, including sideways out of an area that scrolls up and down.
 - R44: device cards offer "Different companies" (the default) and "Same company" when the device takes two or more servers. Same company takes the best company's servers at different addresses.
 - R20 (taskbar): test progress shows on the taskbar button through ITaskbarList3, and the installed app's self-test sets and clears it once on Windows.
+- R09 and R33, the shared-subnet case: the PLDT Deco and the Converge Flint 2 both use 192.168.254.x. Networks are told apart by the router's hardware (MAC) address and the provider, never by the address alone. Without a MAC, the id adds the DNS servers the network hands out. A network at the Flint 2's address with neither MAC nor provider known stays locked until a scan can tell. A router can hand out specific DNS servers instead of itself, and those are what "This network's DNS" tests. A handed-out server that is also in the list is tested once, under its own name.
+- R13 and accessibility: every control has a tooltip (the layout check fails otherwise), can be reached with Tab, shows a focus ring, and is scrolled into view when it gets focus. The layout check walks each page with Tab.
+- R16: a UI test (`--ui-test`) runs a real test through the window in CI: choices, Start, the four safety checks (each Continue must stay off until ticked), progress, results, Compare, and Decide.
+- R17: Microsoft asks desktop apps to support a minimum width of at most 500 effective pixels for Snap layouts. The approved minimum of 480 x 400 meets that.
+- R11: text size and transparency changes made in Settings apply while the window is open (registry change notices, no polling). The self-test checks that a change wakes the watcher.
+- R24, R25: the window title names the test on the Results page. Each test has report.html and summary.txt, both ending with "Made with Resolvent 2.0.0 by Vince Retutal."
+- R28: the installer shows the brand images, as PNG files at the sizes Inno Setup lists for 100% to 250%. The installer needs Inno Setup 6.5 or later.
+- R17, second QA round: buttons, tags and names in lists wrap onto more lines before they shorten anything, so at 100% to 225% text no label is cut in any Snap zone (the layout check found 1234 shortened texts at 225% text before, 0 after). The Compare table puts each name on its own line in a narrow window. "Import 1.2.0 results" moved from the Results toolbar to the Tests card. The layout check now also fails a label that wraps although its control has room, and text that runs out of the sidebar.

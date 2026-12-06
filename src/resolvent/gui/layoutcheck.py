@@ -42,7 +42,7 @@ def zones(dpr: float) -> list[tuple[int, int]]:
 
 
 SIZES = tuple(zones(1.0))
-ELIDED: set[str] = set()   # every text that was shortened with an ellipsis, for review
+ELIDED: dict[str, str] = {}   # every text that was shortened with an ellipsis, and the first place seen, for review
 NO_WRAP = 0          # Text.NoWrap
 ELIDE_NONE = 3       # Text.ElideNone
 
@@ -66,10 +66,12 @@ def _in_flickable(item: QQuickItem) -> bool:
 
 def _box(item: QQuickItem) -> QQuickItem | None:
     """The nearest ancestor that draws a box: a Rectangle, or a control (button, chip, row), whose
-    background is drawn as a sibling of its content and so is not an ancestor of the text."""
+    background is drawn as a sibling of its content and so is not an ancestor of the text. An area of the
+    window that draws no box of its own but must hold its content (the sidebar) is named "region"."""
     p = item.parentItem()
     while p is not None:
-        if p.inherits("QQuickRectangle") or p.inherits("QQuickControl") or p.inherits("QQuickFlickable"):
+        if p.inherits("QQuickRectangle") or p.inherits("QQuickControl") or p.inherits("QQuickFlickable") \
+                or p.objectName() == "region":
             return p
         p = p.parentItem()
     return None
@@ -135,6 +137,13 @@ def check(root: QQuickItem, label: str = "") -> tuple[list[str], int]:
                                   and str(t.property("text") or "").strip()), item.metaObject().className())
                     problems.append(f"{label}: a box runs out of the box it sits in: {inner[:60]!r}")
         cls = item.metaObject().className()
+        # A button or tag that got all the width it asked for must show its label on one line. A second line
+        # there means the control measured its label too narrow.
+        if (cls.startswith("Btn_QMLTYPE") or cls.startswith("Tag_QMLTYPE")) and _visible(item) \
+                and item.width() >= item.implicitWidth() - 0.5:
+            shown = next((t for t in walk(item) if t.inherits("QQuickText") and str(t.property("text") or "").strip()), None)
+            if shown is not None and int(shown.property("lineCount") or 1) > 1:
+                problems.append(f"{label}: a label wraps although its control has room: {str(shown.property('text'))[:60]!r}")
         if (cls.startswith("Btn_QMLTYPE") or cls.startswith("CheckChip_QMLTYPE")) and _visible(item):
             if not str(item.property("tip") or "").strip():
                 name = str(item.property("text") or item.property("title") or "")
@@ -151,7 +160,7 @@ def check(root: QQuickItem, label: str = "") -> tuple[list[str], int]:
             continue
         if item.property("truncated") and elide != ELIDE_NONE:
             elided += 1
-            ELIDED.add(text[:80])
+            ELIDED.setdefault(text[:80], f"{label}, {item.width():.0f} px wide, {item.property('lineCount')} lines")
             continue
         if wrap == NO_WRAP and elide == ELIDE_NONE and item.implicitWidth() > item.width() + 1:
             problems.append(f"{label}: text is cut off: {text[:60]!r} needs {item.implicitWidth():.0f} px, has {item.width():.0f}")
@@ -202,7 +211,7 @@ def sweep(app: Any, main: Any, pages: tuple[str, ...] = PAGES, sizes: tuple[tupl
             main.window.setProperty("page", page)
             for w, h in sizes:
                 main.resize(w, h)
-                _wait(app, 0.15)
+                _wait(app, 0.4)   # long enough for wrapped text to settle, so a passing size is not measured
                 p, e = check(root, f"{page} {w}x{h} {mode}")
                 problems += p
                 elided += e
@@ -307,6 +316,15 @@ def shoot(app: Any, main: Any, folder: str, name: str, pages: tuple[str, ...] | 
             for w, h in SHOT_SIZES:
                 main.resize(w, h)
                 _wait(app, 0.4)
+                # Start each picture at the top of the page, with no control focused, so the keyboard walk
+                # or an earlier picture does not leave the page scrolled or a focus ring drawn.
+                focused = main.window.activeFocusItem()
+                if focused is not None and focused is not main.window.contentItem():
+                    focused.setFocus(False)
+                for item in walk(main.window.contentItem()):
+                    if item.inherits("QQuickFlickable"):
+                        item.setProperty("contentY", float(item.property("originY") or 0))
+                _wait(app, 0.2)
                 main.window.grabWindow().save(os.path.join(folder, f"{name}{'-' + page if page else ''}-{mode}-{w}x{h}-at{scale}x.png"))
     main.theme.setMode("auto")
 
@@ -464,7 +482,7 @@ def run(out_path: str | None = None, wait_s: float = 60.0) -> int:
     icon_font = ICON_FONT in QFontDatabase.families()
     problems += missing_icons()
     report["icon_font"] = icon_font
-    report.update({"qml_errors": main.errors, "problems": problems, "elided": elided, "elided_texts": sorted(ELIDED),
+    report.update({"qml_errors": main.errors, "problems": problems, "elided": elided, "elided_texts": [f"{t} (first at {ELIDED[t]})" for t in sorted(ELIDED)],
                    "passed": not problems and not main.errors and report["ready"]})
     text = json.dumps(report, indent=1)
     if out_path:

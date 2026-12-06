@@ -172,6 +172,11 @@ def build(cfg: Config, prof: Profile, choices: Choices, *, network_dns: list[str
     units: list[Unit] = []
     skipped: list[Skipped] = []
     picked = set(choices.resolvers)
+    # A router can hand out a server that is also in the list (1.1.1.1, say). Asking it under both names
+    # would only double the load on it, so the network's DNS uses its other servers, and a server that is
+    # only in the list under another name is tested under that name.
+    listed = {(ip, ep.protocol, ep.effective_port()): r.name for r in cfg.resolvers
+              if r.id in picked and r.kind != "network" for ep in r.endpoints for ip in ep.ips}
     for r in cfg.resolvers:
         if r.id not in picked:
             continue
@@ -183,9 +188,15 @@ def build(cfg: Config, prof: Profile, choices: Choices, *, network_dns: list[str
                 continue
             ips = list(ep.ips)
             if r.kind == "network":
-                ips = [ip for ip in network_dns if _usable_dns(ip)]
-                if not ips:
+                usable = [ip for ip in network_dns if _usable_dns(ip)]
+                ips = [ip for ip in usable if (ip, ep.protocol, ep.effective_port()) not in listed]
+                if not usable:
                     skipped.append(Skipped(r.id, r.name, ep.protocol, "Windows lists no DNS server for this network"))
+                    continue
+                if not ips:
+                    twins = ", ".join(f"{ip} ({listed[(ip, ep.protocol, ep.effective_port())]})" for ip in usable)
+                    skipped.append(Skipped(r.id, r.name, ep.protocol,
+                                           f"the network hands out only servers that are tested under their own names: {twins}"))
                     continue
             if not ips and ep.protocol in ENCRYPTED:
                 ips = bootstrap.get(ep.host, [])

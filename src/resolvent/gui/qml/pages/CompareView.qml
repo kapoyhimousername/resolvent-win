@@ -43,6 +43,9 @@ ScrollView {
     }
     readonly property real nameWidth: Math.min(280 * theme.text, Math.max(160, availableWidth * 0.3))
     readonly property real cellWidth: 132 * theme.text
+    // When the name column and two tests do not fit side by side, each name gets a line of its own above
+    // its scores, so names are not squeezed into a narrow column.
+    readonly property bool stacked: table.width > 0 && table.width < nameWidth + 2 * (cellWidth + 8)
 
     ColumnLayout {
         width: Math.min(cv.availableWidth - 32, 1200)
@@ -95,7 +98,7 @@ ScrollView {
                     spacing: 6
                     RowLayout {
                         spacing: 8
-                        Text { text: "Resolver"; color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text); font.weight: Font.DemiBold
+                        Text { visible: !cv.stacked; text: "Resolver"; color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text); font.weight: Font.DemiBold
                                Layout.preferredWidth: cv.nameWidth; Layout.alignment: Qt.AlignBottom }
                         Repeater {
                             model: cv.result ? cv.result.runs : []
@@ -115,11 +118,14 @@ ScrollView {
                             required property var modelData
                             implicitWidth: rowLay.implicitWidth
                             implicitHeight: rowLay.implicitHeight
-                            RowLayout {
+                            GridLayout {
                                 id: rowLay
-                                spacing: 8
+                                readonly property int cellCount: Math.max(1, rowItem.modelData.cells.length)
+                                columns: cv.stacked ? cellCount : cellCount + 1
+                                columnSpacing: 8; rowSpacing: 4
                                 Clip { text: rowItem.modelData.label; color: theme.c.tx; font.pixelSize: Math.round(12 * theme.text)
-                                       Layout.preferredWidth: cv.nameWidth }
+                                       Layout.columnSpan: cv.stacked ? rowLay.cellCount : 1
+                                       Layout.preferredWidth: cv.stacked ? Math.min(table.width, rowLay.cellCount * (cv.cellWidth + 8) - 8) : cv.nameWidth }
                                 Repeater {
                                     model: rowItem.modelData.cells
                                     delegate: Rectangle {

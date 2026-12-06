@@ -85,7 +85,7 @@ If a network blocks a protocol (some routers refuse DoT or block QUIC on purpose
 
 The list shows every resolver Resolvent knows. Click a resolver to add it to the test or remove it. **Select the defaults** picks the recommended 12, and **Select none** clears the list. Tags mark resolvers that filter (malware, family, or ads). Hover over a resolver for notes about it.
 
-"This network's DNS" is always worth testing: it is the line to beat.
+"This network's DNS" is always worth testing: it is the line to beat. If the network hands out a server that is also in the list (a router set to hand out 1.1.1.1, for example), that server is tested once, under its own name, so it is not asked twice as often.
 
 To add your own resolvers or hide ones you never use, see section 7.
 
@@ -172,7 +172,7 @@ A good plan for one network: run a Standard test one evening at peak and one the
 
 ### Import results from Resolvent 1.2.0
 
-**Import 1.2.0 results** opens a folder picker. Choose the folder that holds the 1.2.0 run folders (each run folder has `run.json` and `raw.jsonl`), or a single run folder. Resolvent copies them to `Documents\Resolvent\imported` and analyzes them again with the 2.0 rules. The originals are not changed, and imported tests can only be viewed. A note says how many tests were imported and why any were skipped (for example "already imported").
+**Import 1.2.0 results** (under the list of tests, or under "Choose another test" in a narrow window) opens a folder picker. Choose the folder that holds the 1.2.0 run folders (each run folder has `run.json` and `raw.jsonl`), or a single run folder. Resolvent copies them to `Documents\Resolvent\imported` and analyzes them again with the 2.0 rules. The originals are not changed, and imported tests can only be viewed. A note says how many tests were imported and why any were skipped (for example "already imported").
 
 ## 7. Settings
 

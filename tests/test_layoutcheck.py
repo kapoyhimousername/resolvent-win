@@ -213,3 +213,36 @@ def _walk_with_view(app, view):
 
     main = SimpleNamespace(window=Win(), resize=lambda w, h: None, height=lambda: view.height())
     return layoutcheck.keyboard_walk(App(), main, pages=("x",))
+
+
+def test_a_label_that_wraps_with_room_to_spare_is_caught(app, tmp_path):
+    """A tag once measured its label a fraction of a pixel too narrow, so "IPv4 only" wrapped onto two
+    lines in a row with plenty of room."""
+    (tmp_path / "Tag.qml").write_text(
+        "import QtQuick\nRectangle { implicitWidth: 40; implicitHeight: label.contentHeight; width: implicitWidth\n"
+        " Text { id: label; width: 40; wrapMode: Text.Wrap; text: 'IPv4 only and more' } }\n")
+    view, (problems, elided) = scene(app, tmp_path, "Tag { }")
+    assert any("wraps although its control has room" in p for p in problems), problems
+
+
+def test_real_tags_and_buttons_stay_on_one_line_when_they_fit(app, tmp_path):
+    qml_dir = os.path.join(os.path.dirname(layoutcheck.__file__), "qml")
+    parts = QUrl.fromLocalFile(os.path.join(qml_dir, "parts")).toString()
+    colors = ", ".join(f"{k}: 'grey'" for k in ("acc", "accTx", "accBg", "cy", "cyBg", "grn", "grnBg", "amb", "ambBg",
+                                                 "red", "redBg", "tx", "tx2", "tx3", "card", "card2", "track", "stroke2"))
+    body = (f"property var theme: QtObject {{ property real text: 1; property var c: ({{{colors}}}) }}\n"
+            "Flow { width: 760; spacing: 8\n Tag { text: 'IPv4 only' }\n Tag { text: 'Nearest Cloudflare site: MNL' }\n"
+            " Btn { text: 'Scan again'; glyph: 'x'; tip: 'a' }\n Btn { text: 'Edit this network'; tip: 'b' } }")
+    qml = tmp_path / "scene.qml"
+    qml.write_text(f"import QtQuick\nimport QtQuick.Layouts\nimport '{parts}'\n"
+                   f"Rectangle {{ width: 800; height: 200; color: 'white'\n{body}\n}}\n")
+    view = QQuickView()
+    view.setSource(QUrl.fromLocalFile(str(qml)))
+    assert not view.errors(), view.errors()
+    view.show()
+    layoutcheck._wait(app, 0.4)
+    lines = {str(i.property("text")): int(i.property("lineCount")) for i in layoutcheck.walk(view.rootObject())
+             if i.inherits("QQuickText") and str(i.property("text"))}
+    assert all(n == 1 for n in lines.values()), lines
+    problems, elided = layoutcheck.check(view.rootObject(), "case")
+    assert problems == [] and elided == 0, problems

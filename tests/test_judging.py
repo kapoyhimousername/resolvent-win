@@ -116,3 +116,24 @@ def test_device_choices_different_companies_and_same_company():
     assert [p.uid for p in same] == ["cf@1.1.1.1/udp", "cf-alt@1.0.0.1/udp"]
     assert recommend._same_company(ranked[2:], 2)[0].operator == "Google"
     assert len(recommend._same_company(ranked[2:], 2)) == 1      # Google has one address here: one server only
+
+
+def test_a_network_dns_server_that_is_also_listed_is_tested_once():
+    """A router can hand out a public resolver (for example 1.1.1.1). It is then tested once, as Cloudflare."""
+    from resolvent import config, plan
+
+    cfg = config.load_defaults()
+    prof = cfg.profiles["quick"]
+    ch = plan.Choices(resolvers=["network-default", "cloudflare"], protocols=["udp"], family="ipv4",
+                      budget="household", domain_sets=[])
+    p = plan.build(cfg, prof, ch, network_dns=["1.1.1.1", "192.168.254.1"], bootstrap={}, seed=1)
+    uids = [u.uid for u in p.units]
+    assert "cloudflare@1.1.1.1/udp" in uids
+    assert "network-default@1.1.1.1/udp" not in uids
+    assert "network-default@192.168.254.1/udp" in uids             # the other server is still the baseline
+    only = plan.build(cfg, prof, ch, network_dns=["1.1.1.1"], bootstrap={}, seed=1)
+    assert [u.uid for u in only.units] == ["cloudflare@1.1.1.1/udp"]
+    assert any("1.1.1.1 (Cloudflare)" in s.reason for s in only.skipped)
+    # the PLDT Deco case: AdGuard DNS servers handed out that are not in the list stay as the baseline
+    p2 = plan.build(cfg, prof, ch, network_dns=["94.140.14.49", "94.140.14.59"], bootstrap={}, seed=1)
+    assert [u.uid for u in p2.units if u.kind == "network"] == ["network-default@94.140.14.49/udp"]

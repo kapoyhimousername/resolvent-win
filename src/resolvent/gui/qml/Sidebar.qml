@@ -5,6 +5,7 @@ import "parts"
 
 Item {
     id: side
+    objectName: "region"     // the layout check keeps every text inside it
     property bool compact: false
     property string page: "test"
     signal navigate(string p)
@@ -19,8 +20,11 @@ Item {
             Layout.topMargin: 6
             Layout.alignment: side.compact ? Qt.AlignHCenter : Qt.AlignLeft
             Logo { size: 40; Layout.preferredWidth: 40; Layout.preferredHeight: 40 }
-            Text { visible: !side.compact; text: "RESOLVENT"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text)
-                   font.weight: Font.Bold; font.letterSpacing: 2.8 }
+            // The wordmark is part of the logo, like the logo image beside it, so it keeps its size when
+            // Windows text is made larger (at 225% it would not fit the sidebar). Screen readers get the name
+            // from the logo.
+            Text { visible: !side.compact; text: "RESOLVENT"; color: theme.c.tx; font.pixelSize: 13
+                   font.weight: Font.Bold; font.letterSpacing: 2.8; Accessible.ignored: true }
         }
         NavItem { text: "Test"; glyph: "\uEC4A"; compact: side.compact; Layout.fillWidth: true
                   current: side.page === "test" || side.page === "running"

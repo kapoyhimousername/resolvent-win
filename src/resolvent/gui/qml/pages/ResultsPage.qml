@@ -51,6 +51,13 @@ Item {
                    color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text); Layout.fillWidth: true; leftPadding: 8 }
         }
     }
+    // Import sits with the list of tests (it adds tests to it), not in the toolbar, so a short window
+    // keeps its height for the results.
+    component ImportBtn: Btn {
+        text: "Import 1.2.0 results"; glyph: "\uE8B5"
+        tip: "Copies the results of Resolvent 1.2.0 (from Linux) and analyzes them again. The originals are not changed, and imported tests can only be viewed."
+        onClicked: importDialog.open()
+    }
     function runName(r) { return r.network && r.network.name ? r.network.name : "Imported from 1.2.0" }
     function runWhen(r) {
         return (r.started ? new Date(r.started * 1000).toLocaleString(Qt.locale(), "d MMM yyyy, HH:mm") : r.run_id)
@@ -118,9 +125,6 @@ Item {
                         {id: "decide", name: "Decide", tip: "Whether there are enough tests to change DNS, and what to pick"}]
                 onPicked: function (id) { pg.view = id }
             }
-            Btn { text: "Import 1.2.0 results"; glyph: "\uE8B5"
-                  tip: "Copies the results of Resolvent 1.2.0 (from Linux) and analyzes them again. The originals are not changed, and imported tests can only be viewed."
-                  onClicked: importDialog.open() }
         }
         Para { visible: pg.importNote !== ""; small: true; text: pg.importNote }
 
@@ -135,6 +139,7 @@ Item {
 
         Card {
             visible: !pg.narrow
+            fill: true
             Layout.preferredWidth: 300
             Layout.fillHeight: true
             Heading { eyebrow: "Results"; title: "Tests (" + pg.runs.length + ")"
@@ -142,12 +147,13 @@ Item {
             ListView {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.preferredHeight: 400
+                Layout.preferredHeight: 120   // grows to fill the card. A short window keeps the button below it in view.
                 clip: true
                 spacing: 4
                 model: pg.runs
                 delegate: RunItem {}
             }
+            BtnRow { ImportBtn {} }
         }
 
         ScrollView {
@@ -165,12 +171,14 @@ Item {
                     Heading { eyebrow: "Results"; title: "Tests (" + pg.runs.length + ")"
                               helpBody: "Every test is kept in Documents\\Resolvent\\runs. Tests imported from Resolvent 1.2.0 are marked and can only be viewed." }
                     Para { visible: !!pg.current; text: pg.current ? pg.runName(pg.current) + ", " + pg.runWhen(pg.current).replace(/  /g, ", ") : "" }
-                    BtnRow { Btn { text: "Choose another test"; glyph: "\uEA37"; tip: "Show the list of your tests"; onClicked: picker.open() } }
+                    BtnRow { Btn { text: "Choose another test"; glyph: "\uEA37"; tip: "Show the list of your tests"; onClicked: picker.open() }
+                             ImportBtn {} }
                 }
                 Card {
                     visible: !pg.summary
                     Layout.fillWidth: true
                     Para { text: pg.error !== "" ? pg.error : pg.runs.length ? "Loading the results." : "No tests yet. Results appear here after your first test." }
+                    BtnRow { visible: pg.narrow && pg.runs.length === 0; ImportBtn {} }
                 }
                 Card {
                     visible: !!pg.summary

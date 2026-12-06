@@ -7,7 +7,8 @@ import QtQuick.Layouts
 GridLayout {
     id: path
     property var nodes: []           // [{glyph, title, sub, tip}]
-    readonly property bool narrow: width < (nodes.length * 150 + (nodes.length - 1) * 28) * theme.text
+    // Side by side only when each box has room for a provider's full name on a few lines.
+    readonly property bool narrow: width < (nodes.length * 180 + (nodes.length - 1) * 28) * theme.text
     Layout.fillWidth: true
     columns: narrow ? 1 : Math.max(1, nodes.length * 2 - 1)
     columnSpacing: 0; rowSpacing: 0
@@ -67,7 +68,7 @@ GridLayout {
                         Text { text: cell.node ? cell.node.title : ""; color: theme.c.tx; font.pixelSize: Math.round(12 * theme.text)
                                font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
                         Text { text: cell.node ? cell.node.sub : ""; color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text)
-                               Layout.fillWidth: true; wrapMode: Text.WrapAtWordBoundaryOrAnywhere; maximumLineCount: 3; elide: Text.ElideRight }
+                               Layout.fillWidth: true; wrapMode: Text.WrapAtWordBoundaryOrAnywhere }
                     }
                 }
             }

@@ -63,6 +63,13 @@ class Theme(QObject):
     def _get_text(self) -> float:
         return self._text
 
+    def reload_text(self) -> None:
+        """Read the Windows text size again (it was changed in Settings while the window was open)."""
+        new = text_scale()
+        if new != self._text:
+            self._text = new
+            self.changed.emit()
+
     def _get_mode(self) -> str:
         return self._mode
 

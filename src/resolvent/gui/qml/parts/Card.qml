@@ -7,6 +7,9 @@ Rectangle {
     default property alias content: body.data
     property int pad: 20
     property int gap: 12
+    // fill: the column takes the card's whole height, so a child with Layout.fillHeight (a list) grows
+    // with the card. Otherwise the column keeps its own height at the top of the card.
+    property bool fill: false
     color: theme.c.card
     radius: 8
     border.color: theme.c.stroke
@@ -16,5 +19,6 @@ Rectangle {
         id: body
         spacing: card.gap
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: card.pad }
+        anchors.bottom: card.fill ? parent.bottom : undefined
     }
 }

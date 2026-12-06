@@ -12,6 +12,7 @@ from typing import Any
 
 DWMWA_USE_IMMERSIVE_DARK_MODE = 20
 DWMWA_SYSTEMBACKDROP_TYPE = 38
+DWMSBT_NONE = 1         # no backdrop
 DWMSBT_MAINWINDOW = 2   # Mica
 
 
@@ -55,6 +56,7 @@ def apply(window: Any, dark: bool) -> bool:
         hwnd = int(window.winId())
         set_dark_title_bar(window, dark)
         if not transparency_on():
+            _set(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_NONE)   # undo Mica if it was on before
             return False
         dwm = ctypes.WinDLL("dwmapi")
         m = MARGINS(-1, -1, -1, -1)
@@ -155,3 +157,41 @@ def flash(hwnd: int) -> bool:
         return True
     except OSError:
         return False
+
+
+# ---------------------------------------------------------------- setting changes in Windows
+
+ACCESSIBILITY_KEY = r"Software\Microsoft\Accessibility"                              # TextScaleFactor
+PERSONALIZE_KEY = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"    # EnableTransparency
+
+
+def watch_user_keys(keys: list[str], on_change: Any) -> list[Any]:
+    """Call on_change(key) from a background thread whenever a value under one of these HKEY_CURRENT_USER
+    keys changes (RegNotifyChangeKeyValue: Windows wakes the thread, nothing is polled). Returns the threads.
+    Does nothing outside Windows."""
+    if sys.platform != "win32":
+        return []
+    import threading
+    import winreg
+
+    advapi = ctypes.WinDLL("advapi32")
+    REG_NOTIFY_CHANGE_LAST_SET = 0x4
+
+    def loop(key: str) -> None:
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key, 0, winreg.KEY_NOTIFY | winreg.KEY_READ) as k:
+                while True:
+                    rc = advapi.RegNotifyChangeKeyValue(ctypes.c_void_p(int(k)), False, REG_NOTIFY_CHANGE_LAST_SET,
+                                                        None, False)
+                    if rc != 0:
+                        return
+                    on_change(key)
+        except OSError:
+            return
+
+    threads = []
+    for key in keys:
+        t = threading.Thread(target=loop, args=(key,), name=f"watch {key}", daemon=True)
+        t.start()
+        threads.append(t)
+    return threads

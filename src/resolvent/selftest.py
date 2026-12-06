@@ -138,6 +138,33 @@ def check_window() -> tuple[str, str]:
     return "pass", f"window opened with icon sizes {[s.width() for s in window.windowIcon().availableSizes()]}{taskbar}"
 
 
+def check_settings_watch() -> tuple[str, str]:
+    """The window follows text size and transparency changes through registry change notices. Check that a
+    change to a key under HKEY_CURRENT_USER wakes the watcher (on a test key, removed afterwards)."""
+    if sys.platform != "win32":
+        return "skip", "only on Windows"
+    import threading
+    import winreg
+
+    from resolvent.gui import winfx
+
+    key = r"Software\Resolvent-selftest"
+    woke = threading.Event()
+    winreg.CreateKey(winreg.HKEY_CURRENT_USER, key).Close()
+    try:
+        winfx.watch_user_keys([key], lambda _k: woke.set())
+        time.sleep(0.5)
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key, 0, winreg.KEY_SET_VALUE) as k:
+            winreg.SetValueEx(k, "probe", 0, winreg.REG_DWORD, 1)
+        ok = woke.wait(5)
+    finally:
+        try:
+            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, key)
+        except OSError:
+            pass
+    return ("pass", "a settings change wakes the watcher") if ok else ("fail", "no change notice within 5 s")
+
+
 def check_engine() -> tuple[str, str]:
     from resolvent.engine.link import EngineProcess
 
@@ -218,6 +245,7 @@ def run(out: str | None = None) -> int:
     _run(report, "version_resource", check_version_resource)
     _run(report, "resources", check_resources)
     _run(report, "window", check_window)
+    _run(report, "settings_watch", check_settings_watch)
     _run(report, "engine", check_engine)
     _run(report, "config", check_config)
     _run(report, "protocols", check_engine_protocols)
