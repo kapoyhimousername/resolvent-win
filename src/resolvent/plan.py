@@ -271,7 +271,7 @@ def estimate(cfg: Config, prof: Profile, plan: Plan, budget: str) -> dict[str, A
     # warm-up (one query per unit inside the cap) and network-owner labels after the run (5 lookups/s)
     total_s += len(plan.units) / max(b.total_qps, 0.1)
     if prof.answer_quality and cfg.settings.get("asn_labels", True):
-        total_s += 30
+        total_s += 35    # up to 150 owner lookups at 5 a second
     queries = per_round_q * prof.rounds
     first = plan.rounds[0] if plan.rounds else {}
     fresh_total = sum(1 for tasks in first.values() for task in tasks if task.kind == "fresh") * prof.rounds

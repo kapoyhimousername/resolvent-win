@@ -111,6 +111,7 @@ class Runner:
         self.http_seen: set[tuple[str, str]] = set()
         self.dns_done = asyncio.Event()
         self.last_ping: float | None = None
+        self._as_names: dict[str, str] = {}      # owner names already looked up, by AS number
         self.max_lag_ms = 0.0
         outdir.mkdir(parents=True, exist_ok=True)
         self._raw: TextIO = open(outdir / "raw.jsonl", "w", buffering=1, encoding="utf-8")
@@ -531,8 +532,7 @@ class Runner:
             while not bucket.ready():
                 await asyncio.sleep(bucket.wait_s())
             bucket.take()
-            bucket.take()   # each lookup can ask twice (address, then owner name)
-            info = await networks.asn_of(ip, via)
+            info = await networks.asn_of(ip, via, self._as_names)
             if info.asn:
                 self._w(self._probes, {"type": "asn", "ip": ip, "asn": info.asn, "as_name": info.as_name})
 

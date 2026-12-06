@@ -6,21 +6,21 @@ Every stage ends by checking this file line by line. A requirement is marked Don
 
 Status values: Planned, In progress, Done.
 
-Last checked: 6 December 2026, after Stage 0 (Windows mock build run 47615881396 passed every step).
+Last checked: 6 December 2026, during Stage 1. The engine's share of each "In progress" item is built and tested, and the notes at the end say what remains. The window's share comes in Stage 2.
 
 ## Scope and platform
 
 | ID | Requirement | Stage | Status |
 | --- | --- | --- | --- |
 | R01 | Windows 11 (64-bit) only. Tests every network except the Converge and Flint 2 network | 1, 2 | Planned |
-| R02 | Remove the converge-flint2 profile, SSH, AdGuard Home, and all router management code | 1 | Planned |
-| R03 | Support plain DNS over UDP and TCP, DoT, DoH, DoH3, and DoQ | 1 | Planned |
-| R04 | Offer IPv4 only, IPv6 only, or both | 1, 2 | Planned |
-| R05 | Methodology that reflects real-world performance (see R40 to R46) | 1 | Planned |
+| R02 | Remove the converge-flint2 profile, SSH, AdGuard Home, and all router management code | 1 | Done |
+| R03 | Support plain DNS over UDP and TCP, DoT, DoH, DoH3, and DoQ | 1 | Done |
+| R04 | Offer IPv4 only, IPv6 only, or both | 1, 2 | In progress |
+| R05 | Methodology that reflects real-world performance (see R40 to R46) | 1 | In progress |
 | R06 | Compare any runs the user picks | 2 | Planned |
-| R07 | Import the 13 Linux runs from Resolvent 1.2.0 read-only, under their own network | 2 | Planned |
+| R07 | Import the 13 Linux runs from Resolvent 1.2.0 read-only, under their own network | 1, 2 | In progress |
 | R08 | A complete user manual | 2 | Planned |
-| R09 | Works when the user changes Windows DNS settings (manual IPs, DoH, DoT). The router's DNS comes from DHCP, not from the PC's own setting | 1 | Planned |
+| R09 | Works when the user changes Windows DNS settings (manual IPs, DoH, DoT). The router's DNS comes from DHCP, not from the PC's own setting | 1 | In progress |
 
 ## Look and feel
 
@@ -31,10 +31,10 @@ Last checked: 6 December 2026, after Stage 0 (Windows mock build run 47615881396
 | R12 | Visual presentation (diagrams, tiles, gauges, range bars) instead of plain text, while keeping full detail | 2 | Planned |
 | R13 | Tooltips on every control and a "?" teaching tip on every card | 2 | Planned |
 | R14 | Buttons that open the matching Windows settings: power, sleep, Windows Update, Wi-Fi, adapter DNS, VPN, Windows Security, Task Manager | 2 | Planned |
-| R15 | All text follows the writing style rules in the plan (complete sentences, no LLM patterns) | 1, 2 | Planned |
+| R15 | All text follows the writing style rules in the plan (complete sentences, no LLM patterns) | 1, 2 | In progress |
 | R16 | No text overflow at any size. Automated layout checks at 100% to 200% scaling and many window widths (the mockup's DoH3 chip fault) | 2 | Planned |
 | R17 | Presentable in every Snap Layout zone and at any size the user drags to. Minimum 640 x 560, collapsing sidebar, remembered position | 2 | Planned |
-| R18 | Better than the old Ultimate DNS Bench, UDB Enterprise Architect, and Resolvent 1.2.0 combined, with every flaw found in the review fixed | 1, 2 | Planned |
+| R18 | Better than the old Ultimate DNS Bench, UDB Enterprise Architect, and Resolvent 1.2.0 combined, with every flaw found in the review fixed | 1, 2 | In progress |
 
 ## Identity, icon, and brand
 
@@ -56,24 +56,24 @@ Last checked: 6 December 2026, after Stage 0 (Windows mock build run 47615881396
 
 | ID | Requirement | Stage | Status |
 | --- | --- | --- | --- |
-| R31 | Detect the network at startup behind a blurred loading panel. No hard-coded network profile | 1, 2 | Planned |
-| R32 | Detect network changes while the app is open through Windows change notices, without polling | 1 | Planned |
-| R33 | Saved networks with user-chosen names. The Converge and Flint 2 network is shown with testing turned off | 1, 2 | Planned |
-| R34 | Mobile data (hotspot, tethering, built-in modem) detected automatically, with phone device cards and a metered warning | 1, 2 | Planned |
-| R35 | Four safety confirmations before every test, each ticked separately: antivirus web protection (red, first), VPN, ad blockers, DNS apps | 1, 2 | Planned |
-| R36 | A live certificate check locks Continue while interception is found | 1 | Planned |
+| R31 | Detect the network at startup behind a blurred loading panel. No hard-coded network profile | 1, 2 | In progress |
+| R32 | Detect network changes while the app is open through Windows change notices, without polling | 1, 2 | In progress |
+| R33 | Saved networks with user-chosen names. The Converge and Flint 2 network is shown with testing turned off | 1, 2 | In progress |
+| R34 | Mobile data (hotspot, tethering, built-in modem) detected automatically, with phone device cards and a metered warning | 1, 2 | In progress |
+| R35 | Four safety confirmations before every test, each ticked separately: antivirus web protection (red, first), VPN, ad blockers, DNS apps | 1, 2 | In progress |
+| R36 | A live certificate check locks Continue while interception is found | 1, 2 | In progress |
 | R37 | A reminder after each test to turn web protection back on | 2 | Planned |
 
 ## Methodology
 
 | ID | Requirement | Stage | Status |
 | --- | --- | --- | --- |
-| R40 | Shuffled, interleaved rounds with per-resolver pace limits | 1 | Planned |
-| R41 | Windows-like UDP behavior: one retry after 1 second, failure at 5 seconds | 1 | Planned |
-| R42 | Router ping baseline, Wi-Fi readings, and background traffic monitor. Spikes are set aside for every resolver | 1 | Planned |
-| R43 | Score in milliseconds with 95% ranges. Overlapping ranges are ties. Failures cost time | 1 | Planned |
-| R44 | Device cards for routers, iPhone, Android, and Windows, with "different companies" and "same company" choices | 1, 2 | Planned |
-| R45 | Test lengths Quick 5, Standard 15, Thorough 30, Overnight 8 hourly runs. A change needs 4 Standard runs: 2 peak, 2 off-peak, 2 days | 1, 2 | Planned |
+| R40 | Shuffled, interleaved rounds with per-resolver pace limits | 1 | Done |
+| R41 | Windows-like UDP behavior: one retry after 1 second, failure at 5 seconds | 1 | Done |
+| R42 | Router ping baseline, Wi-Fi readings, and background traffic monitor. Spikes are set aside for every resolver | 1 | Done |
+| R43 | Score in milliseconds with 95% ranges. Overlapping ranges are ties. Failures cost time | 1 | Done |
+| R44 | Device cards for routers, iPhone, Android, and Windows, with "different companies" and "same company" choices | 1, 2 | In progress |
+| R45 | Test lengths Quick 5, Standard 15, Thorough 30, Overnight 8 hourly runs. A change needs 4 Standard runs: 2 peak, 2 off-peak, 2 days | 1, 2 | In progress |
 | R46 | Engine and window run as separate processes of one exe. No PowerShell or cmd windows | 0, 1 | In progress |
 
 ## Installer, signing, and delivery
@@ -82,7 +82,7 @@ Last checked: 6 December 2026, after Stage 0 (Windows mock build run 47615881396
 | --- | --- | --- | --- |
 | R50 | PyInstaller one-folder build and an Inno Setup installer | 0, 2 | In progress |
 | R51 | Installer asks: "Only for me" (preselected) or all users | 0, 2 | In progress |
-| R52 | Reports in `Documents\Resolvent`, settings in `%APPDATA%\Resolvent` | 1, 2 | Planned |
+| R52 | Reports in `Documents\Resolvent`, settings in `%APPDATA%\Resolvent` | 1, 2 | In progress |
 | R53 | Self-signed code signing: `CN=Vince Retutal, L=Cebu, C=PH, E=...`, RSA 4096, SHA-256, 10 years, DigiCert timestamp with Sectigo fallback | 2, 3 | Planned |
 | R54 | Installer option to trust the publisher certificate on any PC | 2 | Planned |
 | R55 | Verbatim, numbered procedures for every step the user performs | 0 to 3 | In progress |
@@ -90,3 +90,20 @@ Last checked: 6 December 2026, after Stage 0 (Windows mock build run 47615881396
 | R57 | Public repository `kapoyhimousername/resolvent-win` with a full description and README. Work goes to `dev`, tested releases to `main` | 0 | In progress |
 | R58 | The finished app is committed and pushed to the repository | 3 | Planned |
 | R59 | No invented facts or check results. Every check reported as run was run | All | In progress |
+
+## Stage 1 notes
+
+- R03: CI run 47621893823 passed with every protocol ranked: the installed app's self-test got answers over all six (UDP 9.2 ms, TCP 18.2, DoT 10.0, DoH 41.6, DoH3 11.2, DoQ 39.0), and its Quick test ranked UDP, TCP, DoT, DoH, DoH3, and DoQ results. CI runs a real Quick test from the installed app against Cloudflare, Google, Quad9, and AdGuard over all six protocols. UDP, TCP, DoT, and DoH must produce ranked results. DoH3 and DoQ results are reported, because some networks block their UDP ports.
+- R04: the engine plans IPv4 only, IPv6 only, or both, and skips resolvers with no address in the chosen family. The catalog's IPv6 addresses come from each operator's documentation (Control D and DNSPod from two independent listings). The window's choice comes in Stage 2.
+- R07: the engine imports 1.2.0 run folders read-only and analyzes them with the 2.0 rules (checked with the 13 real runs, which stay out of this public repository). The window's import button comes in Stage 2.
+- R09: "This network's DNS" uses the servers DHCP hands out, even when DNS servers were typed into Windows. Windows' own DoH servers are read and shown. To be confirmed on your PC in the Stage 1 gate.
+- R32: change notices come from NotifyIpInterfaceChange, NotifyRouteChange2, and a registry change notice for the TCP/IP interface keys. Nothing is polled.
+- R33: networks are identified by adapter type, gateway MAC address, and internet provider (Team Cymru over DNS), and saved with your name for them. The Converge and Flint 2 network (gateway 192.168.254.1, AS17639) is locked in the engine and in `--test`.
+- R34: phone hotspots are recognized by their gateway (172.20.10.1 for iPhone, 192.168.43.1 for older Android) and built-in modems by adapter type. Other tethering shows as a home network until you change its type.
+- R35: the engine reports findings in the four categories (antivirus, VPN, ad blockers, DNS apps) from the process list, adapters, proxy setting, and port 53. Antivirus is detected by process name: Windows Server has no Security Center, so a WMI query could not be tested in CI.
+- R36: the certificate check compares what Windows trusts with the public list of authorities. It caught the TLS-inspecting proxy of the build sandbox ("certificate from Anthropic"), and `--test` refused to start, as it should.
+- R41: lost UDP packets are sent again after 1 s, and the lookup gives up at 5 s, timed from the first send.
+- R42: some routers ignore ping (the CI runner's gateway answered none of 392). The report then says the baseline was unavailable and sets nothing aside, instead of calling the network unstable. Wi-Fi details need "Let desktop apps access your location" since Windows 11 24H2. Without it, Windows denies the request and the window will offer a button to that setting.
+- R45: measured estimates for the 12 default resolvers over UDP and DoH, IPv4: Quick about 4 minutes, Standard about 11, Thorough about 22. With IPv4 and IPv6 together: about 7, 18, and 37. The exact time depends on what you pick, and the window shows the estimate before each test. The decision rule (2 peak and 2 off-peak Standard runs on 2 days) is in the engine.
+- New finding: dnspython 2.9's HTTP/3 client lost every second answer on a reused connection after a short pause, which would have made every DoH3 server look unreliable. DoH3 now uses its own client built on aioquic, with a regression test.
+- New finding: Mullvad ended its public DNS service on 2 November 2026, so it is not in the 2.0 catalog.

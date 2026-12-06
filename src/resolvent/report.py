@@ -88,7 +88,9 @@ def text_summary(summary: dict[str, Any]) -> str:
         lines += [f"The run ended early: {summary['stop_reason']}.", ""]
     lines += summary["headline"] + [""]
     loc = summary["local"]
-    if loc.get("ping_samples"):
+    if loc.get("ping_available") is False:
+        lines.append("Your router did not answer ping, so local spikes could not be measured or set aside.")
+    elif loc.get("ping_samples"):
         lines.append(f"Gateway ping: usual {fmt_ms(loc.get('ping_usual_ms'))} ms, {loc.get('spikes', 0)} spikes "
                      f"({fmt_pct(loc.get('spike_share'), 0)} of the run)."
                      + (" The local network was too unstable to set spikes aside." if loc.get("unstable") else ""))

@@ -102,8 +102,8 @@ def _reverse_v6(ip: str) -> str:
     return ".".join(reversed(full))
 
 
-async def asn_of(ip: str, via: str = LOOKUP_VIA[0]) -> PublicInfo:
-    """Team Cymru IP-to-ASN over DNS: 'ASN | prefix | CC | registry | date'."""
+async def asn_of(ip: str, via: str = LOOKUP_VIA[0], names: dict[str, str] | None = None) -> PublicInfo:
+    """Team Cymru IP-to-ASN over DNS: 'ASN | prefix | CC | registry | date'. `names` caches owner names."""
     info = PublicInfo(ip=ip)
     if not ip:
         return info
@@ -116,8 +116,13 @@ async def asn_of(ip: str, via: str = LOOKUP_VIA[0]) -> PublicInfo:
     info.asn = f[0].split()[0] if f and f[0] else ""
     info.country = f[2] if len(f) > 2 else ""
     if info.asn:
+        if names is not None and info.asn in names:
+            info.as_name = names[info.asn]
+            return info
         name = _first(await _ask(via, f"AS{info.asn}.asn.cymru.com", "TXT"), "TXT")
         info.as_name = name.split("|")[-1].strip() if name else ""
+        if names is not None:
+            names[info.asn] = info.as_name
     return info
 
 

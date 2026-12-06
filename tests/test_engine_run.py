@@ -189,3 +189,12 @@ def test_decision_rule_needs_two_peak_and_two_off_peak_runs_on_two_days():
     four = three + [s("r4", "off-peak", 2)]
     d = decide.decision(four)[0]
     assert d["ready"] and d["picks"] == ["x@1.1.1.1/udp"]
+
+
+async def test_router_that_ignores_ping_is_not_called_unstable(fake_resolver):
+    a = await fake_resolver()
+    cfg = fake_config({"a": a})
+    _, summary, _ = await run_once(cfg, ping=lambda ip: None, protocols=["udp"])
+    loc = summary["local"]
+    assert loc["ping_available"] is False and loc["unstable"] is False and loc["spikes"] == 0
+    assert all(u["spike_set_aside"] == 0 for u in summary["units"])

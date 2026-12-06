@@ -143,7 +143,12 @@ def local_conditions(probes: list[dict], an: dict, result: dict) -> dict:
     would throw away most of the data, so the run is marked unstable instead and nothing is set aside."""
     pings = sorted(((p["t"], p.get("ms")) for p in probes if p.get("type") == "ping"), key=lambda x: x[0])
     vals = [ms for _, ms in pings if ms is not None]
-    usual = median(vals)
+    # Some routers ignore ping. When most pings get no answer, there is no baseline to compare with, which
+    # says nothing about the network: report it as unavailable and set nothing aside.
+    available = bool(pings) and len(vals) / len(pings) >= 0.5
+    if not available:
+        pings = []
+    usual = median(vals) if available else None
     factor = float(an.get("spike_factor", 3.0))
     min_ms = float(an.get("spike_min_ms", 30.0))
     limit = None if usual is None else max(usual * factor, usual + min_ms)
@@ -164,8 +169,8 @@ def local_conditions(probes: list[dict], an: dict, result: dict) -> dict:
     lost = sum(1 for _, ms in pings if ms is None)
     lags = [p["ms"] for p in probes if p.get("type") == "lag"]
     traffic = [p for p in probes if p.get("type") == "traffic"]
-    return {"ping_samples": len(pings), "ping_usual_ms": usual, "ping_p90_ms": percentile(vals, 90),
-            "ping_lost": lost, "spike_limit_ms": limit, "spikes": len(windows), "spike_windows": merged,
+    return {"ping_available": available, "ping_samples": len(vals), "ping_usual_ms": usual, "ping_p90_ms": percentile(vals, 90),
+            "ping_lost": lost if available else None, "spike_limit_ms": limit, "spikes": len(windows), "spike_windows": merged,
             "spike_share": covered / dur, "unstable": covered / dur > 0.30,
             "lag_events": len(lags), "lag_max_ms": max(lags) if lags else 0.0,
             "traffic_peak_in_mbps": max((x["in_bps"] for x in traffic), default=0) / 1e6,
