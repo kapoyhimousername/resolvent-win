@@ -53,7 +53,8 @@ class _Drop(transports.Transport):
 
 async def test_a_dropped_connection_is_retried_once_and_marked_as_a_reconnect():
     class R:  # just enough of a Runner for _execute
-        budget = type("B", (), {"backoff_pause_s": 1, "backoff_error_ratio": 0.05, "backoff_window_s": 30})()
+        budget = type("B", (), {"backoff_pause_s": 1, "backoff_error_ratio": 0.05, "backoff_window_s": 30,
+                                "query_timeout_s": 1.5})()
         cfg = type("C", (), {"analysis": {"reliability_floor": 0.98}})()
         counts = {"queries": 0, "errors": 0}
         repeat_names: set = set()
@@ -74,7 +75,7 @@ async def test_a_dropped_connection_is_retried_once_and_marked_as_a_reconnect():
         def event(self, *a, **k):
             pass
 
-    for n in ("_execute", "_excused", "_early_verdict"):
+    for n in ("_execute", "_excused", "_early_verdict", "_bounded", "_close", "_hard_limit"):
         setattr(R, n, getattr(Runner, n))
     u = Unit("x@127.0.0.1/doh", "x", "X", "OpX", "public", "none", None, "doh", "127.0.0.1", 443, "x", "/", False)
     tr = _Drop()

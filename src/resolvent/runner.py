@@ -300,7 +300,7 @@ class Runner:
     async def _bounded(self, coro: Any) -> Any:
         try:
             return await asyncio.wait_for(coro, self._hard_limit())
-        except asyncio.TimeoutError:
+        except TimeoutError:
             return transports.QResult(False, None, error="timeout",
                                       detail=f"no result within {self._hard_limit():.0f} s (the call did not end by itself)")
 
