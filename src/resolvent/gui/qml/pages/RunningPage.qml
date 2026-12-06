@@ -70,7 +70,7 @@ ScrollView {
                 Layout.fillWidth: true; spacing: 8
                 Tag { tone: "acc"; text: pg.prog && pg.prog.eta_s ? "About " + Math.max(1, Math.round(pg.prog.eta_s / 60)) + " min of queries left" : "Working" }
                 Tag { tone: pg.prog && pg.prog.errors > 0 ? "warn" : "ok"; text: pg.prog ? pg.prog.errors + " failed" : "" }
-                Tag { tone: "mute"; text: pg.prog && pg.prog.ping_ms !== null ? "Router ping " + Math.round(pg.prog.ping_ms) + " ms" : "No router ping" }
+                Tag { tone: "mute"; text: pg.prog && pg.prog.ping_ms != null ? "Router ping " + Math.round(pg.prog.ping_ms) + " ms" : "No router ping" }
                 Tag { tone: "mute"; text: pg.prog ? pg.prog.units_live + " resolver addresses in the test" : "" }
             }
             Repeater {
@@ -99,21 +99,21 @@ ScrollView {
                 // On a narrow window the name gets a line of its own above the bar, so it is not cut short.
                 delegate: GridLayout {
                     required property var modelData
-                    readonly property bool narrow: width < 620
+                    readonly property bool narrow: pg.availableWidth < 700 * theme.text
                     Layout.fillWidth: true
                     columns: narrow ? 2 : 3
                     columnSpacing: 10; rowSpacing: 4
-                    Clip { text: modelData.label; color: modelData.off ? theme.c.tx3 : theme.c.tx; font.pixelSize: 12
+                    Clip { text: modelData.label; color: modelData.off ? theme.c.tx3 : theme.c.tx; font.pixelSize: Math.round(12 * theme.text)
                            Layout.columnSpan: parent.narrow ? 2 : 1
                            Layout.fillWidth: parent.narrow
-                           Layout.preferredWidth: parent.narrow ? -1 : Math.min(360, parent.width * 0.4) }
+                           Layout.preferredWidth: parent.narrow ? -1 : Math.min(360 * theme.text, pg.availableWidth * 0.4) }
                     Rectangle {
                         Layout.fillWidth: true; height: 8; radius: 4; color: theme.c.track
                         Rectangle { height: parent.height; radius: 4; color: theme.c.acc
                                     width: modelData.median_ms ? parent.width * modelData.median_ms / pg.boardMax : 0 }
                     }
-                    Text { text: modelData.off ? "stopped" : modelData.median_ms !== null ? modelData.median_ms.toFixed(1) + " ms" : "no answers yet"
-                           color: theme.c.tx2; font.pixelSize: 12; Layout.preferredWidth: 90; horizontalAlignment: Text.AlignRight }
+                    Text { text: modelData.off ? "stopped" : modelData.median_ms != null ? modelData.median_ms.toFixed(1) + " ms" : "no answers yet"
+                           color: theme.c.tx2; font.pixelSize: Math.round(12 * theme.text); Layout.preferredWidth: Math.max(Math.ceil(90 * theme.text), implicitWidth); horizontalAlignment: Text.AlignRight }
                 }
             }
         }

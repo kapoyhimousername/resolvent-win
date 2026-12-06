@@ -34,7 +34,7 @@ Window {
     property var safety: null         // report, intercept
     property string page: "test"
     property bool running: false
-    property bool busy: !backend.ready || catalog === null || detected === null
+    property bool busy: !backend.ready || !catalog || !detected
     property var pending: ({})        // request id -> callback
     readonly property bool compact: width < 900
 
@@ -117,20 +117,40 @@ Window {
         anchors.fill: parent
         visible: win.busy
         color: theme.c.scrim
-        ColumnLayout {
+        // A solid card holds the text, so it reads well whether or not the blur behind it is drawn (the
+        // blur needs the graphics card; the software renderer leaves it out).
+        Rectangle {
             anchors.centerIn: parent
-            width: Math.min(420, parent.width - 48)
+            width: openingBody.width + 64
+            height: openingBody.implicitHeight + 56
+            radius: 12
+            color: theme.c.solid
+            border.color: theme.c.stroke2
+        }
+        ColumnLayout {
+            id: openingBody
+            anchors.centerIn: parent
+            width: Math.min(420 * theme.text, parent.width - 96)
             spacing: 14
-            Image { source: "qrc:/icons/resolvent-96.png"; sourceSize.width: 96; sourceSize.height: 96
-                    Layout.alignment: Qt.AlignHCenter; Accessible.name: "Resolvent" }
-            Text { text: win.fatal !== "" ? "Resolvent could not start" : "Reading your network"
-                   color: theme.c.tx; font.pixelSize: 20; font.weight: Font.DemiBold; Layout.alignment: Qt.AlignHCenter }
-            Para { horizontalAlignment: Text.AlignHCenter; small: true
+            // The logo gives up room first when the window is short (large text in a small Snap zone).
+            Logo {
+                kind: "complete"
+                size: Math.max(0, Math.min(144, opening.height - 56 - 32 - 3 * openingBody.spacing
+                                              - openingTitle.implicitHeight - openingText.implicitHeight
+                                              - (openingSpin.visible ? openingSpin.implicitHeight : 0)))
+                visible: size >= 48
+                Layout.preferredWidth: size; Layout.preferredHeight: size
+                Layout.alignment: Qt.AlignHCenter
+            }
+            Text { id: openingTitle; text: win.fatal !== "" ? "Resolvent could not start" : "Reading your network"
+                   color: theme.c.tx; font.pixelSize: Math.round(20 * theme.text); font.weight: Font.DemiBold
+                   Layout.fillWidth: true; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter }
+            Para { id: openingText; horizontalAlignment: Text.AlignHCenter; small: true
                    text: win.fatal !== "" ? win.fatal
                          : !backend.ready ? "Starting the test engine."
-                         : win.catalog === null ? "Loading your resolver list."
+                         : !win.catalog ? "Loading your resolver list."
                          : "Finding the router, the DNS servers, and your internet provider. This takes a few seconds." }
-            BusyIndicator { running: win.fatal === ""; visible: running; Layout.alignment: Qt.AlignHCenter }
+            BusyIndicator { id: openingSpin; running: win.fatal === ""; visible: running; Layout.alignment: Qt.AlignHCenter }
         }
     }
 

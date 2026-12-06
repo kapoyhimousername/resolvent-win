@@ -37,8 +37,8 @@ AbstractButton {
             id: col
             spacing: 0
             Layout.fillWidth: true
-            Text { text: c.title; color: theme.c.tx; font.pixelSize: 13; font.weight: Font.DemiBold }
-            Text { visible: c.sub !== ""; text: c.sub; color: theme.c.tx3; font.pixelSize: 11 }
+            Text { text: c.title; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold }
+            Text { visible: c.sub !== ""; text: c.sub; color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text) }
         }
     }
 }

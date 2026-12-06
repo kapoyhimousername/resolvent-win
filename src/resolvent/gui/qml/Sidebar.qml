@@ -18,17 +18,8 @@ Item {
             Layout.bottomMargin: 14
             Layout.topMargin: 6
             Layout.alignment: side.compact ? Qt.AlignHCenter : Qt.AlignLeft
-            // The smallest drawn icon size that covers 40 px at this screen's scaling, decoded at the exact
-            // physical size, so the logo stays sharp at 100% to 200% and beyond.
-            Image {
-                readonly property real px: 40 * Screen.devicePixelRatio
-                readonly property int file: [40, 48, 64, 96, 256, 512].find(function (s) { return s >= px - 0.5 }) || 512
-                source: "qrc:/icons/resolvent-" + file + ".png"
-                sourceSize.width: Math.ceil(px); sourceSize.height: Math.ceil(px)
-                smooth: true; mipmap: true
-                Layout.preferredWidth: 40; Layout.preferredHeight: 40; Accessible.name: "Resolvent"
-            }
-            Text { visible: !side.compact; text: "RESOLVENT"; color: theme.c.tx; font.pixelSize: 13
+            Logo { size: 40; Layout.preferredWidth: 40; Layout.preferredHeight: 40 }
+            Text { visible: !side.compact; text: "RESOLVENT"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text)
                    font.weight: Font.Bold; font.letterSpacing: 2.8 }
         }
         NavItem { text: "Test"; glyph: ""; compact: side.compact; Layout.fillWidth: true
@@ -45,8 +36,8 @@ Item {
             visible: !side.compact
             spacing: 2
             Layout.leftMargin: 10
-            Text { text: "Version " + backend.identity().version; color: theme.c.tx3; font.pixelSize: 12 }
-            Text { text: "by " + backend.identity().publisher; color: theme.c.tx3; font.pixelSize: 12 }
+            Text { text: "Version " + backend.identity().version; color: theme.c.tx3; font.pixelSize: Math.round(12 * theme.text) }
+            Text { text: "by " + backend.identity().publisher; color: theme.c.tx3; font.pixelSize: Math.round(12 * theme.text) }
         }
     }
     property var app: null

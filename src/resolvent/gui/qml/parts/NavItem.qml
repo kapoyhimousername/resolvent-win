@@ -8,7 +8,7 @@ AbstractButton {
     property string glyph: ""
     property bool current: false
     property bool compact: false
-    implicitHeight: 40
+    implicitHeight: Math.max(40, contentItem.implicitHeight + 16)
     hoverEnabled: true
     Accessible.name: text
     ToolTip.visible: compact && hovered
@@ -24,7 +24,7 @@ AbstractButton {
         Item { Layout.preferredWidth: n.compact ? 0 : 4 }
         Glyph { code: n.glyph; size: 16; color: n.current ? theme.c.acc : theme.c.tx2
                 Layout.alignment: n.compact ? Qt.AlignHCenter : Qt.AlignLeft; Layout.fillWidth: n.compact }
-        Text { visible: !n.compact; text: n.text; color: theme.c.tx; font.pixelSize: 14
+        Text { visible: !n.compact; text: n.text; color: theme.c.tx; font.pixelSize: Math.round(14 * theme.text)
                font.weight: n.current ? Font.DemiBold : Font.Normal; elide: Text.ElideRight; Layout.fillWidth: true }
     }
 }

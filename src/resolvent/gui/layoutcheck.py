@@ -201,6 +201,7 @@ def shoot(app: Any, main: Any, folder: str, name: str, pages: tuple[str, ...] | 
 
     os.makedirs(folder, exist_ok=True)
     scale = f"{main.window.devicePixelRatio():g}".replace(".", "_")
+    scale += "-text" + f"{float(main.theme.property('text')):g}".replace(".", "_")
     for mode in ("light", "dark"):
         main.theme.setMode(mode)
         for page in pages or (None,):
@@ -233,7 +234,25 @@ def run(out_path: str | None = None, wait_s: float = 60.0) -> int:
     report: dict[str, Any] = {"scale": main.window.devicePixelRatio(), "ready": not main.window.property("busy"),
                               "fatal": str(main.window.property("fatal") or ""), "sizes": [list(z) for z in zones(main.window.devicePixelRatio())]}
     shots = os.environ.get("RESOLVENT_SHOTS", "")
+    # The opening panel (shown while the network is read) and its error text, at every size.
+    catalog = main.window.property("catalog")
+    problems0: list[str] = []
+    for fatal in ("", "The engine did not answer within 60 seconds. Restart Resolvent. If this keeps happening, "
+                      "send the log file from the settings folder."):
+        main.window.setProperty("catalog", None)
+        main.window.setProperty("fatal", fatal)
+        for w, h in zones(main.window.devicePixelRatio()):
+            main.resize(w, h)
+            _wait(app, 0.1)
+            p0, _ = check(main.window.contentItem(), f"opening panel{' (error)' if fatal else ''} {w}x{h}")
+            problems0 += p0
+        if shots:
+            shoot(app, main, shots, "opening-error" if fatal else "opening", None)
+    main.window.setProperty("fatal", "")
+    main.window.setProperty("catalog", catalog)
+    _wait(app, 0.3)
     problems, elided = sweep(app, main, pages=("test", "results", "settings", "about"))
+    problems = list(dict.fromkeys(problems0)) + problems
     if shots:
         shoot(app, main, shots, "page", ("test", "results", "settings", "about"))
     main.backend.runEvent.emit({"type": "started", "run_dir": "x", "estimate": {}})

@@ -35,14 +35,17 @@ ScrollView {
             Layout.fillWidth: true
             Heading { eyebrow: "Contact"; title: "Get in touch" }
             GridLayout {
-                columns: 2; columnSpacing: 16; rowSpacing: 8
-                Text { text: "Email"; color: theme.c.tx3; font.pixelSize: 13 }
+                // On a narrow window each label sits above its button.
+                Layout.fillWidth: true
+                columns: pg.availableWidth < 520 * theme.text ? 1 : 2
+                columnSpacing: 16; rowSpacing: 8
+                Text { text: "Email"; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text) }
                 Btn { text: pg.me.email; glyph: ""; onClicked: backend.openUrl("mailto:" + pg.me.email) }
-                Text { text: "Facebook"; color: theme.c.tx3; font.pixelSize: 13 }
+                Text { text: "Facebook"; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text) }
                 Btn { text: "Open the Facebook profile"; glyph: ""; onClicked: backend.openUrl(pg.me.facebook) }
-                Text { text: "Discord"; color: theme.c.tx3; font.pixelSize: 13 }
-                Text { text: pg.me.discord; color: theme.c.tx; font.pixelSize: 13; font.weight: Font.DemiBold }
-                Text { text: "Source code"; color: theme.c.tx3; font.pixelSize: 13 }
+                Text { text: "Discord"; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text) }
+                Text { text: pg.me.discord; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold }
+                Text { text: "Source code"; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text) }
                 Btn { text: "Open the repository"; glyph: ""; onClicked: backend.openUrl(pg.me.repo) }
             }
         }

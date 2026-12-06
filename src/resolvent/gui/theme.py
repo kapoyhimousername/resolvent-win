@@ -47,6 +47,7 @@ class Theme(QObject):
         super().__init__(parent)
         self._mode = mode if mode in MODES else "auto"
         self._mica = False
+        self._text = text_scale()
         hints = QGuiApplication.styleHints()
         hints.colorSchemeChanged.connect(lambda *_: self.changed.emit())
 
@@ -58,6 +59,9 @@ class Theme(QObject):
 
     def _get_c(self) -> dict[str, Any]:
         return dict(DARK if self._get_dark() else LIGHT)
+
+    def _get_text(self) -> float:
+        return self._text
 
     def _get_mode(self) -> str:
         return self._mode
@@ -80,3 +84,25 @@ class Theme(QObject):
     c = Property("QVariantMap", _get_c, notify=changed)  # type: ignore[arg-type]  # PySide accepts Qt type names
     mode = Property(str, _get_mode, notify=changed)
     mica = Property(bool, _get_mica, notify=changed)
+    text = Property(float, _get_text, notify=changed)   # Windows "Text size" (Accessibility), 1.0 to 2.25
+
+
+def text_scale() -> float:
+    """The "Text size" slider in Settings > Accessibility (100% to 225%), which Windows apps apply to text on
+    top of the display scaling. RESOLVENT_TEXT_SCALE overrides it (used by the layout checks)."""
+    import os
+
+    env = os.environ.get("RESOLVENT_TEXT_SCALE", "")
+    if env:
+        try:
+            return min(2.25, max(1.0, float(env)))
+        except ValueError:
+            pass
+    try:
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Accessibility") as k:
+            value, _ = winreg.QueryValueEx(k, "TextScaleFactor")
+        return min(2.25, max(1.0, int(value) / 100))
+    except (ImportError, OSError, ValueError, TypeError):
+        return 1.0

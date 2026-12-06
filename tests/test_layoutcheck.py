@@ -61,7 +61,8 @@ def test_button_in_a_wrapping_row_keeps_its_text(app, tmp_path):
             "card2: 'white', track: 'grey', stroke2: 'grey'}) }\n"
             "BtnRow { width: 380\n Btn { text: 'Open the settings folder'; glyph: 'x' }\n Btn { text: 'Stop the test' } }")
     qml = tmp_path / "scene.qml"
-    qml.write_text(f"import QtQuick\nimport QtQuick.Layouts\nimport 'file://{qml_dir}/parts'\n"
+    parts = QUrl.fromLocalFile(os.path.join(qml_dir, "parts")).toString()   # a file:/// URL on Windows too
+    qml.write_text(f"import QtQuick\nimport QtQuick.Layouts\nimport '{parts}'\n"
                    f"Rectangle {{ id: rootItem; width: 400; height: 200; color: 'white'\n{body}\n}}\n")
     view = QQuickView()
     view.setSource(QUrl.fromLocalFile(str(qml)))

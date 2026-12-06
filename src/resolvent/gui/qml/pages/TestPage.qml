@@ -14,6 +14,8 @@ ScrollView {
     readonly property var cat: app ? app.catalog : null
     contentWidth: availableWidth
     clip: true
+    // The width inside a card on this page (page column minus the card padding).
+    readonly property real cardInner: Math.min(availableWidth - 48, 1100) - 40
 
     // ---- choices
     property string profile: cat ? cat.settings.default_profile : "standard"
@@ -50,7 +52,12 @@ ScrollView {
         if (i >= 0) l.splice(i, 1); else l.push(v)
         return l
     }
-    function minutes(s) { return s >= 3600 ? (s / 3600).toFixed(1) + " hours" : Math.max(1, Math.round(s / 60)) + " min" }
+    // 4 min, 59 min, 1 hour, 1.5 hours, 7 hours (half hours only, never "7.0").
+    function minutes(s) {
+        if (s < 3570) return Math.max(1, Math.round(s / 60)) + " min"
+        var h = Math.round(s / 1800) / 2
+        return h + (h === 1 ? " hour" : " hours")
+    }
     readonly property var est: estimates[profile] || null
     readonly property bool canStart: net && !net.locked && picked.length > 0 && protocols.length > 0
                                      && est && est.units > 0 && !(app && app.running)
@@ -134,10 +141,10 @@ ScrollView {
             Flow {
                 visible: !!pg.wifi && pg.wifi.access === "ok"
                 Layout.fillWidth: true; spacing: 8
-                Tag { visible: !!pg.wifi && pg.wifi.signal_quality !== null; tone: "acc"
-                      text: pg.wifi ? "Signal " + pg.wifi.signal_quality + "%" + (pg.wifi.rssi_dbm !== null ? " (" + pg.wifi.rssi_dbm + " dBm)" : "") : "" }
+                Tag { visible: !!pg.wifi && pg.wifi.signal_quality != null; tone: "acc"
+                      text: pg.wifi ? "Signal " + pg.wifi.signal_quality + "%" + (pg.wifi.rssi_dbm != null ? " (" + pg.wifi.rssi_dbm + " dBm)" : "") : "" }
                 Tag { visible: !!pg.wifi && pg.wifi.band !== ""; tone: "cy"; text: pg.wifi ? pg.wifi.band : "" }
-                Tag { visible: !!pg.wifi && pg.wifi.channel !== null; tone: "mute"; text: pg.wifi ? "Channel " + pg.wifi.channel : "" }
+                Tag { visible: !!pg.wifi && pg.wifi.channel != null; tone: "mute"; text: pg.wifi ? "Channel " + pg.wifi.channel : "" }
                 Tag { visible: !!pg.wifi && pg.wifi.phy !== ""; tone: "mute"; text: pg.wifi ? pg.wifi.phy : "" }
             }
         }
@@ -151,18 +158,24 @@ ScrollView {
                 helpTitle: "Choosing a test length"
                 helpBody: "Standard is the length to decide with. Do two Standard tests at peak and two off-peak, on two different days. Quick gives a first impression. Thorough asks every popular name and every address, which narrows the ranges when Standard results are close."
             }
-            Text { text: "Test length"; color: theme.c.tx; font.pixelSize: 13; font.weight: Font.DemiBold }
-            Flow {
+            Text { text: "Test length"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold }
+            // Four tiles in a row when there is room, otherwise two by two (never three and one), all the
+            // same width, and the tiles in a row the same height.
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: 10
+                columns: pg.cardInner >= 4 * 170 * theme.text ? 4 : pg.cardInner >= 2 * 150 * theme.text ? 2 : 1
+                columnSpacing: 10; rowSpacing: 10
+                uniformCellWidths: true
                 Repeater {
                     model: pg.cat ? pg.cat.profiles : []
                     delegate: AbstractButton {
                         id: pb
                         required property var modelData
                         readonly property bool on: pg.profile === modelData.name
-                        width: Math.max(150, Math.min(240, (pg.availableWidth - 120) / 4))
-                        height: contentItem.implicitHeight + 24
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.maximumWidth: 260 * theme.text
+                        implicitHeight: contentItem.implicitHeight + 24
                         padding: 12
                         hoverEnabled: true
                         Accessible.name: modelData.title
@@ -175,16 +188,16 @@ ScrollView {
                         contentItem: ColumnLayout {
                             spacing: 2
                             Text { text: pg.estimates[pb.modelData.name] ? "About " + pg.minutes(pg.estimates[pb.modelData.name].total_s) : "Estimating"
-                                   color: theme.c.tx; font.pixelSize: 17; font.weight: Font.Bold; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                            Text { text: pb.modelData.title; color: theme.c.tx; font.pixelSize: 13; font.weight: Font.DemiBold }
+                                   color: theme.c.tx; font.pixelSize: Math.round(17 * theme.text); font.weight: Font.Bold; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                            Text { text: pb.modelData.title; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold }
                             Text { text: pb.modelData.rounds > 1 ? pb.modelData.rounds + " rounds, one every " + pb.modelData.round_interval_min + " min"
                                          : pb.modelData.name === "standard" ? "The length to decide with" : pb.modelData.name === "quick" ? "A first impression" : "Narrows close results"
-                                   color: theme.c.tx2; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                   color: theme.c.tx2; font.pixelSize: Math.round(12 * theme.text); Layout.fillWidth: true; wrapMode: Text.Wrap }
                         }
                     }
                 }
             }
-            Text { text: "Protocols"; color: theme.c.tx; font.pixelSize: 13; font.weight: Font.DemiBold; Layout.topMargin: 6 }
+            Text { text: "Protocols"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold; Layout.topMargin: 6 }
             Flow {
                 Layout.fillWidth: true
                 spacing: 8
@@ -205,7 +218,7 @@ ScrollView {
                     }
                 }
             }
-            Text { text: "Internet protocol"; color: theme.c.tx; font.pixelSize: 13; font.weight: Font.DemiBold; Layout.topMargin: 6 }
+            Text { text: "Internet protocol"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold; Layout.topMargin: 6 }
             Flow {
                 Layout.fillWidth: true
                 spacing: 8
@@ -237,13 +250,18 @@ ScrollView {
             }
             GridLayout {
                 Layout.fillWidth: true
-                columns: Math.max(1, Math.floor(width / 330))
+                // Columns and row width come from the page width, never from the rows themselves, so a row
+                // that moves its tags cannot change the grid it sits in (that would loop).
+                readonly property real room: pg.cardInner
+                columns: Math.max(1, Math.floor(room / (330 * theme.text)))
                 columnSpacing: 8; rowSpacing: 8
                 Repeater {
                     model: pg.cat ? pg.cat.resolvers : []
                     delegate: ResolverRow {
                         required property var modelData
                         Layout.fillWidth: true
+                        Layout.fillHeight: true     // rows side by side share one height
+                        room: (parent.room - 8 * (parent.columns - 1)) / parent.columns
                         resolver: modelData
                         on: pg.picked.indexOf(modelData.id) >= 0
                         onFlip: { pg.picked = pg.toggle(pg.picked, modelData.id); pg.refresh() }
@@ -265,7 +283,7 @@ ScrollView {
                     Text { text: pg.est ? "About " + pg.minutes(pg.est.total_s) + ", " + pg.est.queries.toLocaleString(Qt.locale(), "f", 0)
                                          + " queries to " + pg.est.units + " resolver addresses, about " + pg.est.data_mb + " MB of data"
                                        : "Choose at least one resolver and one protocol."
-                           color: theme.c.tx; font.pixelSize: 14; font.weight: Font.DemiBold; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                           color: theme.c.tx; font.pixelSize: Math.round(14 * theme.text); font.weight: Font.DemiBold; wrapMode: Text.Wrap; Layout.fillWidth: true }
                     Para { small: true; visible: pg.skipped.length > 0
                            text: pg.skipped.length + " resolver and protocol pairs are left out, for example "
                                  + (pg.skipped.length ? pg.skipped[0].name + " " + pg.skipped[0].protocol.toUpperCase() + ": " + pg.skipped[0].reason : "") + "." }

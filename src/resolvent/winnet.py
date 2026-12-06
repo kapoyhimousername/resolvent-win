@@ -354,23 +354,33 @@ def _dns_settings(guid: str, ipv4: list[str] | None = None, gateway: str = "",
                 manual = True
             if not top_dhcp:
                 dhcp += _split_servers(pv.get("DhcpNameServer"))
-    enc = []
-    import winreg
-
-    base = rf"SYSTEM\CurrentControlSet\Services\Dnscache\InterfaceSpecificParameters\{guid}\DohInterfaceSettings"
-    for fam in ("Doh", "Doh6"):
-        try:
-            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, base + "\\" + fam) as k:
-                i = 0
-                while True:
-                    try:
-                        enc.append(winreg.EnumKey(k, i))
-                    except OSError:
-                        break
-                    i += 1
-        except OSError:
-            continue
+    enc = _doh_servers(guid)
     return manual, list(dict.fromkeys(dhcp)), enc, profile
+
+
+def _doh_servers(guid: str) -> list[str]:
+    """DNS servers that Windows reaches over DoH on this adapter. Windows 11 keeps them per adapter
+    (DohInterfaceSettings) and per network profile (DohProfileSettings), one subkey per server address."""
+    try:
+        import winreg
+    except ImportError:
+        return []
+    out: list[str] = []
+    base = rf"SYSTEM\CurrentControlSet\Services\Dnscache\InterfaceSpecificParameters\{guid}"
+    for group in ("DohInterfaceSettings", "DohProfileSettings"):
+        for fam in ("Doh", "Doh6"):
+            try:
+                with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, rf"{base}\{group}\{fam}") as k:
+                    i = 0
+                    while True:
+                        try:
+                            out.append(winreg.EnumKey(k, i))
+                        except OSError:
+                            break
+                        i += 1
+            except OSError:
+                continue
+    return list(dict.fromkeys(x for x in out if _split_servers(x)))
 
 
 def _adapters_windows() -> list[Adapter]:

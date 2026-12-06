@@ -54,7 +54,7 @@ Item {
                 delegate: AbstractButton {
                     required property var modelData
                     width: ListView.view.width
-                    height: 54
+                    height: Math.max(54, contentItem.implicitHeight + 12)
                     hoverEnabled: true
                     onClicked: pg.open(modelData.run_id)
                     Accessible.name: modelData.run_id
@@ -62,10 +62,10 @@ Item {
                     contentItem: ColumnLayout {
                         spacing: 2
                         Clip { text: (modelData.network && modelData.network.name ? modelData.network.name : "Imported from 1.2.0")
-                               color: theme.c.tx; font.pixelSize: 13; font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight; leftPadding: 8 }
+                               color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight; leftPadding: 8 }
                         Clip { text: (modelData.started ? new Date(modelData.started * 1000).toLocaleString(Qt.locale(), "d MMM yyyy, HH:mm") : modelData.run_id)
                                      + "  " + (modelData.profile || "") + (modelData.time_of_day ? "  " + modelData.time_of_day : "")
-                               color: theme.c.tx3; font.pixelSize: 11; Layout.fillWidth: true; elide: Text.ElideRight; leftPadding: 8 }
+                               color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text); Layout.fillWidth: true; elide: Text.ElideRight; leftPadding: 8 }
                     }
                 }
             }
@@ -112,16 +112,16 @@ Item {
                         model: pg.ranked
                         delegate: GridLayout {
                             required property var modelData
-                            readonly property bool narrow: width < 620
+                            readonly property bool narrow: detail.availableWidth < 700 * theme.text
                             Layout.fillWidth: true
                             columns: narrow ? 3 : 4
                             columnSpacing: 10; rowSpacing: 4
-                            Text { text: modelData.rank; color: theme.c.tx3; font.pixelSize: 12; Layout.preferredWidth: 22; horizontalAlignment: Text.AlignRight }
-                            Clip { text: modelData.label; color: theme.c.tx; font.pixelSize: 12; font.weight: modelData.tied_best ? Font.DemiBold : Font.Normal
+                            Text { text: modelData.rank; color: theme.c.tx3; font.pixelSize: Math.round(12 * theme.text); Layout.preferredWidth: Math.max(Math.ceil(22 * theme.text), implicitWidth); horizontalAlignment: Text.AlignRight }
+                            Clip { text: modelData.label; color: theme.c.tx; font.pixelSize: Math.round(12 * theme.text); font.weight: modelData.tied_best ? Font.DemiBold : Font.Normal
                                    Layout.columnSpan: parent.narrow ? 2 : 1
                                    Layout.fillWidth: parent.narrow
-                                   Layout.preferredWidth: parent.narrow ? -1 : Math.min(340, parent.width * 0.42) }
-                            Item { visible: parent.narrow; Layout.preferredWidth: 22 }
+                                   Layout.preferredWidth: parent.narrow ? -1 : Math.min(340 * theme.text, detail.availableWidth * 0.42) }
+                            Item { visible: parent.narrow; Layout.preferredWidth: Math.ceil(22 * theme.text) }
                             Item {
                                 Layout.fillWidth: true; height: 14
                                 Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 2; color: theme.c.track }
@@ -138,8 +138,8 @@ Item {
                                     x: parent.width * modelData.score / pg.scaleMax - 1
                                 }
                             }
-                            Text { text: modelData.score.toFixed(1) + " ms"; color: theme.c.tx; font.pixelSize: 12
-                                   Layout.preferredWidth: 72; horizontalAlignment: Text.AlignRight }
+                            Text { text: modelData.score.toFixed(1) + " ms"; color: theme.c.tx; font.pixelSize: Math.round(12 * theme.text)
+                                   Layout.preferredWidth: Math.max(Math.ceil(72 * theme.text), implicitWidth); horizontalAlignment: Text.AlignRight }
                         }
                     }
                 }
@@ -161,7 +161,7 @@ Item {
                             required property var modelData
                             Layout.fillWidth: true
                             spacing: 4
-                            Text { text: modelData.name; color: theme.c.tx; font.pixelSize: 14; font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                            Text { text: modelData.name; color: theme.c.tx; font.pixelSize: Math.round(14 * theme.text); font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
                             Para { text: modelData.verdict }
                             Repeater { model: modelData.lines; delegate: Para { required property var modelData; small: true; text: modelData } }
                         }

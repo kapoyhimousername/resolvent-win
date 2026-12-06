@@ -27,13 +27,13 @@ Last checked: 6 December 2026, during Stage 1. The engine's share of each "In pr
 | ID | Requirement | Stage | Status |
 | --- | --- | --- | --- |
 | R10 | Modern, sleek glass look (Mica) that matches the approved mockup and does not look like a generic template | 2 | Planned |
-| R11 | Follows the Windows light or dark setting, with an override in Settings | 2 | Planned |
+| R11 | Follows the Windows light or dark setting, with an override in Settings | 2 | In progress |
 | R12 | Visual presentation (diagrams, tiles, gauges, range bars) instead of plain text, while keeping full detail | 2 | Planned |
 | R13 | Tooltips on every control and a "?" teaching tip on every card | 2 | Planned |
 | R14 | Buttons that open the matching Windows settings: power, sleep, Windows Update, Wi-Fi, adapter DNS, VPN, Windows Security, Task Manager | 2 | Planned |
 | R15 | All text follows the writing style rules in the plan (complete sentences, no LLM patterns) | 1, 2 | In progress |
-| R16 | No text overflow at any size. Automated layout checks at 100% to 200% scaling and many window widths (the mockup's DoH3 chip fault) | 2 | Planned |
-| R17 | Presentable in every Snap Layout zone and at any size the user drags to. Minimum 640 x 560, collapsing sidebar, remembered position | 2 | Planned |
+| R16 | No text overflow at any size. Automated layout checks at 100% to 200% scaling and many window widths (the mockup's DoH3 chip fault) | 2 | In progress |
+| R17 | Presentable in every Snap Layout zone and at any size the user drags to. Minimum 480 x 400 (was 640 x 560, see the Stage 2 notes), collapsing sidebar, remembered position | 2 | In progress |
 | R18 | Better than the old Ultimate DNS Bench, UDB Enterprise Architect, and Resolvent 1.2.0 combined, with every flaw found in the review fixed | 1, 2 | In progress |
 
 ## Identity, icon, and brand
@@ -113,3 +113,12 @@ Last checked: 6 December 2026, during Stage 1. The engine's share of each "In pr
 - Fixed after the gate: the self-test failed on the Flint 2 network because the router refuses DoT and blocks QUIC on purpose. Refused or dropped ports now show as "blocked by this network". The check fails only for faults in the app.
 - Fixed after the gate: the Quick test took 9 minutes, of which 2 minutes waited on queued answer probes and 3 minutes on owner lookups one at a time. Probes now run at 6 a second with no second probe after the queries end, the wait is capped at 45 seconds, and owner lookups run 8 at a time. The log shows one progress line every 10 seconds and names each phase.
 - New finding: Mullvad ended its public DNS service on 2 November 2026, so it is not in the 2.0 catalog.
+
+## Stage 2 notes
+
+- R09, corrected: the earlier registry command read whichever adapter was up first, so its empty result was wrong. On 6 December 2026 the IdeaPad (DNS typed in on the PLDT Wi-Fi) showed the typed-in servers on the Wi-Fi adapter key as `ProfileNameServer=8.8.4.4,1.1.1.1`, and the Deco's DHCP servers on the same key as `DhcpNameServer=94.140.14.49 94.140.14.59`. The subkeys with `192.168.254.1` are older entries (address .84) from before the Deco handed out AdGuard DNS, so "This network's DNS" on that Wi-Fi is 94.140.14.49 and 94.140.14.59, not the Deco. The other PC (GELOL, DNS automatic) shows the same DHCP servers and no typed-in ones. Both cases are tests with these exact values. A server in use that DHCP did not hand out also counts as typed in, wherever Windows stored it. Windows' DoH servers are read from both `DohInterfaceSettings` and `DohProfileSettings`.
+- R16: `--layout-check` sweeps every page, the opening panel and its error text, and the four safety checks at the Snap Layout sizes of five common screens, in light and dark. It reports text that is cut off, squeezed, outside its box or the window, and images shown larger than their pixels (blurry). Synthetic tests prove each rule catches its fault. CI runs it from the installed app at eight combinations of display scaling and Windows text size: 100%, 125%, 150%, 200%, the two home PCs (100% with text 130%, 125% with text 105%), 200% with text 150%, and the largest text size (225%). CI uploads the screenshots as `layout-screenshots`.
+- R16, faults the checks found and that are fixed: a blurry logo at 150% and 200% (Qt decodes an image at its logical size unless told the physical size, confirmed with a pixel test), button rows that did not wrap, a safety dialog taller than the window, buttons that lost their text, fixed-width number columns at large text, layout loops, an opening panel whose text overlapped the page when the blur is not drawn, and an unthemed progress bar.
+- R11 and R16: the window applies the Windows text size (Settings > Accessibility > Text size) on top of the display scaling, as Windows' own apps do. GELOL uses 130%.
+- R10: the IdeaPad has transparency effects turned off. With them off, Windows draws Mica as a flat gray, so the window uses its own opaque background instead. GELOL has them on, so it gets Mica.
+- R17: the minimum size is now 480 x 400 instead of 640 x 560. A half-screen Snap zone at 200% on a 1920 x 1080 screen is 480 pixels wide, so a 640 minimum would hang over the other half. The window keeps its size, place, and maximized state, and never reopens off screen.

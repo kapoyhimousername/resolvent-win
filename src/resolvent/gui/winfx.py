@@ -34,12 +34,28 @@ def set_dark_title_bar(window: Any, dark: bool) -> None:
         pass
 
 
+def transparency_on() -> bool:
+    """Settings > Personalization > Colors > Transparency effects. With it off, Windows draws Mica as a flat
+    gray of its own, so the window uses its own opaque background instead."""
+    try:
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
+            value, _ = winreg.QueryValueEx(k, "EnableTransparency")
+        return bool(value)
+    except (ImportError, OSError):
+        return True     # the Windows default
+
+
 def apply(window: Any, dark: bool) -> bool:
     if sys.platform != "win32":
         return False
     try:
         hwnd = int(window.winId())
         set_dark_title_bar(window, dark)
+        if not transparency_on():
+            return False
         dwm = ctypes.WinDLL("dwmapi")
         m = MARGINS(-1, -1, -1, -1)
         dwm.DwmExtendFrameIntoClientArea(ctypes.c_void_p(hwnd), ctypes.byref(m))

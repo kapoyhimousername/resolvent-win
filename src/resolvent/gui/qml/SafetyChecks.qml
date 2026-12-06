@@ -34,7 +34,7 @@ Item {
     ]
     readonly property var cur: steps[step]
     readonly property var found: report && report.by_category ? (report.by_category[cur.cat] || []) : []
-    readonly property bool intercepted: intercept !== null && intercept.verdict === "intercepted"
+    readonly property bool intercepted: intercept != null && intercept.verdict === "intercepted"
 
     function begin(prof, ch) {
         profile = prof; choices = ch; step = 0; error = ""; confirmBox.on = false
@@ -101,8 +101,8 @@ Item {
                     spacing: 2
                     Layout.fillWidth: true
                     Text { text: "Safety check " + (sc.step + 1) + " of 4"; color: sc.cur.red ? theme.c.red : theme.c.tx3
-                           font.pixelSize: 11; font.weight: Font.DemiBold }
-                    Text { text: sc.cur.title; color: theme.c.tx; font.pixelSize: 18; font.weight: Font.DemiBold
+                           font.pixelSize: Math.round(11 * theme.text); font.weight: Font.DemiBold }
+                    Text { text: sc.cur.title; color: theme.c.tx; font.pixelSize: Math.round(18 * theme.text); font.weight: Font.DemiBold
                            wrapMode: Text.Wrap; Layout.fillWidth: true }
                 }
             }
@@ -115,7 +115,7 @@ Item {
                 Para {
                     id: foundText
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 10 }
-                    text: sc.checking && sc.report === null ? "Checking this PC."
+                    text: sc.checking && sc.report == null ? "Checking this PC."
                           : sc.found.length ? "Resolvent found " + sc.found.join(", ") + " running on this PC."
                           : "Resolvent found none running. It cannot see every app, so please check yourself."
                 }
@@ -151,7 +151,7 @@ Item {
               end: true
               Btn {
                   text: sc.step < 3 ? "Continue" : "Start the test"; accent: true
-                  enabled: confirmBox.on && !sc.checking && sc.report !== null && !(sc.step === 0 && sc.intercepted)
+                  enabled: confirmBox.on && !sc.checking && sc.report != null && !(sc.step === 0 && sc.intercepted)
                   tip: sc.step === 0 && sc.intercepted ? "Locked while HTTPS connections are being decrypted" : ""
                   onClicked: sc.next()
               }

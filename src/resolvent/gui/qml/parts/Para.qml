@@ -7,7 +7,7 @@ Text {
     Layout.fillWidth: true
     wrapMode: Text.Wrap
     color: small ? theme.c.tx2 : theme.c.tx
-    font.pixelSize: small ? 12 : 13
+    font.pixelSize: Math.round((small ? 12 : 13) * theme.text)
     lineHeight: 1.35
     textFormat: Text.PlainText
 }

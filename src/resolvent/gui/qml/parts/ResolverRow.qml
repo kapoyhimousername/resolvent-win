@@ -7,6 +7,10 @@ AbstractButton {
     id: r
     property var resolver: ({})
     property bool on: false
+    // Tags sit on the right, as in the mockup, when the row has room, and under the name when it has not.
+    property real room: width      // the width the row will get, set by the list (see TestPage)
+    readonly property bool roomy: room >= 380 * theme.text
+    readonly property string filterTag: ({security: "Blocks malware", family: "Family filter", ads: "Blocks ads"})[resolver.filtering] || ""
     signal flip()
     onClicked: flip()
     implicitHeight: Math.max(58, contentItem.implicitHeight + 16)
@@ -33,17 +37,24 @@ AbstractButton {
         ColumnLayout {
             spacing: 2
             Layout.fillWidth: true
-            Text { text: r.resolver.name || ""; color: theme.c.tx; font.pixelSize: 13; font.weight: Font.DemiBold
+            Layout.rightMargin: r.roomy ? 0 : 8
+            Text { text: r.resolver.name || ""; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold
                    Layout.fillWidth: true; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
             Text {
                 Layout.fillWidth: true; wrapMode: Text.Wrap
-                color: theme.c.tx3; font.pixelSize: 11
+                color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text)
                 text: (r.resolver.protocols || []).map(function (p) { return ({udp: "UDP", tcp: "TCP", dot: "DoT", doh: "DoH", doh3: "DoH3", doq: "DoQ"})[p] }).join("  ")
                       + (r.resolver.ipv6 ? "   IPv6" : "")
             }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 6
+                visible: !r.roomy && (r.filterTag !== "" || r.resolver.kind === "network")
+                Tag { visible: r.filterTag !== ""; tone: "warn"; text: r.filterTag }
+                Tag { visible: r.resolver.kind === "network"; tone: "cy"; text: "Baseline" }
+            }
         }
-        Tag { visible: (r.resolver.filtering || "none") !== "none"; tone: "warn"; Layout.rightMargin: 6
-              text: ({security: "Blocks malware", family: "Family filter", ads: "Blocks ads"})[r.resolver.filtering] || "" }
-        Tag { visible: r.resolver.kind === "network"; tone: "cy"; text: "Baseline"; Layout.rightMargin: 6 }
+        Tag { visible: r.roomy && r.filterTag !== ""; tone: "warn"; text: r.filterTag; Layout.rightMargin: 6 }
+        Tag { visible: r.roomy && r.resolver.kind === "network"; tone: "cy"; text: "Baseline"; Layout.rightMargin: 6 }
     }
 }

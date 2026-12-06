@@ -11,13 +11,13 @@ Rectangle {
     readonly property var bg: ({acc: theme.c.accBg, cy: theme.c.cyBg, ok: theme.c.grnBg, warn: theme.c.ambBg, bad: theme.c.redBg, mute: theme.c.track})[tone]
     radius: 4
     color: bg
-    implicitHeight: 24
+    implicitHeight: Math.max(24, row.implicitHeight + 8)
     implicitWidth: row.implicitWidth + 16
     RowLayout {
         id: row
         anchors.centerIn: parent
         spacing: 6
         Glyph { visible: tag.glyph !== ""; code: tag.glyph; size: 12; color: tag.fg }
-        Text { text: tag.text; color: tag.fg; font.pixelSize: 12; font.weight: Font.DemiBold }
+        Text { text: tag.text; color: tag.fg; font.pixelSize: Math.round(12 * theme.text); font.weight: Font.DemiBold }
     }
 }

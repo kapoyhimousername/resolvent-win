@@ -172,3 +172,45 @@ def test_servers_in_use_that_dhcp_did_not_hand_out_count_as_typed_in():
     assert not differs_from_dhcp(["192.168.254.1"], ["192.168.254.1"])
     assert not differs_from_dhcp(["192.168.254.1", "fe80::1"], ["192.168.254.1"])   # IPv6 from the router
     assert not differs_from_dhcp(["8.8.8.8"], [])                                    # nothing to compare with
+
+
+def _fake_registry(monkeypatch, top: dict, subkeys: dict):
+    from resolvent import winnet
+
+    def values(path):
+        return top if path.endswith("}") and "Tcpip\\" in path else {}
+
+    monkeypatch.setattr(winnet, "_reg_values", values)
+    monkeypatch.setattr(winnet, "_subkeys", lambda path: subkeys if "Tcpip\\" in path else {})
+    monkeypatch.setattr(winnet, "_doh_servers", lambda guid: [])
+    return winnet
+
+
+# The registry of the IdeaPad on the PLDT Wi-Fi (6 Dec 2026): 8.8.4.4 and 1.1.1.1 typed into Windows, the
+# Deco hands out AdGuard DNS by DHCP. The subkeys still hold older networks, including an old address on
+# this same Wi-Fi (192.168.254.84) from when the Deco handed out itself.
+IDEAPAD_TOP = {"NameServer": "", "ProfileNameServer": "8.8.4.4,1.1.1.1",
+               "DhcpNameServer": "94.140.14.49 94.140.14.59", "DhcpIPAddress": "192.168.254.131"}
+IDEAPAD_SUBKEYS = {
+    "07F6E602E696022496E637": {"DhcpNameServer": "172.20.10.1", "DhcpIPAddress": "172.20.10.2", "DhcpDefaultGateway": ["172.20.10.1"]},
+    "25631402052796D6560275F627B602E4564777F627B6": {"DhcpNameServer": "192.168.254.1", "DhcpIPAddress": "192.168.254.84", "DhcpDefaultGateway": ["192.168.254.1"]},
+    "2563140275F627B602E4564777F627B6": {"DhcpNameServer": "192.168.254.1", "DhcpIPAddress": "192.168.254.84", "DhcpDefaultGateway": ["192.168.254.1"]},
+    "334405F58323645354145493": {"DhcpNameServer": "10.10.10.10", "DhcpIPAddress": "10.10.10.134", "DhcpDefaultGateway": ["10.10.10.10"]},
+}
+
+
+def test_ideapad_typed_in_servers_and_the_network_dns(monkeypatch):
+    winnet = _fake_registry(monkeypatch, IDEAPAD_TOP, IDEAPAD_SUBKEYS)
+    manual, dhcp, enc, _profile = winnet._dns_settings("{GUID}", ["192.168.254.131"], "192.168.254.1")
+    assert manual is True
+    assert dhcp == ["94.140.14.49", "94.140.14.59"]      # what the Deco hands out now, not the stale .1 subkeys
+
+
+def test_automatic_dns_pc_on_the_same_wifi(monkeypatch):
+    """The other home PC (GELOL): DNS set to automatic, the adapter key holds only the DHCP servers."""
+    top = {"NameServer": "", "ProfileNameServer": "", "DhcpNameServer": "94.140.14.49 94.140.14.59",
+           "DhcpIPAddress": "192.168.254.138"}
+    winnet = _fake_registry(monkeypatch, top, {"05C4444507564727F637375627530374": {}})
+    manual, dhcp, _enc, _profile = winnet._dns_settings("{GUID}", ["192.168.254.138"], "192.168.254.1")
+    assert manual is False and dhcp == ["94.140.14.49", "94.140.14.59"]
+    assert not winnet.differs_from_dhcp(["94.140.14.49", "94.140.14.59"], dhcp)
