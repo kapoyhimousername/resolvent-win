@@ -128,7 +128,8 @@ async def test_closed_tcp_port_is_refused():
     with socket.socket() as s:
         s.bind((HOST, 0))
         port = s.getsockname()[1]
-    r = await transports.TCP(HOST, port, timeout=2.0).query("www." + OK_ZONE)
+    # Windows retries a refused connection twice, 0.5 s apart, before it reports the refusal (about 2 s).
+    r = await transports.TCP(HOST, port, timeout=5.0).query("www." + OK_ZONE)
     assert not r.ok and r.error == "refused"
 
 

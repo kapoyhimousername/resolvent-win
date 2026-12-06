@@ -94,7 +94,8 @@ async def preflight(protocols: list[str], family: str) -> tuple[dict[str, str], 
     for proto, (port, kind, what) in checks.items():
         if proto not in protocols:
             continue
-        st = await loop.run_in_executor(None, transports.preflight_socket, target, port, kind, 2.0)
+        # 4 s: Windows retries a refused TCP connection for about 2 s before it reports the refusal.
+        st = await loop.run_in_executor(None, transports.preflight_socket, target, port, kind, 4.0)
         pre[proto] = f"{kind.upper()} {port} to {target}: {st}"
         if st == "refused":
             blocked[proto] = f"{what} is refused on this network"
