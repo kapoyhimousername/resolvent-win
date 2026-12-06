@@ -1,5 +1,8 @@
 ﻿; Resolvent installer script for Inno Setup 6.
 ; Build: iscc installer\resolvent.iss   (after PyInstaller has produced dist\Resolvent)
+#if Ver < EncodeVer(6,5,0)
+  #error Resolvent's installer needs Inno Setup 6.5 or later (for PNG wizard images).
+#endif
 ; The AppId and the taskbar ID below must never change between versions.
 
 #define AppName "Resolvent"
@@ -42,6 +45,9 @@ SetupIconFile=..\assets\icons\Resolvent.ico
 UninstallDisplayIcon={app}\{#AppExeName}
 UninstallDisplayName={#AppName}
 WizardStyle=modern
+; Brand images (R28). Inno Setup picks the size that fits the display scaling. PNG needs Inno Setup 6.5 or later.
+WizardImageFile=..\assets\installer\wizard-202x386.png,..\assets\installer\wizard-269x515.png,..\assets\installer\wizard-336x643.png,..\assets\installer\wizard-403x772.png,..\assets\installer\wizard-430x824.png,..\assets\installer\wizard-498x953.png,..\assets\installer\wizard-534x1022.png
+WizardSmallImageFile=..\assets\installer\wizard-small-58.png,..\assets\installer\wizard-small-77.png,..\assets\installer\wizard-small-97.png,..\assets\installer\wizard-small-116.png,..\assets\installer\wizard-small-124.png,..\assets\installer\wizard-small-143.png,..\assets\installer\wizard-small-159.png
 Compression=lzma2/max
 SolidCompression=yes
 ; Tells Explorer to refresh icons after installing, so no Explorer restart is needed.

@@ -21,16 +21,20 @@ Item {
     readonly property var steps: [
         {cat: "antivirus", red: true, glyph: "\uEA18", title: "Turn off antivirus web protection",
          body: "Web protection in antivirus apps can open each encrypted connection to inspect it. That adds delay to DoH, DoT, and DoQ, and it can change which resolvers look fastest. Turn it off for the length of the test, and turn it on again afterwards.",
-         confirm: "Web protection is off, or my antivirus has none", button: "Open Windows Security", page: "security"},
+         confirm: "Web protection is off, or my antivirus has none", button: "Open Windows Security", page: "security",
+         buttonTip: "Opens Windows Security, where you can see which antivirus is active. Turn off web protection in that antivirus app."},
         {cat: "vpn", red: false, glyph: "\uE705", title: "Disconnect from any VPN",
          body: "A VPN sends DNS and all other traffic through another network. The results would then describe that network instead of this one.",
-         confirm: "No VPN is connected", button: "Open VPN settings", page: "vpn"},
+         confirm: "No VPN is connected", button: "Open VPN settings", page: "vpn",
+         buttonTip: "Opens Settings > Network & internet > VPN, where you can disconnect. VPN apps can also have their own switch."},
         {cat: "adblock", red: false, glyph: "\uECE4", title: "Pause ad blockers and network filters",
          body: "Ad blockers and filters that work on the whole PC can answer or block DNS queries before they reach a resolver. Browser extensions do not affect the test.",
-         confirm: "No ad blocker or filter is running on this PC", button: "Open Installed apps", page: "apps"},
+         confirm: "No ad blocker or filter is running on this PC", button: "Open Installed apps", page: "apps",
+         buttonTip: "Opens the list of installed apps, to find a filtering app. Pause it in the app itself for the test."},
         {cat: "dnsapp", red: false, glyph: "\uE968", title: "Close DNS apps",
          body: "A DNS app or a DNS server on this PC can answer queries in place of the resolvers being tested.",
-         confirm: "No DNS app is running", button: "Open Installed apps", page: "apps"}
+         confirm: "No DNS app is running", button: "Open Installed apps", page: "apps",
+         buttonTip: "Opens the list of installed apps, to find a DNS app or local DNS server. Close it for the test."}
     ]
     readonly property var cur: steps[step]
     readonly property var found: report && report.by_category ? (report.by_category[cur.cat] || []) : []
@@ -42,6 +46,7 @@ Item {
     }
     // Used by the layout check to show a step without starting a test.
     function preview(n) { step = n; pop.open() }
+    function dismiss() { pop.close() }
     function recheck() {
         checking = true
         app.call("safety", {}, function (ok, d) {
@@ -136,13 +141,14 @@ Item {
                 }
             }
             BtnRow {
-                Btn { text: sc.cur.button; glyph: "\uE713"; onClicked: backend.openSettings(sc.cur.page) }
-                Btn { visible: sc.step === 0; text: "Check again"; glyph: "\uE72C"; enabled: !sc.checking; onClicked: sc.recheck() }
+                Btn { text: sc.cur.button; glyph: "\uE713"; tip: sc.cur.buttonTip; onClicked: backend.openSettings(sc.cur.page) }
+                Btn { visible: sc.step === 0; text: "Check again"; glyph: "\uE72C"; tip: "Look again for running security apps and for HTTPS decryption"; enabled: !sc.checking; onClicked: sc.recheck() }
             }
             CheckChip {
                 id: confirmBox
                 Layout.fillWidth: true
                 title: sc.cur.confirm
+                tip: "Tick this after you checked it yourself. Continue stays off until you do."
                 onFlip: on = !on
             }
             Para { visible: sc.error !== ""; text: sc.error; color: theme.c.red }
@@ -152,11 +158,11 @@ Item {
               end: true
               Btn {
                   text: sc.step < 3 ? "Continue" : "Start the test"; accent: true
+                  tip: sc.step === 0 && sc.intercepted ? "Locked while HTTPS connections are being decrypted" : sc.step < 3 ? "Go to the next check" : "Start the test now"
                   enabled: confirmBox.on && !sc.checking && sc.report != null && !(sc.step === 0 && sc.intercepted)
-                  tip: sc.step === 0 && sc.intercepted ? "Locked while HTTPS connections are being decrypted" : ""
                   onClicked: sc.next()
               }
-              Btn { text: "Cancel"; onClicked: pop.close() }
+              Btn { text: "Cancel"; tip: "Close the checks without starting the test"; onClicked: pop.close() }
           }
         }
     }

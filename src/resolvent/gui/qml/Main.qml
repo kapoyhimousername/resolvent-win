@@ -8,7 +8,10 @@ import "pages"
 
 Window {
     id: win
-    title: "Resolvent"
+    // Microsoft's naming guidance: the app name alone, or "document - app" while a document is open. Here
+    // the document is the test shown on the Results page.
+    property string documentTitle: ""
+    title: page === "results" && documentTitle !== "" ? documentTitle + " - Resolvent" : "Resolvent"
     width: 1280; height: 860
     minimumWidth: 480; minimumHeight: 400
     visible: false

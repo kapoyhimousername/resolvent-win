@@ -80,11 +80,6 @@ ScrollView {
             Flow {
                 Layout.fillWidth: true
                 spacing: 8
-                Tag { visible: !!pg.snap; tone: "acc"
-                      glyph: !pg.snap || !pg.snap.adapter ? "" : ({wifi: "\uE701", ethernet: "\uE839", mobile: "\uE8EA"})[pg.snap.adapter.kind] || "\uE968"
-                      text: !pg.snap || !pg.snap.adapter ? "" : ({wifi: "Wi-Fi", ethernet: "Cable", mobile: "Mobile data"})[pg.snap.adapter.kind] || pg.snap.adapter.name }
-                Tag { visible: !!pg.net && pg.net.public4.as_name !== ""; tone: "cy"; glyph: "\uE774"
-                      text: pg.net ? pg.net.public4.as_name.split(",")[0] : "" }
                 Tag { visible: !!pg.net; tone: pg.net && pg.net.ipv6 ? "ok" : "mute"
                       text: pg.net && pg.net.ipv6 ? "IPv4 and IPv6" : "IPv4 only" }
                 Tag { visible: !!pg.net && pg.net.cloudflare_site !== ""; tone: "mute"
@@ -100,6 +95,21 @@ ScrollView {
                     Glyph { code: "\uE946"; size: 18; color: theme.c.tx2; Layout.alignment: Qt.AlignTop }
                     Para { id: lockText; text: pg.net ? pg.net.lock_reason : "" }
                 }
+            }
+            PathDiagram {
+                visible: !!pg.snap && !!pg.net
+                nodes: !pg.snap || !pg.net ? [] : [
+                    {glyph: ({wifi: "\uE701", ethernet: "\uE839", mobile: "\uE8EA"})[pg.snap.adapter ? pg.snap.adapter.kind : ""] || "\uE968",
+                     title: "This PC", sub: !pg.snap.adapter ? "" : (function (a) {
+                         var kind = ({wifi: "Wi-Fi", ethernet: "Cable", mobile: "Mobile data"})[a.kind] || ""
+                         return kind && kind !== a.name ? kind + " (" + a.name + ")" : a.name })(pg.snap.adapter),
+                     tip: "The connection Windows uses to reach the internet"},
+                    {glyph: "\uE968", title: "Router", sub: pg.snap.gateway + (pg.snap.gateway_mac ? "\n" + pg.snap.gateway_mac.toUpperCase() : ""),
+                     tip: "Resolvent tells routers apart by their hardware (MAC) address, so two networks that use the same addresses are never mixed up"},
+                    {glyph: "\uE774", title: "Internet provider", sub: pg.net.public4.as_name ? pg.net.public4.as_name.split(",")[0] : "Not known",
+                     tip: "Found by asking Team Cymru which network your public address belongs to"},
+                    {glyph: "\uE8F1", title: "This network's DNS", sub: (pg.snap.network_dns || []).join(", ") || "Not handed out",
+                     tip: "The DNS servers this network hands out by DHCP. They are tested as \"This network's DNS\"."}]
             }
             Rectangle {   // mobile data is metered: say how much the chosen test uses
                 visible: !!pg.net && pg.net.kind === "mobile" && !pg.net.locked
@@ -136,7 +146,7 @@ ScrollView {
             Para { text: pg.snap && pg.snap.adapter ? "Windows uses " + pg.snap.dns.join(", ") + ". "
                        + (pg.snap.adapter.dns_dhcp.length ? "This network hands out " + pg.snap.adapter.dns_dhcp.join(", ") + ", and those are tested as this network's DNS."
                                                           : "Resolvent could not read the servers this network hands out, so it tests the ones Windows uses.") : "" }
-            Btn { text: "Open Wi-Fi settings"; glyph: "\uE701"; onClicked: backend.openSettings("wifi") }
+            Btn { text: "Open Wi-Fi settings"; glyph: "\uE701"; tip: "Settings > Network & internet > Wi-Fi. The DNS servers are under your network's properties."; onClicked: backend.openSettings("wifi") }
         }
 
         // ---------------------------------------------------------------- Wi-Fi details
@@ -152,7 +162,7 @@ ScrollView {
                 visible: !!pg.wifi && pg.wifi.access === "denied"
                 text: "Turn on \"Let desktop apps access your location\" in Windows to see the signal, band, and channel here. Testing works without it."
             }
-            Btn { visible: !!pg.wifi && pg.wifi.access === "denied"; text: "Open Location settings"; glyph: "\uE81D"
+            Btn { visible: !!pg.wifi && pg.wifi.access === "denied"; text: "Open Location settings"; glyph: "\uE81D"; tip: "Turn on Let desktop apps access your location"
                   onClicked: backend.openSettings("location") }
             Flow {
                 visible: !!pg.wifi && pg.wifi.access === "ok"
@@ -239,10 +249,13 @@ ScrollView {
                 Layout.fillWidth: true
                 spacing: 8
                 Repeater {
-                    model: [{id: "ipv4", name: "IPv4 only"}, {id: "ipv6", name: "IPv6 only"}, {id: "both", name: "IPv4 and IPv6"}]
+                    model: [{id: "ipv4", name: "IPv4 only", tip: "Test each resolver's IPv4 addresses"},
+                            {id: "ipv6", name: "IPv6 only", tip: "Test each resolver's IPv6 addresses"},
+                            {id: "both", name: "IPv4 and IPv6", tip: "Test both, to see whether one is faster on this network"}]
                     delegate: CheckChip {
                         required property var modelData
                         title: modelData.name
+                        tip: modelData.tip
                         sub: modelData.id !== "ipv4" && pg.net && !pg.net.ipv6 ? "This network has no IPv6" : ""
                         enabled: modelData.id === "ipv4" || (pg.net && pg.net.ipv6)
                         on: pg.family === modelData.id
@@ -261,8 +274,8 @@ ScrollView {
                 helpBody: "Each resolver is tested over every protocol it offers from the ones you picked above. \"This network's DNS\" is the line to beat: it is what your devices use when nothing else is set."
             }
             BtnRow {
-                Btn { text: "Select the defaults"; onClicked: { pg.picked = pg.cat.resolvers.filter(function (r) { return r["default"] }).map(function (r) { return r.id }); pg.refresh() } }
-                Btn { text: "Select none"; onClicked: { pg.picked = []; pg.refresh() } }
+                Btn { text: "Select the defaults"; tip: "Pick the 12 recommended resolvers"; onClicked: { pg.picked = pg.cat.resolvers.filter(function (r) { return r["default"] }).map(function (r) { return r.id }); pg.refresh() } }
+                Btn { text: "Select none"; tip: "Clear the list"; onClicked: { pg.picked = []; pg.refresh() } }
             }
             GridLayout {
                 Layout.fillWidth: true

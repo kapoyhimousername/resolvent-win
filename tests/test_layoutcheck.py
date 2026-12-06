@@ -59,7 +59,8 @@ def test_button_in_a_wrapping_row_keeps_its_text(app, tmp_path):
     qml_dir = os.path.join(os.path.dirname(layoutcheck.__file__), "qml")
     body = ("property var theme: QtObject { property var c: ({acc: 'blue', accTx: 'white', tx: 'black', card: 'white', "
             "card2: 'white', track: 'grey', stroke2: 'grey'}) }\n"
-            "BtnRow { width: 380\n Btn { text: 'Open the settings folder'; glyph: 'x' }\n Btn { text: 'Stop the test' } }")
+            "BtnRow { width: 380\n Btn { text: 'Open the settings folder'; glyph: 'x'; tip: 'a' }\n Btn { text: 'Stop the test'; tip: 'b' }\n"
+            " Btn { text: 'No tooltip' } }")
     qml = tmp_path / "scene.qml"
     parts = QUrl.fromLocalFile(os.path.join(qml_dir, "parts")).toString()   # a file:/// URL on Windows too
     qml.write_text(f"import QtQuick\nimport QtQuick.Layouts\nimport '{parts}'\n"
@@ -72,7 +73,7 @@ def test_button_in_a_wrapping_row_keeps_its_text(app, tmp_path):
     widths = {str(i.property("text")): i.width() for i in layoutcheck.walk(view.rootObject()) if i.inherits("QQuickText")}
     assert widths.get("Open the settings folder", 0) > 100 and widths.get("Stop the test", 0) > 50, widths
     problems, elided = layoutcheck.check(view.rootObject(), "case")
-    assert problems == [] and elided == 0, (problems, sorted(layoutcheck.ELIDED))
+    assert problems == ["case: a control has no tooltip: 'No tooltip'"] and elided == 0, (problems, sorted(layoutcheck.ELIDED))
 
 
 def test_wrapped_text_passes(app, tmp_path):
@@ -158,5 +159,5 @@ def test_snap_zones_include_the_minimum_and_halves():
     sizes = layoutcheck.zones(2.0)
     assert (480, 400) in sizes
     assert all(w >= 480 and h >= 400 for w, h in sizes)
-    assert (480, 492) in sizes                         # half of 1920 x 1080 at 200%: 480 x (540 - 48)
+    assert (480, 460) in sizes        # half of 1920 x 1080 at 200%: 480 x (540 - 48 taskbar - 32 title bar)
     assert any(w == 1280 for w, _ in layoutcheck.zones(1.5))  # 1920 at 150% maximized

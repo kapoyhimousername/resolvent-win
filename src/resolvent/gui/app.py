@@ -64,6 +64,13 @@ def _keeper_class():
             if self.target is not None:
                 self.target.save_geometry()
 
+        @Slot(result=bool)
+        def flash(self) -> bool:
+            """Flash the taskbar button when a test ends while the window is in the background."""
+            if self.target is None or self.target.window.isActive():
+                return False
+            return winfx.flash(int(self.target.window.winId()))
+
         @Slot(float, str, result=bool)
         def taskbar(self, value: float, state: str) -> bool:  # noqa: D401
             if self.target is None:

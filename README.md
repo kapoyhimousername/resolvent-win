@@ -80,7 +80,7 @@ The installer and the logs from each run are kept as build artifacts for 14 days
 
 ## Building from source
 
-You need Python 3.13 (64-bit) and, for the installer, Inno Setup 6.
+You need Python 3.13 (64-bit) and, for the installer, Inno Setup 6.5 or later (6.x).
 
 ```powershell
 python -m pip install -e ".[dev,build]"

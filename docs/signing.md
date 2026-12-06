@@ -7,7 +7,7 @@ Read the steps in order. Steps 1 to 3 happen once. Step 4 happens for every rele
 ## What you need
 
 - A Windows 11 PC with Windows PowerShell (built in).
-- Inno Setup 6, free from [jrsoftware.org/isdl.php](https://jrsoftware.org/isdl.php). Install it with the default options. Only step 4 needs it.
+- Inno Setup 6 (version 6.5 or later), free from [jrsoftware.org/isdl.php](https://jrsoftware.org/isdl.php). Install it with the default options. Only step 4 needs it.
 - A copy of this repository on the PC. On the [repository page](https://github.com/kapoyhimousername/resolvent-win), choose the `dev` branch (or `main` for a release), then **Code**, then **Download ZIP**, and unzip it, for example to `Documents\resolvent-win`.
 
 ## 1. Create the certificate (once, about 2 minutes)

@@ -10,6 +10,7 @@ Rectangle {
     property string text: ""
     property string glyph: ""
     property string tone: "mute"
+    property string tip: ""
     readonly property var fg: ({acc: theme.c.acc, cy: theme.c.cy, ok: theme.c.grn, warn: theme.c.amb, bad: theme.c.red, mute: theme.c.tx2})[tone]
     readonly property var bg: ({acc: theme.c.accBg, cy: theme.c.cyBg, ok: theme.c.grnBg, warn: theme.c.ambBg, bad: theme.c.redBg, mute: theme.c.track})[tone]
     readonly property real glyphRoom: glyph !== "" ? 12 + 6 : 0
@@ -21,8 +22,8 @@ Rectangle {
     width: parent && parent.width > 0 ? Math.min(implicitWidth, parent.width) : implicitWidth
     Layout.maximumWidth: tag.Window.window ? Math.max(48, tag.Window.window.width - 160) : implicitWidth
     HoverHandler { id: hover }
-    ToolTip.visible: hover.hovered && label.truncated
-    ToolTip.text: tag.text
+    ToolTip.visible: hover.hovered && (label.truncated || tip !== "")
+    ToolTip.text: tip !== "" ? (label.truncated ? tag.text + "\n" : "") + tip : tag.text
     ToolTip.delay: 400
     RowLayout {
         id: row

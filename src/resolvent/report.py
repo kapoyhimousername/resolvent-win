@@ -1,9 +1,11 @@
-"""Write a run's results: summary.json (for the app and for comparing runs), results.csv, summary.txt."""
+"""Write a run's results: summary.json (for the app and for comparing runs), results.csv, summary.txt, and
+report.html (one page to open in a browser, print, or send)."""
 
 from __future__ import annotations
 
 import csv
 import json
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -110,8 +112,92 @@ def text_summary(summary: dict[str, Any]) -> str:
         lines += ["", f"{d['name']}: {d['verdict']}"] + [f"  {x}" for x in d["lines"]]
     lines += ["", "Score: the average wait for one everyday lookup in milliseconds, plus a cost for failed lookups "
               "and for answers that point farther away than the best answer. Lower is better. "
-              "'=' marks results tied with the best within the measurement range."]
+              "'=' marks results tied with the best within the measurement range.", "", footer(summary)]
     return "\n".join(lines) + "\n"
+
+
+def footer(summary: dict[str, Any]) -> str:
+    return f"Made with Resolvent {summary['analyzed_by']} by Vince Retutal."
+
+
+def html_report(summary: dict[str, Any]) -> str:
+    """A self-contained page: no scripts, no outside files, light or dark as the browser prefers."""
+    from html import escape as e
+
+    net = summary["network"].get("name") or "Unknown network"
+    started = summary.get("started")
+    dt = datetime.fromtimestamp(started) if started else None
+    when = f"{dt.day} {dt:%b %Y, %H:%M}" if dt else summary["run_id"]
+    ranked = sorted((u for u in summary["units"] if u["eligible"] and u.get("rank")), key=lambda u: u["rank"])
+    top = max([u["score_ci"][1] or u["score"] or 0 for u in ranked] + [1.0])
+
+    def bar(u: dict[str, Any]) -> str:
+        lo, hi, sc = u["score_ci"][0] or u["score"], u["score_ci"][1] or u["score"], u["score"]
+        x0, x1, xs = (lo / top) * 100, (hi / top) * 100, (sc / top) * 100
+        cls = "bar best" if u["tied_best"] else "bar"
+        return (f'<div class="{cls}" role="img" aria-label="score {fmt_ms(sc)} ms, range {fmt_ms(lo)} to {fmt_ms(hi)}">'
+                f'<span class="range" style="left:{x0:.2f}%;width:{max(0.6, x1 - x0):.2f}%"></span>'
+                f'<span class="mark" style="left:{xs:.2f}%"></span></div>')
+
+    rows = "".join(
+        f'<tr class="{"best" if u["tied_best"] else ""}"><td class="n">{u["rank"]}</td><td>{e(u["label"])}</td>'
+        f'<td class="n">{fmt_ms(u["score"])} ms</td><td class="b">{bar(u)}</td>'
+        f'<td class="n">{fmt_ms(u["everyday"])} ms</td><td class="n">{fmt_pct(u["success"], 1)}</td></tr>'
+        for u in ranked)
+    bad = "".join(f"<li>{e(u['label'])}: {e(u['why_not'] or u.get('disabled') or '')}</li>"
+                  for u in summary["units"] if not u["eligible"])
+    devices = ""
+    for d in summary["devices"]:
+        same = d.get("same_company")
+        devices += (f"<div class=device><h3>{e(d['name'])}</h3><p><b>{e(d['verdict'])}</b></p>"
+                    + "".join(f"<p class=small>{e(x)}</p>" for x in d["lines"])
+                    + (f"<p class=small><b>Same company instead:</b> {e(same['verdict'])}</p>" if same else "")
+                    + "</div>")
+    loc = summary["local"]
+    local = ("Your router did not answer ping, so local slowdowns could not be measured or set aside."
+             if loc.get("ping_available") is False else
+             f"Router ping: usually {fmt_ms(loc.get('ping_usual_ms'))} ms, {loc.get('spikes', 0)} slow moments set aside."
+             if loc.get("ping_samples") else "")
+    ended = f"<p class=warn>The test ended early: {e(summary['stop_reason'])}.</p>" if summary.get("stop_reason") else ""
+    return f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{e(net)}, {e(when)} - Resolvent</title>
+<style>
+:root {{ color-scheme: light dark; --bg:#edf2f9; --card:#ffffff; --tx:#0f172a; --tx2:#475569; --acc:#0a5fd6;
+        --accbg:#dbe8fb; --track:#d6dde8; --warn:#9a5b00; }}
+@media (prefers-color-scheme: dark) {{ :root {{ --bg:#0b1220; --card:#16223a; --tx:#e7edf7; --tx2:#9fb0c8;
+        --acc:#5aa4ff; --accbg:#1b3358; --track:#2a3956; --warn:#f0b354; }} }}
+body {{ margin:0; background:var(--bg); color:var(--tx); font:15px/1.5 "Segoe UI Variable","Segoe UI",system-ui,sans-serif; }}
+main {{ max-width:1000px; margin:0 auto; padding:24px 16px; }}
+.card {{ background:var(--card); border-radius:8px; padding:16px 20px; margin:0 0 16px; }}
+h1 {{ font-size:24px; margin:0 0 4px; }} h2 {{ font-size:18px; margin:0 0 8px; }} h3 {{ font-size:15px; margin:0 0 4px; }}
+.small {{ font-size:13px; color:var(--tx2); margin:2px 0; }} .warn {{ color:var(--warn); }}
+table {{ width:100%; border-collapse:collapse; font-size:13px; }} th {{ text-align:left; color:var(--tx2); font-weight:600; }}
+td, th {{ padding:4px 6px; vertical-align:middle; }} td.n {{ text-align:right; white-space:nowrap; }} td.b {{ width:30%; }}
+tr.best td {{ font-weight:600; }}
+.bar {{ position:relative; height:14px; }}
+.bar::before {{ content:""; position:absolute; left:0; right:0; top:6px; height:2px; background:var(--track); }}
+.bar .range {{ position:absolute; top:3px; height:8px; border-radius:4px; background:var(--track); }}
+.bar.best .range {{ background:var(--accbg); outline:1px solid var(--acc); }}
+.bar .mark {{ position:absolute; top:0; width:3px; height:14px; margin-left:-1px; border-radius:1px; background:var(--tx2); }}
+.bar.best .mark {{ background:var(--acc); }}
+.device {{ margin:12px 0 0; }}
+footer {{ color:var(--tx2); font-size:12px; text-align:center; margin:24px 0 8px; }}
+@media (max-width: 640px) {{ th:nth-child(5), td:nth-child(5) {{ display:none; }} td.b {{ width:22%; }} main {{ padding:12px 8px; }} }}
+@media print {{ body {{ background:#fff; }} .card {{ break-inside:avoid; }} }}
+</style></head><body><main>
+<section class=card><p class=small>{e(summary['profile_title'])} test, {e(summary['time_of_day'] or 'time unknown')}</p>
+<h1>{e(net)}</h1><p class=small>{e(when)}</p>{ended}
+{''.join(f'<p>{e(x)}</p>' for x in summary['headline'])}<p class=small>{e(local)}</p></section>
+<section class=card><h2>Score per resolver</h2>
+<p class=small>The average wait for one everyday lookup, in milliseconds, plus a cost for failed lookups and for answers that point farther away than the best answer. Lower is better. The shaded bar is the 95% range and the upright mark is the score. Bold rows were tied with the best.</p>
+<table><thead><tr><th>#</th><th>Resolver</th><th>Score</th><th>95% range</th><th>Typical</th><th>Answered</th></tr></thead>
+<tbody>{rows}</tbody></table></section>
+{f'<section class=card><h2>Not ranked</h2><ul class=small>{bad}</ul></section>' if bad else ''}
+{f'<section class=card><h2>What to set</h2>{devices}</section>' if devices else ''}
+<footer>{e(footer(summary))}</footer>
+</main></body></html>
+"""
 
 
 def write_all(run_dir: Path, a: Analysis, cfg: Config | None = None) -> dict[str, Any]:
@@ -121,6 +207,7 @@ def write_all(run_dir: Path, a: Analysis, cfg: Config | None = None) -> dict[str
     tmp.replace(run_dir / "summary.json")
     write_csv(run_dir / "results.csv", summary)
     (run_dir / "summary.txt").write_text(text_summary(summary), encoding="utf-8")
+    (run_dir / "report.html").write_text(html_report(summary), encoding="utf-8")
     return summary
 
 

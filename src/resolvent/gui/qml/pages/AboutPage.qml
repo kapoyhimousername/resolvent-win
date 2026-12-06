@@ -42,13 +42,13 @@ ScrollView {
                 columns: pg.availableWidth < 520 * theme.text ? 1 : 2
                 columnSpacing: 16; rowSpacing: 8
                 Text { text: "Email"; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text) }
-                Btn { text: pg.me.email; glyph: "\uE715"; onClicked: backend.openUrl("mailto:" + pg.me.email) }
+                Btn { text: pg.me.email; glyph: "\uE715"; tip: "Write an email in your mail app"; onClicked: backend.openUrl("mailto:" + pg.me.email) }
                 Text { text: "Facebook"; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text) }
-                Btn { text: "Open the Facebook profile"; glyph: "\uE71B"; onClicked: backend.openUrl(pg.me.facebook) }
+                Btn { text: "Open the Facebook profile"; glyph: "\uE71B"; tip: "Opens in your browser"; onClicked: backend.openUrl(pg.me.facebook) }
                 Text { text: "Discord"; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text) }
                 Text { text: pg.me.discord; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold }
                 Text { text: "Source code"; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text) }
-                Btn { text: "Open the repository"; glyph: "\uE71B"; onClicked: backend.openUrl(pg.me.repo) }
+                Btn { text: "Open the repository"; glyph: "\uE71B"; tip: "The source code and the manual on GitHub, in your browser"; onClicked: backend.openUrl(pg.me.repo) }
             }
         }
         Item { Layout.preferredHeight: 16 }

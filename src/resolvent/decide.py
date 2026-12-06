@@ -57,6 +57,12 @@ def load_summary(run: Path, cfg: Config | None = None) -> dict[str, Any]:
     data: dict[str, Any] = json.loads(s.read_text(encoding="utf-8"))
     if is_imported(run):
         data["imported"] = json.loads((run / "imported.json").read_text(encoding="utf-8"))
+    html = run / "report.html"
+    if not html.exists():       # tests analyzed before the HTML report existed get one now
+        try:
+            html.write_text(report.html_report(data), encoding="utf-8")
+        except (OSError, KeyError, TypeError, ValueError):
+            pass
     return data
 
 

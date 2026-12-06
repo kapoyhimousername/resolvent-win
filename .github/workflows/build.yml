@@ -147,6 +147,17 @@ jobs:
             if (-not ($s.units | Where-Object { $_.protocol -eq $need -and $_.eligible })) { throw "No $need result passed the checks" }
           }
 
+      - name: Run a test through the window from the installed app (clicks, safety checks, results)
+        timeout-minutes: 15
+        run: |
+          $exe = "$env:LOCALAPPDATA\Programs\Resolvent\Resolvent.exe"
+          $env:RESOLVENT_HOME = "$PWD\rvhome"
+          $out = "$PWD\uitest.json"
+          $p = Start-Process -FilePath $exe -ArgumentList '--ui-test','--out',$out -Wait -PassThru
+          if (-not (Test-Path $out)) { throw "The UI test wrote no report (exit code $($p.ExitCode))" }
+          Get-Content $out
+          if ($p.ExitCode -ne 0) { throw "The UI test failed with exit code $($p.ExitCode)" }
+
       - name: Check the window layout from the installed app (100% to 200% scaling, real Windows fonts)
         timeout-minutes: 75
         run: |
@@ -225,6 +236,7 @@ jobs:
           path: |
             layout-shots/
             layout-*.json
+            uitest.json
           if-no-files-found: warn
 
       - name: Upload the installer and logs

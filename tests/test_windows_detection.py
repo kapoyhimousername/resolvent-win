@@ -229,7 +229,7 @@ def test_a_named_network_is_found_by_its_router_when_the_provider_lookup_fails()
     assert networks._same_router(saved, snap("192.168.254.1", deco))[0] == "aaa"
     assert networks._same_router(saved, snap("192.168.254.1", flint, "ethernet"))[0] == "bbb"
     assert networks._same_router(saved, snap("192.168.254.1", flint))[0] == ""          # other adapter type
-    assert networks._same_router(saved, snap("192.168.254.1", ""))[0] == ""             # no MAC: only an entry without one
+    assert networks._same_router(saved, snap("192.168.254.1", ""))[0] == ""             # no MAC: never by address
     two = dict(saved, ccc=dict(saved["aaa"], name="Copy"))
     assert networks._same_router(two, snap("192.168.254.1", deco))[0] == ""             # ambiguous: never mix up
     # Provider known now: only an entry saved while the provider was unknown can match.
@@ -237,3 +237,32 @@ def test_a_named_network_is_found_by_its_router_when_the_provider_lookup_fails()
     with_asn = {"aaa": dict(saved["aaa"], asn="9299")}
     assert networks._same_router(with_asn, snap("192.168.254.1", deco), "9299")[0] == "aaa"     # same provider again
     assert networks._same_router(with_asn, snap("192.168.254.1", deco), "17639")[0] == ""      # another provider
+
+
+
+def test_networks_on_the_same_subnet_are_told_apart():
+    """The PLDT Deco and the Converge Flint 2 both use 192.168.254.x by the user's choice. Ids and the lock
+    must come from the router itself (its MAC) and the provider, never from the shared address."""
+    from resolvent import networks
+
+    def snap(mac, dns, kind="wifi"):
+        ad = winnet.Adapter(1, "{x}", "Wi-Fi", "w", 71, kind, True, "")
+        return winnet.Snapshot(True, ad, [ad], True, False, gateway="192.168.254.1", gateway_mac=mac,
+                               dns=dns, network_dns=dns)
+
+    deco, flint = "5c:e9:31:90:27:f9", "94:83:c4:d1:46:0f"
+    adguard, router = ["94.140.14.49", "94.140.14.59"], ["192.168.254.1"]
+    # different routers on the same subnet: different ids, whatever the DHCP DNS
+    assert networks.network_id(snap(deco, adguard), "9299") != networks.network_id(snap(flint, router), "17639")
+    assert networks.network_id(snap(deco, router), "") != networks.network_id(snap(flint, router), "")
+    # the same router keeps its id when it changes the DNS it hands out
+    assert networks.network_id(snap(deco, adguard), "9299") == networks.network_id(snap(deco, router), "9299")
+    # MAC unknown: the handed-out DNS servers still tell the two apart
+    assert networks.network_id(snap("", adguard), "") != networks.network_id(snap("", router), "")
+    # the lock: Flint 2 by MAC; Deco never by address; unknown MAC and provider at that address: stay locked
+    assert networks.lock_state(snap(flint, router), "")[0]
+    assert not networks.lock_state(snap(deco, adguard), "")[0]
+    locked, why = networks.lock_state(snap("", adguard), "")
+    assert locked and "could not read" in why
+    assert not networks.lock_state(snap("", adguard), "9299")[0]          # provider known: PLDT, not Converge
+    assert networks.lock_state(snap("", router), "17639")[0]              # provider known: Converge

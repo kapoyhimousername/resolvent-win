@@ -22,6 +22,7 @@ PAGES = ("test", "running", "results", "settings", "about")
 # Screens to model Snap Layout zones on (physical pixels). Add the user's own screens here.
 SCREENS = ((1920, 1080), (2560, 1440), (1366, 768), (1920, 1200), (2880, 1800))
 TASKBAR = 48          # logical pixels
+TITLE_BAR = 32        # the window's title bar: a Snap zone holds the title bar and the window's client area
 MIN_W, MIN_H = 480, 400
 
 
@@ -36,7 +37,7 @@ def zones(dpr: float) -> list[tuple[int, int]]:
         if w / dpr >= 1500:
             cands += [(lw / 3, lh), (lw / 3, lh / 2)]
         for zw, zh in cands:
-            out.add((max(MIN_W, int(zw)), max(MIN_H, int(zh))))
+            out.add((max(MIN_W, int(zw)), max(MIN_H, int(zh - TITLE_BAR))))
     return sorted(out)
 
 
@@ -130,6 +131,11 @@ def check(root: QQuickItem, label: str = "") -> tuple[list[str], int]:
                     inner = next((str(t.property("text")) for t in walk(item) if t.inherits("QQuickText")
                                   and str(t.property("text") or "").strip()), item.metaObject().className())
                     problems.append(f"{label}: a box runs out of the box it sits in: {inner[:60]!r}")
+        cls = item.metaObject().className()
+        if (cls.startswith("Btn_QMLTYPE") or cls.startswith("CheckChip_QMLTYPE")) and _visible(item):
+            if not str(item.property("tip") or "").strip():
+                name = str(item.property("text") or item.property("title") or "")
+                problems.append(f"{label}: a control has no tooltip: {name[:60]!r}")
         if not item.inherits("QQuickText") or not _visible(item):
             continue
         text = str(item.property("text") or "")
@@ -411,6 +417,8 @@ def run(out_path: str | None = None, wait_s: float = 60.0) -> int:
                 elided += e3
             if shots and step in (0, 3):
                 shoot(app, main, shots, f"safety{step + 1}", None)
+        QMetaObject.invokeMethod(checks, "dismiss")
+        _wait(app, 0.4)
     from PySide6.QtGui import QFontDatabase
 
     icon_font = ICON_FONT in QFontDatabase.families()

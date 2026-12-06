@@ -108,11 +108,13 @@ Popup {
                     Layout.fillWidth: true
                     spacing: 8
                     Repeater {
-                        model: [{id: "udp", name: "UDP"}, {id: "tcp", name: "TCP"}, {id: "dot", name: "DoT"},
-                                {id: "doh", name: "DoH"}, {id: "doh3", name: "DoH3"}, {id: "doq", name: "DoQ"}]
+                        model: [{id: "udp", name: "UDP", tip: "Plain DNS on UDP port 53"}, {id: "tcp", name: "TCP", tip: "Plain DNS on TCP port 53"},
+                                {id: "dot", name: "DoT", tip: "DNS over TLS on port 853"}, {id: "doh", name: "DoH", tip: "DNS over HTTPS on port 443"},
+                                {id: "doh3", name: "DoH3", tip: "DNS over HTTP/3 on UDP port 443"}, {id: "doq", name: "DoQ", tip: "DNS over QUIC on UDP port 853"}]
                         delegate: CheckChip {
                             required property var modelData
                             title: modelData.name
+                            tip: modelData.tip
                             on: !!ed.protos[modelData.id]
                             onFlip: { var p = Object.assign({}, ed.protos); p[modelData.id] = !p[modelData.id]; ed.protos = p }
                         }
@@ -127,11 +129,12 @@ Popup {
                     Layout.fillWidth: true
                     spacing: 8
                     Repeater {
-                        model: [{id: "none", name: "None"}, {id: "security", name: "Blocks malware"},
-                                {id: "family", name: "Family filter"}, {id: "ads", name: "Blocks ads"}]
+                        model: [{id: "none", name: "None", tip: "Answers every name as it is"}, {id: "security", name: "Blocks malware", tip: "Refuses names of known malware and phishing sites"},
+                                {id: "family", name: "Family filter", tip: "Also refuses adult sites"}, {id: "ads", name: "Blocks ads", tip: "Refuses names of ad and tracking servers"}]
                         delegate: CheckChip {
                             required property var modelData
                             title: modelData.name
+                            tip: modelData.tip
                             on: ed.filtering === modelData.id
                             onFlip: ed.filtering = modelData.id
                         }
@@ -142,13 +145,13 @@ Popup {
         }
         BtnRow {
             end: true
-            Btn { text: ed.editingId ? "Save" : "Add"; accent: true
+            Btn { text: ed.editingId ? "Save" : "Add"; accent: true; tip: "Check the entries and save the resolver"
                   // Plain DNS needs addresses. Encrypted protocols can work from the server name alone.
                   enabled: nameField.text.trim() !== "" && (ed.protos.udp || ed.protos.tcp || ed.encrypted)
                            && (!(ed.protos.udp || ed.protos.tcp) || ed.splitIps(ipsField.text).length > 0)
                            && (!ed.encrypted || hostField.text.trim() !== "")
                   onClicked: ed.save() }
-            Btn { text: "Cancel"; onClicked: ed.close() }
+            Btn { text: "Cancel"; tip: "Close without saving"; onClicked: ed.close() }
         }
     }
 }

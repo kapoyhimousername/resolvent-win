@@ -6,6 +6,7 @@ import "../parts"
 
 ScrollView {
     id: dv
+    objectName: "decisionView"
     property var app: null
     property var networks: null
     property string error: ""

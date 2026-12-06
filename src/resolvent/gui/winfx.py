@@ -134,3 +134,24 @@ class TaskbarProgress:
             return ok
         except OSError:
             return False
+
+
+class _FLASHWINFO(ctypes.Structure):
+    _fields_ = [("cbSize", ctypes.c_uint), ("hwnd", ctypes.c_void_p), ("dwFlags", ctypes.c_uint),
+                ("uCount", ctypes.c_uint), ("dwTimeout", ctypes.c_uint)]
+
+
+FLASHW_ALL, FLASHW_TIMERNOFG = 0x3, 0xC
+
+
+def flash(hwnd: int) -> bool:
+    """Flash the taskbar button until the window comes to the front, as Windows apps do when something
+    finished while you worked elsewhere. Nothing happens when the window is already in front."""
+    if sys.platform != "win32":
+        return False
+    try:
+        info = _FLASHWINFO(ctypes.sizeof(_FLASHWINFO), ctypes.c_void_p(hwnd), FLASHW_ALL | FLASHW_TIMERNOFG, 0, 0)
+        ctypes.WinDLL("user32").FlashWindowEx(ctypes.byref(info))
+        return True
+    except OSError:
+        return False

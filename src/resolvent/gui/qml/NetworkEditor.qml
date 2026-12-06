@@ -74,8 +74,8 @@ Popup {
                 Flow {
                     Layout.fillWidth: true
                     spacing: 8
-                    CheckChip { title: "Home or office"; sub: "Normal pace"; on: ed.kind === "home"; onFlip: ed.kind = "home" }
-                    CheckChip { title: "Mobile data"; sub: "Lighter pace, data use shown"; on: ed.kind === "mobile"; onFlip: ed.kind = "mobile" }
+                    CheckChip { title: "Home or office"; sub: "Normal pace"; tip: "A home, office, or other wired or Wi-Fi network"; on: ed.kind === "home"; onFlip: ed.kind = "home" }
+                    CheckChip { title: "Mobile data"; sub: "Lighter pace, data use shown"; tip: "A phone hotspot, USB tethering, or a built-in mobile modem. Usually metered."; on: ed.kind === "mobile"; onFlip: ed.kind = "mobile" }
                 }
                 Text { text: "Peak hours: " + ed.hour(ed.peakFrom) + " to " + ed.hour(ed.peakTo)
                        color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold
@@ -111,8 +111,8 @@ Popup {
         }
         BtnRow {
             end: true
-            Btn { text: "Save"; accent: true; enabled: nameField.text.trim() !== ""; onClicked: ed.save() }
-            Btn { text: "Cancel"; onClicked: ed.close() }
+            Btn { text: "Save"; tip: "Save the name, type, and peak hours for this network"; accent: true; enabled: nameField.text.trim() !== ""; onClicked: ed.save() }
+            Btn { text: "Cancel"; tip: "Close without saving"; onClicked: ed.close() }
         }
     }
 }

@@ -152,21 +152,30 @@ async def cloudflare_site() -> str:
 
 
 def network_id(snap: winnet.Snapshot, asn: str) -> str:
+    """A stable id for this network. The router's MAC address tells routers apart even when two networks use
+    the same addresses (the PLDT Deco and the Converge Flint 2 both use 192.168.254.x). Only when Windows
+    could not read the MAC does the id fall back to the router's address together with the DNS servers the
+    network hands out and the internet provider, never the address alone."""
     a = snap.adapter
-    basis = "|".join([a.kind if a else "", snap.gateway_mac or snap.gateway, asn])
+    if snap.gateway_mac:
+        router = "mac:" + snap.gateway_mac.lower()
+    else:
+        router = "ip:" + snap.gateway + "|dns:" + ",".join(sorted(snap.network_dns or snap.dns))
+    basis = "|".join([a.kind if a else "", router, asn])
     return hashlib.sha1(basis.encode()).hexdigest()[:12]
 
 
 def _same_router(saved: dict[str, dict[str, Any]], snap: winnet.Snapshot,
                  asn: str = "") -> tuple[str, dict[str, Any] | None]:
-    """The one saved network with this adapter type and this router (its MAC address when known, otherwise
-    its address). Nothing when none or more than one match, so two networks are never mixed up."""
+    """The one saved network with this adapter type and this router's MAC address. Nothing when the MAC is
+    unknown, or when none or more than one match, so two networks are never mixed up."""
     a = snap.adapter
     kind = a.kind if a else ""
+    if not snap.gateway_mac:
+        return "", None     # the router's address alone never identifies a network (shared subnets)
     hits = [(k, v) for k, v in saved.items() if v.get("adapter") == kind
-            and (not asn or v.get("asn") in ("", None, asn)) and (
-        (snap.gateway_mac and v.get("gateway_mac") == snap.gateway_mac)
-        or (not snap.gateway_mac and not v.get("gateway_mac") and v.get("gateway") == snap.gateway))]
+            and (not asn or v.get("asn") in ("", None, asn))
+            and str(v.get("gateway_mac", "")).lower() == snap.gateway_mac.lower()]
     return hits[0] if len(hits) == 1 else ("", None)
 
 
@@ -202,13 +211,24 @@ LOCK_REASON = ("This is the Converge network with the Flint 2 router. Its DNS is
                "the ThinkBook, so testing is turned off here.")
 
 
+UNSURE_REASON = ("This network uses the same router address as the Converge and Flint 2 network, and Resolvent "
+                 "could not read the router's MAC address or the internet provider to tell them apart. Testing "
+                 "stays off until it can. Click Scan again in a moment.")
+
+
 def lock_state(snap: winnet.Snapshot, asn: str) -> tuple[bool, str]:
     """Locked when the gateway is the Flint 2 (by its MAC address), or when the gateway address matches and
-    the internet provider is Converge. Neither the address nor an unknown provider is enough alone."""
-    if snap.gateway_mac.lower() in FLINT2_MACS:
+    the internet provider is Converge. Neither the address nor an unknown provider is enough alone to lock.
+
+    The address alone is not enough to unlock either: when the router's MAC address and the provider are both
+    unknown and the address is the Flint 2's, Resolvent cannot tell the networks apart, so it stays locked."""
+    mac = snap.gateway_mac.lower()
+    if mac in FLINT2_MACS:
         return True, LOCK_REASON
     if snap.gateway == FLINT2_GATEWAY and asn == CONVERGE_ASN:
         return True, LOCK_REASON
+    if snap.gateway == FLINT2_GATEWAY and not mac and not asn:
+        return True, UNSURE_REASON
     return False, ""
 
 

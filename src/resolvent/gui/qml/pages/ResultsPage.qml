@@ -55,6 +55,13 @@ Item {
                + "  " + (r.profile || "") + (r.time_of_day ? "  " + r.time_of_day : "")
     }
     readonly property var current: runs.filter(function (r) { return r.run_id === selected })[0] || null
+    // The window title names the test on screen, for example "PLDT Deco, 3 Dec 20:15 - Resolvent".
+    Binding {
+        target: pg.app; property: "documentTitle"; when: !!pg.app
+        value: pg.view === "tests" && pg.current ? pg.runName(pg.current) + ", "
+               + (pg.current.started ? new Date(pg.current.started * 1000).toLocaleString(Qt.locale(), "d MMM HH:mm") : pg.current.run_id)
+               : ""
+    }
 
     // On a narrow window the list moves into this popup, so the results get the whole height.
     Popup {
@@ -75,7 +82,8 @@ Item {
         }
     }
 
-    readonly property var ranked: summary ? summary.units.filter(function (u) { return u.rank }) : []
+    readonly property var ranked: summary ? summary.units.filter(function (u) { return u.rank })
+                                            .sort(function (a, b) { return a.rank - b.rank }) : []
     readonly property var notRanked: summary ? summary.units.filter(function (u) { return !u.rank }) : []
     readonly property real scaleMax: Math.max.apply(null, ranked.map(function (u) { return u.score_ci[1] || u.score || 0 }).concat([1]))
 
@@ -155,7 +163,7 @@ Item {
                     Heading { eyebrow: "Results"; title: "Tests (" + pg.runs.length + ")"
                               helpBody: "Every test is kept in Documents\\Resolvent\\runs. Tests imported from Resolvent 1.2.0 are marked and can only be viewed." }
                     Para { visible: !!pg.current; text: pg.current ? pg.runName(pg.current) + ", " + pg.runWhen(pg.current).replace(/  /g, ", ") : "" }
-                    BtnRow { Btn { text: "Choose another test"; glyph: "\uEA37"; onClicked: picker.open() } }
+                    BtnRow { Btn { text: "Choose another test"; glyph: "\uEA37"; tip: "Show the list of your tests"; onClicked: picker.open() } }
                 }
                 Card {
                     visible: !pg.summary
@@ -178,8 +186,12 @@ Item {
                     Para { small: true; visible: !!pg.summary && pg.summary.local && pg.summary.local.ping_available === true
                            text: pg.summary && pg.summary.local ? "Router ping: usually " + (pg.summary.local.ping_usual_ms || 0).toFixed(0) + " ms, "
                                  + pg.summary.local.spikes + " slow moments set aside." : "" }
-                    Btn { text: "Open the test folder"; glyph: "\uE838"
-                          onClicked: backend.openFolder(pg.runs.filter(function (r) { return r.run_id === pg.selected })[0].path) }
+                    BtnRow {
+                        Btn { text: "Open the report"; glyph: "\uE8A5"; tip: "The results as one page in your browser, to read, print, or send"
+                              onClicked: backend.openFolder(pg.current.path + "/report.html") }
+                        Btn { text: "Open the test folder"; glyph: "\uE838"; tip: "The test's files: results as CSV and text, the analysis, and every query"
+                              onClicked: backend.openFolder(pg.current.path) }
+                    }
                 }
                 Card {
                     visible: pg.ranked.length > 0

@@ -6,6 +6,7 @@ import "../parts"
 
 ScrollView {
     id: pg
+    objectName: "runningPage"
     property var app: null
     property var prog: null
     property var board: []
@@ -45,7 +46,10 @@ ScrollView {
         else if (state === "failed") keeper.taskbar(1, "error")
         else keeper.taskbar(-1, "none")
     }
-    onStateChanged: showOnTaskbar()
+    onStateChanged: {
+        showOnTaskbar()
+        if ((state === "finished" || state === "failed") && typeof keeper !== "undefined") keeper.flash()
+    }
     onFracChanged: showOnTaskbar()
     function phaseText() {
         if (!prog) return "Opening connections to the resolvers."
@@ -91,11 +95,11 @@ ScrollView {
             }
             Para { visible: pg.detail !== ""; text: pg.state === "failed" ? pg.detail : "The test ended early: " + pg.detail + ". The results cover what was measured." }
             BtnRow {
-                Btn { visible: pg.state === "running"; text: "Stop the test"; glyph: "\uE71A"
+                Btn { visible: pg.state === "running"; text: "Stop the test"; glyph: "\uE71A"; tip: "End the test now. The results cover what was measured."
                       onClicked: { pg.state = "stopping"; pg.app.call("stop", {}) } }
-                Btn { visible: pg.state === "finished"; text: "Open the results"; glyph: "\uE9D9"; accent: true
+                Btn { visible: pg.state === "finished"; text: "Open the results"; glyph: "\uE9D9"; accent: true; tip: "See the ranking and what to set on each device"
                       onClicked: pg.app.page = "results" }
-                Btn { visible: pg.state === "finished" || pg.state === "failed"; text: "Set up another test"; glyph: "\uE768"
+                Btn { visible: pg.state === "finished" || pg.state === "failed"; text: "Set up another test"; glyph: "\uE768"; tip: "Back to the Test page"
                       onClicked: { pg.state = "idle"; pg.app.page = "test" } }
             }
             Para { visible: pg.state === "finished"; small: true

@@ -36,24 +36,25 @@ ScrollView {
             Flow {
                 Layout.fillWidth: true; spacing: 8
                 Repeater {
-                    model: [{id: "auto", name: "Automatic", sub: "Follow Windows"}, {id: "light", name: "Light", sub: ""}, {id: "dark", name: "Dark", sub: ""}]
+                    model: [{id: "auto", name: "Automatic", sub: "Follow Windows", tip: "Light or dark, as set in Windows"},
+                            {id: "light", name: "Light", sub: "", tip: "Always light"}, {id: "dark", name: "Dark", sub: "", tip: "Always dark"}]
                     delegate: CheckChip {
                         required property var modelData
-                        title: modelData.name; sub: modelData.sub
+                        title: modelData.name; sub: modelData.sub; tip: modelData.tip
                         on: theme.mode === modelData.id
                         onFlip: { theme.setMode(modelData.id); backend.saveUi({theme: modelData.id}) }
                     }
                 }
             }
-            Btn { text: "Open the Windows color settings"; glyph: "\uE713"; onClicked: backend.openSettings("colors") }
+            Btn { text: "Open the Windows color settings"; glyph: "\uE713"; tip: "Settings > Personalization > Colors: light or dark mode and transparency effects"; onClicked: backend.openSettings("colors") }
         }
         Card {
             Layout.fillWidth: true
             Heading { eyebrow: "Files"; title: "Where Resolvent keeps things"
                       helpBody: "Test results go to your Documents folder. Your settings, your own resolvers, and the networks you named go to your app data folder. Uninstalling Resolvent leaves both in place." }
             BtnRow {
-                Btn { text: "Open the results folder"; glyph: "\uE838"; onClicked: backend.openFolder(backend.paths().reports) }
-                Btn { text: "Open the settings folder"; glyph: "\uE838"; onClicked: backend.openFolder(backend.paths().settings) }
+                Btn { text: "Open the results folder"; glyph: "\uE838"; tip: "Documents\\Resolvent: one folder per test"; onClicked: backend.openFolder(backend.paths().reports) }
+                Btn { text: "Open the settings folder"; glyph: "\uE838"; tip: "%APPDATA%\\Resolvent: your changes, resolvers, names, and named networks"; onClicked: backend.openFolder(backend.paths().settings) }
             }
         }
         Card {
@@ -61,7 +62,7 @@ ScrollView {
             Heading { eyebrow: "Resolvers"; title: "The resolver list"
                       helpBody: "Hidden resolvers stay out of the Test page and out of tests. Your own resolvers are saved in the settings folder (resolvers.toml) and are tested like the built-in ones. This network's DNS is the line to beat in every test, so it cannot be hidden." }
             BtnRow {
-                Btn { text: "Add a resolver"; glyph: "\uE710"; accent: true; onClicked: resolverEditor.begin(null) }
+                Btn { text: "Add a resolver"; glyph: "\uE710"; accent: true; tip: "Add a DNS resolver of your own to the list"; onClicked: resolverEditor.begin(null) }
             }
             Para { visible: pg.error !== ""; text: pg.error; color: theme.c.red }
             Repeater {
@@ -91,10 +92,11 @@ ScrollView {
                               text: parent.parent.modelData.hidden ? "Show" : "Hide"
                               tip: parent.parent.modelData.hidden ? "List and test this resolver again" : "Leave this resolver out of the list and of tests"
                               onClicked: pg.apply("resolver_hide", {id: parent.parent.modelData.id, hidden: !parent.parent.modelData.hidden}) }
-                        Btn { visible: parent.parent.modelData.source === "yours"; text: "Change"
+                        Btn { visible: parent.parent.modelData.source === "yours"; text: "Change"; tip: "Change this resolver's details"
                               onClicked: resolverEditor.begin(parent.parent.modelData.resolver) }
                         Btn { visible: parent.parent.modelData.source !== "built in"
                               text: parent.parent.modelData.source === "yours" ? "Remove" : "Undo my change"
+                              tip: parent.parent.modelData.source === "yours" ? "Remove this resolver" : "Go back to the built-in version of this resolver"
                               onClicked: pg.apply("resolver_remove", {id: parent.parent.modelData.id}) }
                     }
                 }
@@ -122,7 +124,7 @@ ScrollView {
                 }
             }
             BtnRow {
-                Btn { text: "Save the names"; glyph: "\uE74E"
+                Btn { text: "Save the names"; glyph: "\uE74E"; tip: "Every test from now on includes these names"
                       onClicked: {
                           pg.namesNote = ""
                           pg.app.call("names_save", {names: namesArea.text.split(/\s+/)}, function (ok, d) {
