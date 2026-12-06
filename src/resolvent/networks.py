@@ -94,6 +94,35 @@ def _first(r: dns.message.Message | None, rdtype: str) -> str:
     return ""
 
 
+def _all_txt(r: dns.message.Message | None) -> list[str]:
+    if r is None:
+        return []
+    return [b"".join(rd.strings).decode(errors="replace") for rrset in r.answer  # type: ignore[attr-defined]
+            if rrset.rdtype == dns.rdatatype.TXT for rd in rrset]
+
+
+def pick_origin(records: list[str]) -> tuple[str, str]:
+    """(ASN, country) from Team Cymru origin records ('ASN [ASN...] | prefix | CC | registry | date').
+
+    An address can be covered by several announced prefixes, one record each, and a record can list several
+    origin ASNs. DNS servers may return the records in any order, so taking the first would give a different
+    provider (and a different network id) from one scan to the next. The most specific prefix wins, and on a
+    tie the lowest ASN, so the same answer always gives the same provider."""
+    best: tuple[int, int, str, str] | None = None
+    for rec in records:
+        f = [x.strip() for x in rec.split("|")]
+        asns = [a for a in (f[0].split() if f else []) if a.isdigit()]
+        if not asns:
+            continue
+        prefix = f[1] if len(f) > 1 else ""
+        length = int(prefix.rsplit("/", 1)[1]) if "/" in prefix and prefix.rsplit("/", 1)[1].isdigit() else 0
+        asn = min(asns, key=int)
+        key = (-length, int(asn), asn, f[2] if len(f) > 2 else "")
+        if best is None or key[:2] < best[:2]:
+            best = key
+    return (best[2], best[3]) if best else ("", "")
+
+
 def _reverse_v4(ip: str) -> str:
     return ".".join(reversed(ip.split(".")))
 
@@ -112,12 +141,10 @@ async def asn_of(ip: str, via: str = LOOKUP_VIA[0], names: dict[str, str] | None
         return info
     zone = "origin6.asn.cymru.com" if ":" in ip else "origin.asn.cymru.com"
     rev = _reverse_v6(ip) if ":" in ip else _reverse_v4(ip)
-    txt = _first(await _ask(via, f"{rev}.{zone}", "TXT"), "TXT")
-    if not txt:
+    records = _all_txt(await _ask(via, f"{rev}.{zone}", "TXT"))
+    if not records:
         return info
-    f = [x.strip() for x in txt.split("|")]
-    info.asn = f[0].split()[0] if f and f[0] else ""
-    info.country = f[2] if len(f) > 2 else ""
+    info.asn, info.country = pick_origin(records)
     if info.asn:
         if names is not None and info.asn in names:
             info.as_name = names[info.asn]
@@ -174,8 +201,9 @@ def _same_router(saved: dict[str, dict[str, Any]], snap: winnet.Snapshot,
 
     With the MAC known on both sides, the MAC decides (and a known provider must not differ). When either side
     lacks the MAC, the router's address is not enough (the PLDT Deco and the Converge Flint 2 both use
-    192.168.254.1), so the provider must be known and the same, and the DNS servers the network hands out
-    must be the same when both sides have them."""
+    192.168.254.1): the providers must be the same when both are known (and the handed-out DNS servers when
+    both sides have them). When a provider is unknown, only matching handed-out DNS servers that are not
+    the router itself identify the network."""
     a = snap.adapter
     kind = a.kind if a else ""
     mac = snap.gateway_mac.lower()
@@ -186,12 +214,21 @@ def _same_router(saved: dict[str, dict[str, Any]], snap: winnet.Snapshot,
                 and (not asn or v.get("asn") in ("", None, asn))]
         if hits:
             return hits[0] if len(hits) == 1 else ("", None)
-    if not asn:
-        return "", None
-    hits = [(k, v) for k, v in same_kind.items()
-            if (not mac or not v.get("gateway_mac"))
-            and v.get("gateway") == snap.gateway and v.get("asn") == asn
-            and (not v.get("network_dns") or not dns or sorted(v["network_dns"]) == dns)]
+    # The handed-out DNS servers say something about the network only when they are not the router itself
+    # or a stub on this PC (127.0.0.53 on Linux): a mobile carrier's servers, a router set to hand out
+    # AdGuard, and so on.
+    telling = bool(dns) and all(ip != snap.gateway and not ip.startswith("127.") and ip != "::1" for ip in dns)
+
+    def fits(v: dict[str, Any]) -> bool:
+        if (mac and v.get("gateway_mac")) or v.get("gateway") != snap.gateway:
+            return False
+        saved_dns = sorted(v.get("network_dns") or [])
+        if asn and v.get("asn"):            # both providers known: they must agree
+            return v["asn"] == asn and (not saved_dns or not dns or saved_dns == dns)
+        # one provider unknown (its lookup failed): only telling DNS servers that match identify it
+        return telling and saved_dns == dns
+
+    hits = [(k, v) for k, v in same_kind.items() if fits(v)]
     return hits[0] if len(hits) == 1 else ("", None)
 
 

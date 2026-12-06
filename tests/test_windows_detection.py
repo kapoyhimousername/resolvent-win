@@ -256,7 +256,11 @@ def test_a_named_network_is_found_when_the_router_mac_is_missing_from_one_scan()
     deco_saved = {"gateway": "192.168.254.1", "gateway_mac": deco, "adapter": "wifi", "asn": "9299", "network_dns": adguard}
     saved = {"aaa": deco_saved}
     assert networks._same_router(saved, snap("", adguard), "9299")[0] == "aaa"           # MAC missing this time
-    assert networks._same_router(saved, snap("", adguard), "")[0] == ""                  # provider unknown too: no
+    assert networks._same_router(saved, snap("", adguard), "")[0] == "aaa"               # provider unknown: AdGuard DNS tells
+    flint_saved = {"bbb": {"gateway": "192.168.254.1", "gateway_mac": flint, "adapter": "wifi", "asn": "17639",
+                           "network_dns": router}}
+    assert networks._same_router(flint_saved, snap("", router), "")[0] == ""            # the router itself tells nothing
+    assert networks._same_router(saved, snap("", ["127.0.0.53"]), "")[0] == ""          # nor a stub on this PC
     assert networks._same_router(saved, snap("", adguard), "17639")[0] == ""             # Converge, not PLDT
     assert networks._same_router(saved, snap("", router), "9299")[0] == ""               # other DNS handed out
     no_mac = {"aaa": dict(deco_saved, gateway_mac="")}
@@ -298,3 +302,18 @@ def test_networks_on_the_same_subnet_are_told_apart():
     assert locked and "could not read" in why
     assert not networks.lock_state(snap("", adguard), "9299")[0]          # provider known: PLDT, not Converge
     assert networks.lock_state(snap("", router), "17639")[0]              # provider known: Converge
+
+
+def test_the_provider_is_the_same_whatever_order_the_records_come_in():
+    """Team Cymru returns one record per announced prefix that covers the address, and a record can list
+    several origin ASNs. Taking the first record gave a different provider from one scan to the next."""
+    from resolvent import networks
+
+    aws = ["16509 | 3.0.0.0/9 | US | arin | 2017-12-07", "14618 | 3.80.0.0/12 | US | arin | 2017-12-07"]
+    assert networks.pick_origin(aws) == ("14618", "US")
+    assert networks.pick_origin(list(reversed(aws))) == ("14618", "US")
+    assert networks.pick_origin(["9299 4775 | 112.198.0.0/16 | PH | apnic | 2008-01-01"]) == ("4775", "PH")
+    assert networks.pick_origin(["4775 9299 | 112.198.0.0/16 | PH | apnic | 2008-01-01"]) == ("4775", "PH")
+    assert networks.pick_origin(["17639 | 120.28.0.0/17 | PH | apnic | 2009-01-01"]) == ("17639", "PH")
+    assert networks.pick_origin([]) == ("", "")
+    assert networks.pick_origin(["NA | 10.0.0.0/8 | | |"]) == ("", "")

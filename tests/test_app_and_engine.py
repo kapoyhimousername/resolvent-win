@@ -105,13 +105,18 @@ def test_engine_commands_config_estimate_runs_and_watch(tmp_path, monkeypatch):
         net = engine.call("network_update", name="Home Wi-Fi", kind="mobile", peak_hours=[18, 24])
         assert (net["name"], net["kind"], net["peak_hours"], net["known"]) == ("Home Wi-Fi", "mobile", [18, 24], True)
         again = engine.call("detect", timeout=60)["network"]
-        # On failure, show what the two scans saw (the router's MAC and the provider decide the id).
-        seen = {k: (first.get(k), again.get(k)) for k in ("id", "gateway", "gateway_mac", "dns", "adapter")}
-        seen["asn"] = ((first.get("public4") or {}).get("asn"), (again.get("public4") or {}).get("asn"))
-        assert (again["name"], again["kind"], again["peak_hours"]) == ("Home Wi-Fi", "mobile", [18, 24]), seen
         for bad in ({"name": ""}, {"kind": "office"}, {"peak_hours": [23, 19]}, {"peak_hours": [0, 25]}):
             with pytest.raises(RuntimeError):
                 engine.call("network_update", **bad)
+        # On failure, show what the two scans saw (the router's MAC and the provider decide the id).
+        seen = {k: (first.get(k), again.get(k)) for k in ("id", "gateway", "gateway_mac", "dns", "adapter")}
+        seen["asn"] = ((first.get("public4") or {}).get("asn"), (again.get("public4") or {}).get("asn"))
+        if again["id"] != first["id"] and not first["gateway_mac"] and not again["gateway_mac"] \
+                and seen["asn"][0] != seen["asn"][1] and "" in seen["asn"]:
+            # No router MAC, and the provider lookup failed in one scan: by design nothing then identifies
+            # a network safely (test_windows_detection covers each rule). Say so instead of passing.
+            pytest.skip(f"this machine's network cannot be identified between these two scans: {seen}")
+        assert (again["name"], again["kind"], again["peak_hours"]) == ("Home Wi-Fi", "mobile", [18, 24]), seen
     finally:
         assert engine.stop() == 0
 
