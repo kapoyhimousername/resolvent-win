@@ -307,6 +307,8 @@ async def probe_protocols(cfg: rconfig.Config | None = None, timeout: float = 5.
         t = transports.make(proto, ip, port, host, "/dns-query", timeout, 1.0)
         try:
             r = await t.query("example.com")
+        except Exception as e:  # noqa: BLE001  (one broken protocol must not hide the others)
+            r = transports.QResult(False, None, error="error", detail=f"{type(e).__name__}: {e}"[:160])
         finally:
             await t.close()
         out[proto] = {"server": host or ip, "ok": bool(r.ok and r.parsed and r.parsed.answers),

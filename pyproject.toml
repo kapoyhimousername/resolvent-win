@@ -13,7 +13,7 @@ authors = [{ name = "Vince Retutal" }]
 dependencies = [
     "dnspython[doq]>=2.9",
     "httpx[http2]>=0.28",
-    "aioquic>=1.2",
+    "aioquic>=1.3",                # dnspython enables DoQ only with aioquic 1.3 or later
     "certifi>=2024.2.2",
     "tomli-w>=1.0",
     "PySide6-Essentials>=6.8",

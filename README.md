@@ -8,7 +8,7 @@
 
 Resolvent is a Windows 11 app that measures DNS resolvers on the network your PC is connected to and recommends what to set on each of your devices. It tests every resolver the way phones, consoles, and laptops actually use it, and it reports each result as a time in milliseconds with a 95% range.
 
-> **Status:** Resolvent 2.0.0 is in development and is built in stages. Work in progress is on the [`dev` branch](https://github.com/kapoyhimousername/resolvent-win/tree/dev), which currently holds Stage 0: the project setup, the Windows build and test pipeline, and the fake test network. The `main` branch receives only tested releases. The app is not ready to use yet.
+> **Status:** Resolvent 2.0.0 is in development and is built in stages. Work in progress is on the [`dev` branch](https://github.com/kapoyhimousername/resolvent-win/tree/dev), which currently holds Stage 1: the test engine with all six protocols, network detection, the safety checks, scoring, and a test that runs without the window. The window comes in Stage 2. The `main` branch receives only tested releases. The app is not ready to use yet.
 
 ## What Resolvent does
 
@@ -54,7 +54,11 @@ Resolvent is a Windows 11 app that measures DNS resolvers on the network your PC
 
 ## Privacy
 
-Resolvent has no account, no telemetry, and no update check. It sends only DNS queries to the resolvers in your list, one request to 1.1.1.1 that returns your public IP address and the nearest Cloudflare site, one DNS lookup to Team Cymru for the name of your internet provider, and pings to your router during a test.
+Resolvent has no account, no telemetry, and no update check. Besides the DNS queries to the resolvers you pick, it sends only these:
+
+- When it identifies the network: a DNS query to OpenDNS that returns your public address, a DNS query to Team Cymru (through 1.1.1.1) for the name of your internet provider, and a DNS query to 1.1.1.1 for the name of the nearest Cloudflare site.
+- Before a test: a TLS handshake with 1.1.1.1, 8.8.8.8, and 9.9.9.9 to check that nothing decrypts HTTPS on your PC, and DoH lookups through Cloudflare or Google for the addresses of encrypted resolvers that are listed by name.
+- During a test: one ping a second to your router, HTTPS connections to the addresses that resolvers return (to see which answer is nearest), and Team Cymru lookups for the owners of those addresses.
 
 ## System requirements
 
@@ -68,8 +72,9 @@ Each push to the `dev` or `main` branch runs [this workflow](https://github.com/
 2. The same tests on Windows Server 2025.
 3. A PyInstaller build of `Resolvent.exe`, followed by a check of its version information, icon sizes, and subsystem.
 4. An Inno Setup installer, installed silently for the current user, with checks of the Start menu shortcut and the Installed apps entry.
-5. The installed app's built-in self-test, which checks its identity, taskbar ID, icon resources, window, and test engine.
-6. A silent uninstall that must leave no files, shortcuts, or registry entries behind.
+5. The installed app's built-in self-test, which checks its identity, taskbar ID, icon resources, window, settings, and test engine, and sends one real DNS query over each of the six protocols.
+6. A real Quick test from the installed app against four public resolvers over all six protocols, which must produce ranked results and every report file.
+7. A silent uninstall that must leave no files, shortcuts, or registry entries behind.
 
 The installer and the logs from each run are kept as build artifacts for 14 days.
 
@@ -89,6 +94,18 @@ python tools/check_exe.py dist/Resolvent/Resolvent.exe
 
 The installer appears in `installer\output`. Release builds are signed on the author's PC. The signing certificate never enters this repository.
 
+### Running a test without the window
+
+The installed app can run a test from PowerShell. It runs the same checks as the window first and refuses to start when the network is the locked Converge network or when something decrypts HTTPS.
+
+```powershell
+$exe = "$env:LOCALAPPDATA\Programs\Resolvent\Resolvent.exe"
+Start-Process $exe -ArgumentList '--test','--profile','quick','--out',"$HOME\quick.json",'--log',"$HOME\quick.log" -Wait
+Get-Content "$HOME\quick.log"
+```
+
+Options: `--profile` (quick, standard, thorough, overnight), `--resolvers` (default, all, or ids separated by commas), `--protocols` (udp, tcp, dot, doh, doh3, doq), `--family` (auto, ipv4, ipv6, both), and `--budget` (household or mobile). Results go to `Documents\Resolvent\runs`.
+
 ## Project layout
 
 The paths below are on the `dev` branch until the first release.
@@ -96,6 +113,7 @@ The paths below are on the `dev` branch until the first release.
 | Path | Contents |
 | --- | --- |
 | `src/resolvent` | The app: window, test engine, Windows helpers, self-test |
+| `src/resolvent/defaults` | The shipped settings, resolver catalog, domain sets, and HTTPS targets |
 | `tests` | The test suite and the fake network (`tests/fakenet`) |
 | `assets` | The app icon, PNG sizes from 16 to 1024 px, and brand images |
 | `installer` | The Inno Setup script |

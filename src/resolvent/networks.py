@@ -62,13 +62,15 @@ class Network:
     peak_hours: list[int] = field(default_factory=lambda: [19, 23])
     hotspot: str = ""
     windows_name: str = ""
+    cloudflare_site: str = ""       # which Cloudflare site answers 1.1.1.1 here (IATA code)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
-async def _ask(server: str, name: str, rdtype: str, timeout: float = 2.0) -> dns.message.Message | None:
-    q = dns.message.make_query(name, rdtype)
+async def _ask(server: str, name: str, rdtype: str, timeout: float = 2.0,
+               rdclass: str = "IN") -> dns.message.Message | None:
+    q = dns.message.make_query(name, rdtype, rdclass)
     try:
         data, _, _ = await transports.udp_exchange(server, 53, q.to_wire(), q.id, timeout, 1.0)
         return dns.message.from_wire(data)
@@ -131,6 +133,12 @@ async def public_info(v6: bool = False) -> PublicInfo:
     return PublicInfo(ip=ip)
 
 
+async def cloudflare_site() -> str:
+    """The Cloudflare site that answers 1.1.1.1 for this network (for example MNL), from a CHAOS TXT query."""
+    txt = _first(await _ask("1.1.1.1", "id.server", "TXT", rdclass="CH"), "TXT")
+    return txt.strip().upper()[:8]
+
+
 def network_id(snap: winnet.Snapshot, asn: str) -> str:
     a = snap.adapter
     basis = "|".join([a.kind if a else "", snap.gateway_mac or snap.gateway, asn])
@@ -188,9 +196,16 @@ def default_name(snap: winnet.Snapshot, pub: PublicInfo, windows_name: str) -> s
 
 async def identify(snap: winnet.Snapshot | None = None, peak_default: list[int] | None = None) -> Network:
     snap = snap or winnet.snapshot()
-    tasks = [public_info(False) if snap.ipv4 else asyncio.sleep(0, PublicInfo()),
-             public_info(True) if snap.ipv6 else asyncio.sleep(0, PublicInfo())]
-    pub4, pub6 = await asyncio.gather(*tasks)
+    async def none_info() -> PublicInfo:
+        return PublicInfo()
+
+    async def no_site() -> str:
+        return ""
+
+    t4 = asyncio.create_task(public_info(False) if snap.ipv4 else none_info())
+    t6 = asyncio.create_task(public_info(True) if snap.ipv6 else none_info())
+    ts = asyncio.create_task(cloudflare_site() if snap.ipv4 else no_site())
+    pub4, pub6, site = await t4, await t6, await ts
     asn = pub4.asn or pub6.asn
     nid = network_id(snap, asn)
     names = winnet.network_names()
@@ -200,7 +215,8 @@ async def identify(snap: winnet.Snapshot | None = None, peak_default: list[int] 
     kind = "mobile" if (snap.hotspot or (a and a.kind == "mobile")) else "home"
     net = Network(nid, default_name(snap, pub4 if pub4.asn else pub6, win_name), kind, a.kind if a else "",
                   snap.gateway, snap.gateway_mac, list(snap.network_dns or snap.dns), snap.ipv4, snap.ipv6, pub4, pub6, locked, why,
-                  peak_hours=list(peak_default or [19, 23]), hotspot=snap.hotspot, windows_name=win_name)
+                  peak_hours=list(peak_default or [19, 23]), hotspot=snap.hotspot, windows_name=win_name,
+                  cloudflare_site=site)
     saved = load_saved().get(nid)
     if saved:
         net.known = True

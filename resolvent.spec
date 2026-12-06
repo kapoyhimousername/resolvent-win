@@ -5,7 +5,7 @@
 
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.hooks import collect_submodules, copy_metadata
 
 ROOT = Path(SPECPATH)
 
@@ -14,7 +14,9 @@ a = Analysis(
     pathex=[str(ROOT / "src")],
     binaries=[],
     # The default settings, resolver catalog, domain sets, and targets ship inside the app.
-    datas=[(str(ROOT / "src" / "resolvent" / "defaults"), "resolvent/defaults")],
+    # dnspython turns DoQ on only when it finds aioquic's package metadata, so that metadata ships too.
+    datas=[(str(ROOT / "src" / "resolvent" / "defaults"), "resolvent/defaults"),
+           *copy_metadata("aioquic"), *copy_metadata("dnspython")],
     hiddenimports=[
         "resolvent.gui.resources_rc",
         "resolvent.gui.app",
