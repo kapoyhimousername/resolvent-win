@@ -75,8 +75,16 @@ async def run_test(profile: str, resolvers: str, protocols: str, family: str, bu
         if not snap.ok:
             return {"ok": False, "code": 3, "detail": snap.note or "no network"}
         net = await networks.identify(snap, cfg.settings.get("peak_hours"))
-        say(f"Network: {net.name} (gateway {net.gateway or 'none'}, DNS {', '.join(snap.network_dns) or 'none'}, "
-            f"IPv4 {'yes' if net.ipv4 else 'no'}, IPv6 {'yes' if net.ipv6 else 'no'})")
+        say(f"Network: {net.name} (gateway {net.gateway or 'none'}, IPv4 {'yes' if net.ipv4 else 'no'}, "
+            f"IPv6 {'yes' if net.ipv6 else 'no'})")
+        ad = snap.adapter
+        if ad and ad.dns_manual:
+            say(f"DNS: Windows uses {', '.join(snap.dns) or 'none'} (typed in by you)"
+                + (f". This network hands out {', '.join(ad.dns_dhcp)}, and that is what is tested as "
+                   "\"This network's DNS\"." if ad.dns_dhcp else
+                   ". The servers this network hands out could not be read, so the ones Windows uses are tested."))
+        else:
+            say(f"DNS: {', '.join(snap.network_dns) or 'none'} (from this network)")
         if net.locked:
             return {"ok": False, "code": 3, "detail": net.lock_reason, "network": net.to_dict()}
         say("Checking for software that changes DNS, and for certificate interception")

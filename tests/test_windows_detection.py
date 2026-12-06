@@ -139,3 +139,26 @@ def test_lock_needs_the_flint2_mac_or_converge_itself():
     assert not networks.lock_state(snap("192.168.254.1", deco), "")[0]        # Deco, provider unknown: not locked
     assert not networks.lock_state(snap("192.168.254.1", deco), "10139")[0]   # Deco on PLDT/Smart
     assert not networks.lock_state(snap("192.168.68.1", deco), "17639")[0]    # Converge elsewhere
+
+
+def test_windows11_profile_subkey_names_decode():
+    # A real subkey name from a Windows 11 PC (published in a blog about stale profile DNS servers)
+    assert winnet.decode_profile_key("052756D69657D6027596D2649602358656271647F6E6027457563747") == \
+        "Premium Wi-Fi Sheraton Guest"
+    assert winnet.decode_profile_key("{8ea49799-e862}") == ""
+
+
+def test_the_current_network_profile_is_picked():
+    subs = {
+        "AA": {"DhcpNameServer": "94.140.14.49 94.140.14.59", "ProfileNameServer": "8.8.4.4 1.1.1.1",
+               "DhcpIPAddress": "192.168.254.23", "DhcpDefaultGateway": ["192.168.254.1"]},
+        "BB": {"DhcpNameServer": "192.168.254.1", "DhcpIPAddress": "192.168.254.77",
+               "DhcpDefaultGateway": ["192.168.254.1"]},
+        "CC": {},
+    }
+    key, v = winnet.pick_profile(subs, ["192.168.254.23"], "192.168.254.1")
+    assert key == "AA"
+    # same gateway on two networks: the address decides, and without it the gateway alone does not
+    assert winnet.pick_profile(subs, ["10.0.0.5"], "192.168.254.1") is None
+    only = {"AA": subs["AA"], "CC": {}}
+    assert winnet.pick_profile(only, [], "")[0] == "AA"

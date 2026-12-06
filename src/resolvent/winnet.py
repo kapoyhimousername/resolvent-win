@@ -67,6 +67,7 @@ class Adapter:
     dns_manual: bool = False     # DNS servers typed into Windows settings, not handed out by DHCP
     dns_dhcp: list[str] = field(default_factory=list)       # what the network's DHCP server hands out
     dns_encrypted: list[str] = field(default_factory=list)  # servers Windows itself reaches over DoH
+    dns_profile: str = ""        # the Windows 11 network profile whose DNS settings apply now
     metric: int = 0
     speed_mbps: int = 0
 
@@ -267,15 +268,92 @@ def _split_servers(text: Any) -> list[str]:
     return out
 
 
-def _dns_settings(guid: str) -> tuple[bool, list[str], list[str]]:
-    """(typed in by hand, DHCP servers, servers Windows reaches over DoH) for one adapter."""
+def decode_profile_key(name: str) -> str:
+    """Windows 11 names the per-network subkey after the network (usually the Wi-Fi name), as hex with the two
+    digits of each byte swapped: '05275...' is 'Pr...'. Returns '' when the name is not in that form."""
+    if len(name) % 2 or not all(c in "0123456789abcdefABCDEF" for c in name):
+        return ""
+    try:
+        raw = bytes.fromhex("".join(name[i + 1] + name[i] for i in range(0, len(name), 2)))
+        text = raw.decode("utf-8")
+    except (ValueError, UnicodeDecodeError):
+        return ""
+    return text if text.isprintable() else ""
+
+
+def _as_list(v: Any) -> list[str]:
+    if isinstance(v, (list, tuple)):
+        return [str(x) for x in v]
+    return [str(v)] if v else []
+
+
+def pick_profile(subkeys: dict[str, dict[str, Any]], ipv4: list[str], gateway: str,
+                 network_name: str = "") -> tuple[str, dict[str, Any]] | None:
+    """Choose the per-network subkey that belongs to the network the adapter is on now. Windows keeps one
+    subkey for every network the adapter has joined. In order: the subkey whose DHCP address is the adapter's
+    address now, the only one whose DHCP gateway is the gateway now, the one named after this network, or the
+    only one that holds DNS settings at all."""
+    with_data = {k: v for k, v in subkeys.items()
+                 if _split_servers(v.get("ProfileNameServer")) or _split_servers(v.get("DhcpNameServer"))}
+    for k, v in with_data.items():
+        if str(v.get("DhcpIPAddress", "")) in ipv4 and v.get("DhcpIPAddress"):
+            return k, v
+    gw = [(k, v) for k, v in with_data.items() if gateway and gateway in _as_list(v.get("DhcpDefaultGateway"))]
+    if len(gw) == 1:
+        return gw[0]
+    if network_name:
+        named = [(k, v) for k, v in with_data.items() if decode_profile_key(k) == network_name]
+        if len(named) == 1:
+            return named[0]
+    if len(with_data) == 1:
+        return next(iter(with_data.items()))
+    return None
+
+
+def _subkeys(path: str) -> dict[str, dict[str, Any]]:
+    import winreg
+
+    out: dict[str, dict[str, Any]] = {}
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, path) as k:
+            i = 0
+            while True:
+                try:
+                    sub = winreg.EnumKey(k, i)
+                except OSError:
+                    break
+                i += 1
+                out[sub] = _reg_values(path + "\\" + sub)
+    except OSError:
+        pass
+    return out
+
+
+def _dns_settings(guid: str, ipv4: list[str] | None = None, gateway: str = "",
+                  network_name: str = "") -> tuple[bool, list[str], list[str], str]:
+    """(typed in by hand, DHCP servers, servers Windows reaches over DoH, network profile) for one adapter.
+
+    Windows 10 keeps NameServer (typed in) and DhcpNameServer on the adapter's key. Windows 11 keeps them per
+    network in a subkey, as ProfileNameServer and DhcpNameServer, which is where the DNS servers typed into
+    Settings > Network & internet > Wi-Fi > (network) > DNS server assignment end up."""
     manual = False
     dhcp: list[str] = []
+    profile = ""
     for ver in ("Tcpip", "Tcpip6"):
-        v = _reg_values(rf"SYSTEM\CurrentControlSet\Services\{ver}\Parameters\Interfaces\{guid}")
-        if _split_servers(v.get("NameServer")):
+        path = rf"SYSTEM\CurrentControlSet\Services\{ver}\Parameters\Interfaces\{guid}"
+        v = _reg_values(path)
+        if _split_servers(v.get("NameServer")) or _split_servers(v.get("ProfileNameServer")):
             manual = True
-        dhcp += _split_servers(v.get("DhcpNameServer"))
+        top_dhcp = _split_servers(v.get("DhcpNameServer"))
+        dhcp += top_dhcp
+        picked = pick_profile(_subkeys(path), ipv4 or [], gateway, network_name) if ver == "Tcpip" else None
+        if picked:
+            key, pv = picked
+            profile = decode_profile_key(key) or key
+            if _split_servers(pv.get("ProfileNameServer")) or _split_servers(pv.get("NameServer")):
+                manual = True
+            if not top_dhcp:
+                dhcp += _split_servers(pv.get("DhcpNameServer"))
     enc = []
     import winreg
 
@@ -292,7 +370,7 @@ def _dns_settings(guid: str) -> tuple[bool, list[str], list[str]]:
                     i += 1
         except OSError:
             continue
-    return manual, dhcp, enc
+    return manual, list(dict.fromkeys(dhcp)), enc, profile
 
 
 def _adapters_windows() -> list[Adapter]:
@@ -322,7 +400,8 @@ def _adapters_windows() -> list[Adapter]:
                      dhcp=bool(a.Flags & IP_ADAPTER_DHCP_ENABLED), metric=int(a.Ipv4Metric),
                      speed_mbps=int(min(a.TransmitLinkSpeed, a.ReceiveLinkSpeed) // 1_000_000))
         if ad.up and ad.kind != "loopback":
-            ad.dns_manual, ad.dns_dhcp, ad.dns_encrypted = _dns_settings(guid)
+            gw4 = next((g for g in ad.gateways if ":" not in g), "")
+            ad.dns_manual, ad.dns_dhcp, ad.dns_encrypted, ad.dns_profile = _dns_settings(guid, ad.ipv4, gw4)
         out.append(ad)
         p = a.Next
     return out
