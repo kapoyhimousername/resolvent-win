@@ -85,7 +85,9 @@ def write(count: int = 6) -> list[str]:
             "devices": [{"device_id": "windows-pc", "name": "This PC (Windows DNS settings)",
                          "verdict": f"Use: {best['label']}",
                          "lines": [f"primary: {best['label']}, score {best['score']} ms (tied with the best)",
-                                   "secondary: Google Public DNS [UDP 8.8.8.8], from a different company"]}],
+                                   "secondary: Google Public DNS [UDP 8.8.8.8], from a different company"],
+                         "same_company": {"company": best["name"], "verdict": f"Use: {best['label']} + a second address",
+                                          "lines": [f"primary: {best['label']}", "secondary: the same company's second address"]}}],
             "events": [], "skipped": [], "checks": {},
         }
         (d / "run.json").write_text(json.dumps({"run_id": run_id, "sample": True}), encoding="utf-8")

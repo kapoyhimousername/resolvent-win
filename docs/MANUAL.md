@@ -144,7 +144,9 @@ On the left (or at the top on a narrow window) is the list of your tests, newest
 - **Router ping** says how steady your connection was, and how many slow moments were set aside. If your router does not answer ping, the page says so: those moments could not be measured.
 - **Score per resolver.** The score is the average wait for one everyday lookup, in milliseconds, plus a cost for failed lookups and for answers that point farther away than the best answer. **Lower is better.** Each bar shows the 95% range. Resolvers whose ranges overlap with the best one are **tied with the best**, shown in bold: the test cannot tell them apart.
 - **Not ranked** lists resolvers that answered too few lookups correctly, or changed answers (for example, a resolver that turns "name not found" into an ad page), with the reason.
-- **What to set** gives one card per device: this PC (Windows DNS settings), the TP-Link Deco XE75 Pro, the ASUS ZenWiFi BT8, Android Private DNS (one DoT name), and an iPhone encrypted DNS profile (one DoH server). Each card uses only the protocols that device supports.
+- **What to set** gives one card per device: this PC (Windows DNS settings), the TP-Link Deco XE75 Pro, the ASUS ZenWiFi BT8, Android Private DNS (one DoT name), and an iPhone encrypted DNS profile (one DoH server). Each card uses only the protocols that device supports. When a device takes two or more servers, the card offers two choices:
+  - **Different companies** (the default): if one company has an outage, the other still answers.
+  - **Same company**: the best company's servers only. They send you to the same content servers whichever one answers, so streaming and downloads behave the same, but one outage takes them all down.
 - **Open the test folder** opens the test's files (section 8).
 
 ### Compare

@@ -96,3 +96,22 @@ def test_statistics_helpers():
     assert lo is not None and hi is not None and lo < 0.98 < hi
     lo, hi = bootstrap_ci(lambda a: median(a), [[10.0, 11.0, 12.0, 13.0, 50.0]])
     assert lo is not None and hi is not None and lo <= 12.0 <= hi
+
+
+def test_device_choices_different_companies_and_same_company():
+    """Different companies (the default) spreads the two slots over two operators. Same company takes the
+    best operator's servers at different addresses, best first."""
+    from types import SimpleNamespace as U
+
+    from resolvent import recommend
+
+    ranked = [U(uid="cf@1.1.1.1/udp", resolver_id="cf", operator="Cloudflare", ip="1.1.1.1"),
+              U(uid="cf-alt@1.0.0.1/udp", resolver_id="cf-alt", operator="Cloudflare", ip="1.0.0.1"),
+              U(uid="g@8.8.8.8/udp", resolver_id="g", operator="Google", ip="8.8.8.8"),
+              U(uid="q@9.9.9.9/udp", resolver_id="q", operator="Quad9", ip="9.9.9.9")]
+    diff = recommend._pick(ranked, 2, 2)
+    assert [p.operator for p in diff] == ["Cloudflare", "Google"]
+    same = recommend._same_company(ranked, 2)
+    assert [p.uid for p in same] == ["cf@1.1.1.1/udp", "cf-alt@1.0.0.1/udp"]
+    assert recommend._same_company(ranked[2:], 2)[0].operator == "Google"
+    assert len(recommend._same_company(ranked[2:], 2)) == 1      # Google has one address here: one server only

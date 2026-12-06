@@ -201,12 +201,25 @@ Item {
                     Repeater {
                         model: pg.summary ? pg.summary.devices : []
                         delegate: ColumnLayout {
+                            id: dev
                             required property var modelData
+                            // Different companies (the default) or the same company, when this device has the choice.
+                            property string choice: "different"
+                            readonly property var shown: choice === "same" && modelData.same_company ? modelData.same_company : modelData
                             Layout.fillWidth: true
                             spacing: 4
-                            Text { text: modelData.name; color: theme.c.tx; font.pixelSize: Math.round(14 * theme.text); font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                            Para { text: modelData.verdict }
-                            Repeater { model: modelData.lines; delegate: Para { required property var modelData; small: true; text: modelData } }
+                            Text { text: dev.modelData.name; color: theme.c.tx; font.pixelSize: Math.round(14 * theme.text); font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                            Seg {
+                                visible: !!dev.modelData.same_company
+                                current: dev.choice
+                                items: [{id: "different", name: "Different companies",
+                                         tip: "Safer: if one company has an outage, the other still answers"},
+                                        {id: "same", name: "Same company",
+                                         tip: "More consistent: every server sends you to the same content servers, but one outage takes them all down"}]
+                                onPicked: function (id) { dev.choice = id }
+                            }
+                            Para { text: dev.shown.verdict }
+                            Repeater { model: dev.shown.lines || []; delegate: Para { required property var modelData; small: true; text: modelData } }
                         }
                     }
                 }

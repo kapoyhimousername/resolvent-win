@@ -31,11 +31,16 @@ class DeviceRec:
     lines: list[str] = field(default_factory=list)
     selection: str = "failover"
     race: dict | None = None
+    # The other choice for the same device: all servers from the one company that ranked best. Its servers
+    # steer you to the same content servers, so streaming and downloads behave the same whichever answers,
+    # but an outage at that company takes all of them down at once.
+    same_company: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {"device_id": self.device_id, "name": self.name, "verdict": self.verdict, "selection": self.selection,
                 "picks": [p.uid for p in self.picks], "lines": self.lines,
-                "current": [[spec, u.uid if u else None] for spec, u in self.current], "race": self.race}
+                "current": [[spec, u.uid if u else None] for spec, u in self.current], "race": self.race,
+                "same_company": self.same_company}
 
 
 def _match(spec: str, units: list[UnitResult]) -> UnitResult | None:
@@ -74,6 +79,32 @@ def _pick(cands: list[UnitResult], slots: int, min_ops: int) -> list[UnitResult]
         picks.append(u)
         used_resolvers.add(u.resolver_id)
     return picks
+
+
+def _same_company(cands: list[UnitResult], slots: int) -> list[UnitResult]:
+    """Up to `slots` servers (different addresses) from the company of the best candidate, best first."""
+    if not cands:
+        return []
+    company = cands[0].operator
+    picks: list[UnitResult] = []
+    ips: set[str] = set()
+    for u in cands:
+        if u.operator == company and u.ip not in ips:
+            picks.append(u)
+            ips.add(u.ip)
+        if len(picks) >= slots:
+            break
+    return picks
+
+
+def _lines(picks: list[UnitResult]) -> list[str]:
+    out = []
+    for i, p in enumerate(picks, 1):
+        role = "primary" if i == 1 else ("secondary" if i == 2 else f"slot {i}")
+        tie = " (tied with the best)" if p.tied_best else ""
+        out.append(f"{role}: {p.label}{(' host ' + p.host) if p.host else ''}, score {fmt_ms(p.score)} ms "
+                   f"(typical {fmt_ms(p.everyday)} ms, p90 {fmt_ms(p.p('popular', 90))} ms){tie}")
+    return out
 
 
 def for_devices(a: Analysis, devices: list[Device]) -> list[DeviceRec]:
@@ -141,13 +172,17 @@ def for_devices(a: Analysis, devices: list[Device]) -> list[DeviceRec]:
             rec.lines.append(DECIDE_NOTE)
         else:
             rec.verdict = "Use: " + " + ".join(p.label for p in picks)
-            for i, p in enumerate(picks, 1):
-                role = "primary" if i == 1 else ("secondary" if i == 2 else f"slot {i}")
-                tie = " (tied with the best)" if p.tied_best else ""
-                rec.lines.append(f"{role}: {p.label}{(' host ' + p.host) if p.host else ''}, score {fmt_ms(p.score)} ms "
-                                 f"(typical {fmt_ms(p.everyday)} ms, p90 {fmt_ms(p.p('popular', 90))} ms){tie}")
+            rec.lines += _lines(picks)
             if len({p.operator for p in picks}) < d.get("min_operators", 1):
                 rec.lines.append("Only one operator passed the checks, so there is no independent backup.")
+            same = _same_company(cands, d["slots"])
+            if d["slots"] >= 2 and same and [p.uid for p in same] != [p.uid for p in picks]:
+                lines = _lines(same)
+                if len(same) < 2:
+                    lines.append(f"Only one {same[0].operator} server passed the checks in this run, so this choice "
+                                 "has no second server.")
+                rec.same_company = {"company": same[0].operator, "verdict": "Use: " + " + ".join(p.label for p in same),
+                                    "picks": [p.uid for p in same], "lines": lines}
         out.append(rec)
     return out
 
