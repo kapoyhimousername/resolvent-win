@@ -22,5 +22,5 @@ selftest*.json
 *.key
 *.pem
 *.cer
-signing/
+/signing/          # a private folder for signing material at the repository root
 .env
