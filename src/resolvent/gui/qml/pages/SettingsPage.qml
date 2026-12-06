@@ -30,15 +30,15 @@ ScrollView {
                     }
                 }
             }
-            Btn { text: "Open the Windows color settings"; glyph: ""; onClicked: backend.openSettings("colors") }
+            Btn { text: "Open the Windows color settings"; glyph: "\uE713"; onClicked: backend.openSettings("colors") }
         }
         Card {
             Layout.fillWidth: true
             Heading { eyebrow: "Files"; title: "Where Resolvent keeps things"
                       helpBody: "Test results go to your Documents folder. Your settings, your own resolvers, and the networks you named go to your app data folder. Uninstalling Resolvent leaves both in place." }
             BtnRow {
-                Btn { text: "Open the results folder"; glyph: ""; onClicked: backend.openFolder(backend.paths().reports) }
-                Btn { text: "Open the settings folder"; glyph: ""; onClicked: backend.openFolder(backend.paths().settings) }
+                Btn { text: "Open the results folder"; glyph: "\uE838"; onClicked: backend.openFolder(backend.paths().reports) }
+                Btn { text: "Open the settings folder"; glyph: "\uE838"; onClicked: backend.openFolder(backend.paths().settings) }
             }
         }
         Item { Layout.preferredHeight: 16 }

@@ -64,10 +64,11 @@ def _in_flickable(item: QQuickItem) -> bool:
 
 
 def _box(item: QQuickItem) -> QQuickItem | None:
-    """The nearest ancestor that draws a box (a Rectangle with a fill or a border)."""
+    """The nearest ancestor that draws a box: a Rectangle, or a control (button, chip, row), whose
+    background is drawn as a sibling of its content and so is not an ancestor of the text."""
     p = item.parentItem()
     while p is not None:
-        if p.inherits("QQuickRectangle"):
+        if p.inherits("QQuickRectangle") or p.inherits("QQuickControl") or p.inherits("QQuickFlickable"):
             return p
         p = p.parentItem()
     return None
@@ -112,6 +113,16 @@ def check(root: QQuickItem, label: str = "") -> tuple[list[str], int]:
             if not _in_flickable(item) and (r.right() > win_w + 1 or r.bottom() > win_h + 1):
                 problems.append(f"{label}: image runs past the window: {src}")
             continue
+        if (item.inherits("QQuickRectangle") or item.inherits("QQuickControl")) and _visible(item) and item.width() > 0:
+            # A chip, tag, button or panel must stay inside the box it sits in (outside scrolling areas, and
+            # unless that box clips its content on purpose, like a progress bar).
+            outer = _box(item)
+            if outer is not None and not outer.inherits("QQuickFlickable") and not outer.clip() and outer.width() < win_w:
+                r = item.mapRectToItem(outer, item.boundingRect())
+                if r.right() > outer.width() + 1.5 or r.left() < -1.5:
+                    inner = next((str(t.property("text")) for t in walk(item) if t.inherits("QQuickText")
+                                  and str(t.property("text") or "").strip()), item.metaObject().className())
+                    problems.append(f"{label}: a box runs out of the box it sits in: {inner[:60]!r}")
         if not item.inherits("QQuickText") or not _visible(item):
             continue
         text = str(item.property("text") or "")
@@ -130,7 +141,8 @@ def check(root: QQuickItem, label: str = "") -> tuple[list[str], int]:
             problems.append(f"{label}: text is cut off: {text[:60]!r} needs {item.implicitWidth():.0f} px, has {item.width():.0f}")
             continue
         box = _box(item)
-        if box is not None and box.inherits("QQuickRectangle") and box.width() < win_w:
+        # Text in a scrolling area may reach past it (it scrolls into view), so a scrolling area ends the search.
+        if box is not None and not box.inherits("QQuickFlickable") and box.width() < win_w:
             r = item.mapRectToItem(box, item.boundingRect())
             if r.right() > box.width() + 1.5 or r.bottom() > box.height() + 1.5 or r.left() < -1.5:
                 problems.append(f"{label}: text runs out of its box: {text[:60]!r}")
@@ -169,6 +181,30 @@ def sweep(app: Any, main: Any, pages: tuple[str, ...] = PAGES, sizes: tuple[tupl
                 elided += e
     main.theme.setMode(before)
     return list(dict.fromkeys(problems)), elided
+
+
+ICON_FONT = "Segoe Fluent Icons"
+
+
+def missing_icons() -> list[str]:
+    """Icons written in the QML files (as \\uE... escapes) that the icon font does not have, so they would
+    show as boxes or as a fallback letter. Reads the files, so icons on pages or states that are not on
+    screen are checked too. Checked only where the font exists (Windows 11); elsewhere an empty list."""
+    import re
+
+    from PySide6.QtGui import QFont, QFontDatabase, QFontMetrics
+
+    from resolvent.gui.app import QML_DIR
+
+    if ICON_FONT not in QFontDatabase.families():
+        return []
+    fm = QFontMetrics(QFont(ICON_FONT))
+    out = set()
+    for f in QML_DIR.rglob("*.qml"):
+        for m in re.finditer(r"\\u([EF][0-9A-Fa-f]{3})", f.read_text(encoding="utf-8")):
+            if not fm.inFontUcs4(int(m.group(1), 16)):
+                out.add(f"icon U+{m.group(1).upper()} in {f.name} is not in {ICON_FONT}")
+    return sorted(out)
 
 
 def find(main: Any, name: str) -> QObject | None:
@@ -224,6 +260,10 @@ def run(out_path: str | None = None, wait_s: float = 60.0) -> int:
 
     from resolvent.gui.app import MainWindow, create_application
 
+    if os.environ.get("RESOLVENT_SAMPLE_RUNS"):
+        from resolvent.gui import sampledata
+
+        sampledata.write()
     app = create_application([sys.argv[0]])
     main = MainWindow(start_engine=True)
     main.show()
@@ -253,6 +293,41 @@ def run(out_path: str | None = None, wait_s: float = 60.0) -> int:
     _wait(app, 0.3)
     problems, elided = sweep(app, main, pages=("test", "results", "settings", "about"))
     problems = list(dict.fromkeys(problems0)) + problems
+    # The Test page with each kind of network (made up), so every card and tag is checked.
+    if os.environ.get("RESOLVENT_SAMPLE_RUNS"):
+        from resolvent.gui import sampledata
+
+        real = main.window.property("detected")
+        for name, det in sampledata.networks():
+            main.window.setProperty("detected", det)
+            _wait(app, 0.5)
+            pn, en = sweep(app, main, pages=("test",))
+            problems += [p.replace("test ", f"test ({name}) ", 1) for p in pn]
+            elided += en
+            if shots:
+                shoot(app, main, shots, f"test-{name}", None)
+        main.window.setProperty("detected", real)
+        _wait(app, 0.5)
+    # The Results page's three views, with the tests that exist (sample tests when RESOLVENT_SAMPLE_RUNS is set).
+    results = find(main, "resultsPage")
+    if results is None:
+        problems.append("the Results page was not found, so its views were not checked")
+    else:
+        main.window.setProperty("page", "results")
+        _wait(app, 1.5)
+        for view in ("tests", "compare", "decide"):
+            results.setProperty("view", view)
+            if view == "compare":
+                cmp_view = find(main, "compareView")
+                if cmp_view is not None:
+                    QMetaObject.invokeMethod(cmp_view, "pickFirst", Q_ARG("QVariant", 4))
+            _wait(app, 1.5)
+            pv, ev = sweep(app, main, pages=("results",))
+            problems += [p.replace("results ", f"results ({view}) ", 1) for p in pv]
+            elided += ev
+            if shots:
+                shoot(app, main, shots, f"results-{view}", None)
+        results.setProperty("view", "tests")
     if shots:
         shoot(app, main, shots, "page", ("test", "results", "settings", "about"))
     main.backend.runEvent.emit({"type": "started", "run_dir": "x", "estimate": {}})
@@ -279,6 +354,11 @@ def run(out_path: str | None = None, wait_s: float = 60.0) -> int:
                 elided += e3
             if shots and step in (0, 3):
                 shoot(app, main, shots, f"safety{step + 1}", None)
+    from PySide6.QtGui import QFontDatabase
+
+    icon_font = ICON_FONT in QFontDatabase.families()
+    problems += missing_icons()
+    report["icon_font"] = icon_font
     report.update({"qml_errors": main.errors, "problems": problems, "elided": elided, "elided_texts": sorted(ELIDED),
                    "passed": not problems and not main.errors and report["ready"]})
     text = json.dumps(report, indent=1)

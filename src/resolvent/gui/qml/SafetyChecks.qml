@@ -19,16 +19,16 @@ Item {
     anchors.fill: parent
 
     readonly property var steps: [
-        {cat: "antivirus", red: true, glyph: "", title: "Turn off antivirus web protection",
+        {cat: "antivirus", red: true, glyph: "\uEA18", title: "Turn off antivirus web protection",
          body: "Web protection in antivirus apps can open each encrypted connection to inspect it. That adds delay to DoH, DoT, and DoQ, and it can change which resolvers look fastest. Turn it off for the length of the test, and turn it on again afterwards.",
          confirm: "Web protection is off, or my antivirus has none", button: "Open Windows Security", page: "security"},
-        {cat: "vpn", red: false, glyph: "", title: "Disconnect from any VPN",
+        {cat: "vpn", red: false, glyph: "\uE705", title: "Disconnect from any VPN",
          body: "A VPN sends DNS and all other traffic through another network. The results would then describe that network instead of this one.",
          confirm: "No VPN is connected", button: "Open VPN settings", page: "vpn"},
-        {cat: "adblock", red: false, glyph: "", title: "Pause ad blockers and network filters",
+        {cat: "adblock", red: false, glyph: "\uECE4", title: "Pause ad blockers and network filters",
          body: "Ad blockers and filters that work on the whole PC can answer or block DNS queries before they reach a resolver. Browser extensions do not affect the test.",
          confirm: "No ad blocker or filter is running on this PC", button: "Open Installed apps", page: "apps"},
-        {cat: "dnsapp", red: false, glyph: "", title: "Close DNS apps",
+        {cat: "dnsapp", red: false, glyph: "\uE968", title: "Close DNS apps",
          body: "A DNS app or a DNS server on this PC can answer queries in place of the resolvers being tested.",
          confirm: "No DNS app is running", button: "Open Installed apps", page: "apps"}
     ]
@@ -135,8 +135,8 @@ Item {
                 }
             }
             BtnRow {
-                Btn { text: sc.cur.button; glyph: ""; onClicked: backend.openSettings(sc.cur.page) }
-                Btn { visible: sc.step === 0; text: "Check again"; glyph: ""; enabled: !sc.checking; onClicked: sc.recheck() }
+                Btn { text: sc.cur.button; glyph: "\uE713"; onClicked: backend.openSettings(sc.cur.page) }
+                Btn { visible: sc.step === 0; text: "Check again"; glyph: "\uE72C"; enabled: !sc.checking; onClicked: sc.recheck() }
             }
             CheckChip {
                 id: confirmBox

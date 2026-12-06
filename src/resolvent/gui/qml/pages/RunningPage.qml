@@ -14,6 +14,7 @@ ScrollView {
     property string detail: ""
     property var headline: []
     contentWidth: availableWidth
+    readonly property real inner: Math.min(availableWidth - 48, 1100) - 40   // the width inside a card
     clip: true
 
     Connections {
@@ -79,11 +80,11 @@ ScrollView {
             }
             Para { visible: pg.detail !== ""; text: pg.state === "failed" ? pg.detail : "The test ended early: " + pg.detail + ". The results cover what was measured." }
             BtnRow {
-                Btn { visible: pg.state === "running"; text: "Stop the test"; glyph: ""
+                Btn { visible: pg.state === "running"; text: "Stop the test"; glyph: "\uE71A"
                       onClicked: { pg.state = "stopping"; pg.app.call("stop", {}) } }
-                Btn { visible: pg.state === "finished"; text: "Open the results"; glyph: ""; accent: true
+                Btn { visible: pg.state === "finished"; text: "Open the results"; glyph: "\uE9D9"; accent: true
                       onClicked: pg.app.page = "results" }
-                Btn { visible: pg.state === "finished" || pg.state === "failed"; text: "Set up another test"; glyph: ""
+                Btn { visible: pg.state === "finished" || pg.state === "failed"; text: "Set up another test"; glyph: "\uE768"
                       onClicked: { pg.state = "idle"; pg.app.page = "test" } }
             }
             Para { visible: pg.state === "finished"; small: true
@@ -99,14 +100,14 @@ ScrollView {
                 // On a narrow window the name gets a line of its own above the bar, so it is not cut short.
                 delegate: GridLayout {
                     required property var modelData
-                    readonly property bool narrow: pg.availableWidth < 700 * theme.text
+                    readonly property bool narrow: pg.inner < 640 * theme.text
                     Layout.fillWidth: true
                     columns: narrow ? 2 : 3
                     columnSpacing: 10; rowSpacing: 4
                     Clip { text: modelData.label; color: modelData.off ? theme.c.tx3 : theme.c.tx; font.pixelSize: Math.round(12 * theme.text)
                            Layout.columnSpan: parent.narrow ? 2 : 1
                            Layout.fillWidth: parent.narrow
-                           Layout.preferredWidth: parent.narrow ? -1 : Math.min(360 * theme.text, pg.availableWidth * 0.4) }
+                           Layout.preferredWidth: parent.narrow ? -1 : Math.min(360 * theme.text, pg.inner * 0.4) }
                     Rectangle {
                         Layout.fillWidth: true; height: 8; radius: 4; color: theme.c.track
                         Rectangle { height: parent.height; radius: 4; color: theme.c.acc

@@ -2,15 +2,19 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Dialogs
 import "../parts"
 
 Item {
     id: pg
+    objectName: "resultsPage"
     property var app: null
     property var runs: []
     property string selected: ""
     property var summary: null
     property string error: ""
+    property string view: "tests"        // tests, compare, decide
+    property string importNote: ""
     readonly property bool narrow: width < 860
 
     function load() {
@@ -31,9 +35,47 @@ Item {
     readonly property var notRanked: summary ? summary.units.filter(function (u) { return !u.rank }) : []
     readonly property real scaleMax: Math.max.apply(null, ranked.map(function (u) { return u.score_ci[1] || u.score || 0 }).concat([1]))
 
-    GridLayout {
+    // Import from Resolvent 1.2.0: the folder that holds the run folders (or one run folder).
+    FolderDialog {
+        id: importDialog
+        title: "Choose the Resolvent 1.2.0 results folder"
+        onAccepted: {
+            pg.importNote = "Importing. Each test is analyzed again with the 2.0 rules, which takes a few seconds per test."
+            pg.app.call("import", {path: backend.localPath(selectedFolder)}, function (ok, d) {
+                if (!ok) { pg.importNote = "The import failed: " + d; return }
+                pg.importNote = "Imported " + d.imported.length + (d.imported.length === 1 ? " test" : " tests")
+                                + (d.skipped.length ? ". Skipped " + d.skipped.length + ": " + d.skipped.slice(0, 3).join("; ") + (d.skipped.length > 3 ? "; and more" : "") : "") + "."
+                pg.load()
+            })
+        }
+    }
+
+    ColumnLayout {
         anchors.fill: parent
         anchors.margins: 16
+        spacing: 12
+        Flow {
+            Layout.fillWidth: true
+            spacing: 12
+            Seg {
+                current: pg.view
+                items: [{id: "tests", name: "One test", tip: "The results of one test"},
+                        {id: "compare", name: "Compare", tip: "Two or more tests side by side"},
+                        {id: "decide", name: "Decide", tip: "Whether there are enough tests to change DNS, and what to pick"}]
+                onPicked: function (id) { pg.view = id }
+            }
+            Btn { text: "Import 1.2.0 results"; glyph: "\uE8B5"
+                  tip: "Copies the results of Resolvent 1.2.0 (from Linux) and analyzes them again. The originals are not changed, and imported tests can only be viewed."
+                  onClicked: importDialog.open() }
+        }
+        Para { visible: pg.importNote !== ""; small: true; text: pg.importNote }
+
+    StackLayout {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        currentIndex: ["tests", "compare", "decide"].indexOf(pg.view)
+
+    GridLayout {
         columns: pg.narrow ? 1 : 2
         columnSpacing: 16; rowSpacing: 16
 
@@ -101,7 +143,7 @@ Item {
                     Para { small: true; visible: !!pg.summary && pg.summary.local && pg.summary.local.ping_available === true
                            text: pg.summary && pg.summary.local ? "Router ping: usually " + (pg.summary.local.ping_usual_ms || 0).toFixed(0) + " ms, "
                                  + pg.summary.local.spikes + " slow moments set aside." : "" }
-                    Btn { text: "Open the test folder"; glyph: ""
+                    Btn { text: "Open the test folder"; glyph: "\uE838"
                           onClicked: backend.openFolder(pg.runs.filter(function (r) { return r.run_id === pg.selected })[0].path) }
                 }
                 Card {
@@ -170,5 +212,9 @@ Item {
                 Item { Layout.preferredHeight: 8 }
             }
         }
+    }
+    CompareView { app: pg.app; runs: pg.runs }
+    DecisionView { app: pg.app }
+    }
     }
 }

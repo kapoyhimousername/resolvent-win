@@ -23,6 +23,8 @@ from resolvent.engine.link import EngineProcess, send
 SETTINGS_PAGES = {
     "location": "ms-settings:privacy-location",
     "wifi": "ms-settings:network-wifi",
+    "ethernet": "ms-settings:network-ethernet",
+    "adapters": "ms-settings:network-advancedsettings",
     "network": "ms-settings:network-status",
     "vpn": "ms-settings:network-vpn",
     "power": "ms-settings:powersleep",
@@ -162,9 +164,22 @@ class Backend(QObject):
         uri = SETTINGS_PAGES.get(page, page)
         return QDesktopServices.openUrl(QUrl(uri))
 
+    @Slot(result=bool)
+    def openTaskManager(self) -> bool:  # noqa: N802
+        """Task Manager, to find and close apps that use the network during a test."""
+        from PySide6.QtCore import QProcess
+
+        ok, _pid = QProcess.startDetached("taskmgr.exe", [])
+        return bool(ok)
+
     @Slot(str, result=bool)
     def openUrl(self, url: str) -> bool:  # noqa: N802
         return QDesktopServices.openUrl(QUrl(url))
+
+    @Slot("QVariant", result=str)
+    def localPath(self, url: Any) -> str:  # noqa: N802
+        """A file:/// URL from a file or folder dialog, as a Windows path."""
+        return QUrl(url).toLocalFile() if not isinstance(url, QUrl) else url.toLocalFile()
 
     @Slot(str, result=bool)
     def openFolder(self, path: str) -> bool:  # noqa: N802

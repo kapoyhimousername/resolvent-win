@@ -5,6 +5,7 @@ Rectangle {
     id: m
     property real value: 0
     property bool indeterminate: false
+    property color fill: theme.c.acc
     implicitHeight: 8
     radius: height / 2
     color: theme.c.track
@@ -12,14 +13,14 @@ Rectangle {
     Accessible.role: Accessible.ProgressBar
     Rectangle {
         visible: !m.indeterminate
-        height: parent.height; radius: parent.radius; color: theme.c.acc
+        height: parent.height; radius: parent.radius; color: m.fill
         width: Math.max(m.value > 0 ? height : 0, parent.width * Math.min(1, Math.max(0, m.value)))
         Behavior on width { NumberAnimation { duration: 250 } }
     }
     Rectangle {
         id: band
         visible: m.indeterminate
-        height: parent.height; radius: parent.radius; color: theme.c.acc
+        height: parent.height; radius: parent.radius; color: m.fill
         width: parent.width * 0.3
         NumberAnimation on x {
             running: m.indeterminate && m.visible

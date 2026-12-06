@@ -22,14 +22,14 @@ Item {
             Text { visible: !side.compact; text: "RESOLVENT"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text)
                    font.weight: Font.Bold; font.letterSpacing: 2.8 }
         }
-        NavItem { text: "Test"; glyph: ""; compact: side.compact; Layout.fillWidth: true
+        NavItem { text: "Test"; glyph: "\uEC4A"; compact: side.compact; Layout.fillWidth: true
                   current: side.page === "test" || side.page === "running"
                   onClicked: side.navigate(side.app && side.app.running ? "running" : "test") }
-        NavItem { text: "Results"; glyph: ""; compact: side.compact; Layout.fillWidth: true
+        NavItem { text: "Results"; glyph: "\uE9F9"; compact: side.compact; Layout.fillWidth: true
                   current: side.page === "results"; onClicked: side.navigate("results") }
-        NavItem { text: "Settings"; glyph: ""; compact: side.compact; Layout.fillWidth: true
+        NavItem { text: "Settings"; glyph: "\uE713"; compact: side.compact; Layout.fillWidth: true
                   current: side.page === "settings"; onClicked: side.navigate("settings") }
-        NavItem { text: "About"; glyph: ""; compact: side.compact; Layout.fillWidth: true
+        NavItem { text: "About"; glyph: "\uE946"; compact: side.compact; Layout.fillWidth: true
                   current: side.page === "about"; onClicked: side.navigate("about") }
         Item { Layout.fillHeight: true }
         ColumnLayout {

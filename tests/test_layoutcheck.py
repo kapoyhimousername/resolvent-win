@@ -29,7 +29,7 @@ def app():
 
 def scene(app, tmp_path, body: str, w: int = 400, h: int = 300):
     qml = tmp_path / "scene.qml"
-    qml.write_text(f"import QtQuick\nRectangle {{ width: {w}; height: {h}; color: 'white'\n{body}\n}}\n")
+    qml.write_text(f"import QtQuick\nimport QtQuick.Controls\nRectangle {{ width: {w}; height: {h}; color: 'white'\n{body}\n}}\n")
     view = QQuickView()
     view.setSource(QUrl.fromLocalFile(str(qml)))
     assert not view.errors(), view.errors()
@@ -86,6 +86,22 @@ def test_text_running_out_of_its_chip_is_caught(app, tmp_path):
     assert any("out of its box" in p for p in problems), problems
 
 
+def test_text_taller_than_its_button_is_caught(app, tmp_path):
+    """A control's background is not an ancestor of its text, so the control itself counts as the box."""
+    body = ("AbstractButton { x: 10; y: 10; width: 200; implicitHeight: 30; height: 30\n"
+            " contentItem: Column { Text { text: 'Line one'; font.pixelSize: 24 }\n Text { text: 'Line two'; font.pixelSize: 24 } } }")
+    view, (problems, elided) = scene(app, tmp_path, body)
+    assert any("out of its box" in p for p in problems), problems
+
+
+def test_tag_wider_than_its_card_is_caught(app, tmp_path):
+    body = ("Rectangle { x: 10; y: 10; width: 150; height: 60; border.width: 1\n"
+            " Rectangle { x: 10; y: 10; width: tagText.implicitWidth + 16; height: 24; color: 'lightblue'\n"
+            "  Text { id: tagText; x: 8; text: 'MICROSOFT-CORP-MSN-AS-BLOCK - Microsoft Corporation' } } }")
+    view, (problems, elided) = scene(app, tmp_path, body)
+    assert any("runs out of the box it sits in" in p for p in problems), problems
+
+
 def test_text_past_the_window_is_caught(app, tmp_path):
     view, (problems, elided) = scene(app, tmp_path, "Item { x: 380; width: 200; height: 20\n Text { text: 'Runs past the right edge'; width: implicitWidth } }")
     assert any("past the window" in p for p in problems), problems
@@ -95,6 +111,13 @@ def test_text_inside_a_scrolling_area_is_allowed_past_the_window(app, tmp_path):
     body = "Flickable { anchors.fill: parent; contentHeight: 900\n Text { y: 700; text: 'Further down the page' } }"
     view, (problems, elided) = scene(app, tmp_path, body)
     assert problems == []
+
+
+def test_text_scrolled_inside_a_card_is_allowed(app, tmp_path):
+    body = ("Rectangle { width: 200; height: 100; border.width: 1\n Flickable { anchors.fill: parent; contentHeight: 400; clip: true\n"
+            "  Text { y: 300; text: 'Scrolls into view' } } }")
+    view, (problems, elided) = scene(app, tmp_path, body)
+    assert problems == [], problems
 
 
 def test_hidden_text_is_ignored(app, tmp_path):

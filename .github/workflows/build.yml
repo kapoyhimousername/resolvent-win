@@ -151,7 +151,12 @@ jobs:
         timeout-minutes: 45
         run: |
           $exe = "$env:LOCALAPPDATA\Programs\Resolvent\Resolvent.exe"
-          $env:RESOLVENT_HOME = "$PWD\rvhome"
+          # A separate folder with the real Quick test from the step above plus made-up sample tests, so the
+          # Results, Compare and Decide views are full. The sample tests never reach rvhome.
+          $env:RESOLVENT_HOME = "$PWD\layouthome"
+          New-Item -ItemType Directory -Force "$PWD\layouthome\reports" | Out-Null
+          if (Test-Path "$PWD\rvhome\reports\runs") { Copy-Item "$PWD\rvhome\reports\runs" "$PWD\layouthome\reports\runs" -Recurse }
+          $env:RESOLVENT_SAMPLE_RUNS = "1"
           $env:RESOLVENT_SHOTS = "$PWD\layout-shots"
           $failed = @()
           # Display scaling and Windows text size (Accessibility). 1 with 1.3 and 1.25 with 1.05 are the two

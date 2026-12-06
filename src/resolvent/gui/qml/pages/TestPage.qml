@@ -80,9 +80,10 @@ ScrollView {
             Flow {
                 Layout.fillWidth: true
                 spacing: 8
-                Tag { visible: !!pg.snap; tone: "acc"; glyph: ""
+                Tag { visible: !!pg.snap; tone: "acc"
+                      glyph: !pg.snap || !pg.snap.adapter ? "" : ({wifi: "\uE701", ethernet: "\uE839", mobile: "\uE8EA"})[pg.snap.adapter.kind] || "\uE968"
                       text: !pg.snap || !pg.snap.adapter ? "" : ({wifi: "Wi-Fi", ethernet: "Cable", mobile: "Mobile data"})[pg.snap.adapter.kind] || pg.snap.adapter.name }
-                Tag { visible: !!pg.net && pg.net.public4.as_name !== ""; tone: "cy"; glyph: ""
+                Tag { visible: !!pg.net && pg.net.public4.as_name !== ""; tone: "cy"; glyph: "\uE774"
                       text: pg.net ? pg.net.public4.as_name.split(",")[0] : "" }
                 Tag { visible: !!pg.net; tone: pg.net && pg.net.ipv6 ? "ok" : "mute"
                       text: pg.net && pg.net.ipv6 ? "IPv4 and IPv6" : "IPv4 only" }
@@ -97,12 +98,12 @@ ScrollView {
                 radius: 6; color: theme.c.track; border.color: theme.c.stroke2
                 RowLayout {
                     anchors.fill: parent; anchors.margins: 12; spacing: 10
-                    Glyph { code: ""; size: 18; color: theme.c.tx2; Layout.alignment: Qt.AlignTop }
+                    Glyph { code: "\uE946"; size: 18; color: theme.c.tx2; Layout.alignment: Qt.AlignTop }
                     Para { id: lockText; text: pg.net ? pg.net.lock_reason : "" }
                 }
             }
             BtnRow {
-                Btn { text: "Scan again"; glyph: ""; tip: "Read the network settings again"
+                Btn { text: "Scan again"; glyph: "\uE72C"; tip: "Read the network settings again"
                       onClicked: { pg.app.detected = null; pg.app.detect() } }
             }
         }
@@ -120,7 +121,7 @@ ScrollView {
             Para { text: pg.snap && pg.snap.adapter ? "Windows uses " + pg.snap.dns.join(", ") + ". "
                        + (pg.snap.adapter.dns_dhcp.length ? "This network hands out " + pg.snap.adapter.dns_dhcp.join(", ") + ", and those are tested as this network's DNS."
                                                           : "Resolvent could not read the servers this network hands out, so it tests the ones Windows uses.") : "" }
-            Btn { text: "Open Wi-Fi settings"; glyph: ""; onClicked: backend.openSettings("wifi") }
+            Btn { text: "Open Wi-Fi settings"; glyph: "\uE701"; onClicked: backend.openSettings("wifi") }
         }
 
         // ---------------------------------------------------------------- Wi-Fi details
@@ -136,7 +137,7 @@ ScrollView {
                 visible: !!pg.wifi && pg.wifi.access === "denied"
                 text: "Turn on \"Let desktop apps access your location\" in Windows to see the signal, band, and channel here. Testing works without it."
             }
-            Btn { visible: !!pg.wifi && pg.wifi.access === "denied"; text: "Open Location settings"; glyph: ""
+            Btn { visible: !!pg.wifi && pg.wifi.access === "denied"; text: "Open Location settings"; glyph: "\uE81D"
                   onClicked: backend.openSettings("location") }
             Flow {
                 visible: !!pg.wifi && pg.wifi.access === "ok"
@@ -270,6 +271,38 @@ ScrollView {
             }
         }
 
+        // ---------------------------------------------------------------- for a fair test
+        Card {
+            Layout.fillWidth: true
+            Heading {
+                eyebrow: "Before you start"; title: "For a fair test"
+                helpBody: "Anything else that uses the network or the PC during a test makes every resolver look slower at random moments. These buttons open the matching Windows page. None of them changes anything by itself."
+            }
+            Para { text: "Keep the PC awake and plugged in, pause downloads and updates, and close apps that stream or sync. The safety checks that follow cover antivirus, VPNs, ad blockers, and DNS apps." }
+            BtnRow {
+                Btn { text: "Power and sleep"; glyph: "\uE7E8"
+                      tip: "Make sure the PC does not sleep during the test. Overnight tests need sleep set to Never while plugged in."
+                      onClicked: backend.openSettings("power") }
+                Btn { text: "Windows Update"; glyph: "\uE777"
+                      tip: "Pause updates for the length of the test, so a download does not start in the middle."
+                      onClicked: backend.openSettings("update") }
+                Btn { text: pg.snap && pg.snap.adapter && pg.snap.adapter.kind === "ethernet" ? "Ethernet settings" : "Wi-Fi settings"
+                      glyph: pg.snap && pg.snap.adapter && pg.snap.adapter.kind === "ethernet" ? "\uE839" : "\uE701"
+                      tip: "The DNS servers Windows uses on this network are set here, under the network's properties."
+                      onClicked: backend.openSettings(pg.snap && pg.snap.adapter && pg.snap.adapter.kind === "ethernet" ? "ethernet" : "wifi") }
+                Btn { text: "Network adapters"; glyph: "\uE968"
+                      tip: "Advanced network settings: every adapter, and the DNS settings of each one."
+                      onClicked: backend.openSettings("adapters") }
+                Btn { text: "VPN"; glyph: "\uE705"; tip: "Disconnect any VPN before the test."
+                      onClicked: backend.openSettings("vpn") }
+                Btn { text: "Windows Security"; glyph: "\uEA18"; tip: "Check which antivirus is active."
+                      onClicked: backend.openSettings("security") }
+                Btn { text: "Task Manager"; glyph: "\uF120"
+                      tip: "See which apps use the network (Processes tab, Network column) and close them for the test."
+                      onClicked: backend.openTaskManager() }
+            }
+        }
+
         // ---------------------------------------------------------------- start
         Card {
             Layout.fillWidth: true
@@ -289,7 +322,7 @@ ScrollView {
                                  + (pg.skipped.length ? pg.skipped[0].name + " " + pg.skipped[0].protocol.toUpperCase() + ": " + pg.skipped[0].reason : "") + "." }
                 }
                 Btn {
-                    text: "Start the test"; glyph: ""; accent: true
+                    text: "Start the test"; glyph: "\uE768"; accent: true
                     enabled: pg.canStart
                     tip: pg.net && pg.net.locked ? "Testing is turned off on this network" : "Four safety checks come first"
                     onClicked: pg.app.startChecks(pg.profile, pg.choices())

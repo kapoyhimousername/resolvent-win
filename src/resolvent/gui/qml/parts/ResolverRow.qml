@@ -29,10 +29,10 @@ AbstractButton {
         spacing: 10
         Rectangle {
             Layout.leftMargin: 6
-            width: 16; height: 16; radius: 3
+            Layout.preferredWidth: 16; Layout.preferredHeight: 16; radius: 3
             color: r.on ? theme.c.acc : "transparent"
             border.color: r.on ? theme.c.acc : theme.c.stroke2
-            Glyph { anchors.centerIn: parent; visible: r.on; code: ""; size: 11; color: theme.c.accTx }
+            Glyph { anchors.centerIn: parent; visible: r.on; code: "\uE73E"; size: 11; color: theme.c.accTx }
         }
         ColumnLayout {
             spacing: 2
