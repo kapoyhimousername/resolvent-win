@@ -9,7 +9,8 @@ A ping without an id gets {"event": "pong", "ok": true, "version": ...}.
 Events that are not replies (test progress, network changes) arrive as {"event": "run", "data": {...}}
 and {"event": "network", "data": {...}}.
 
-Commands: ping, config, detect, network_update, safety, estimate, start, stop, runs, summary, compare, decide, import,
+Commands: ping, config, resolver_list, resolver_save, resolver_remove, resolver_hide, names_get, names_save,
+detect, network_update, safety, estimate, start, stop, runs, summary, compare, decide, import,
 watch, probe, shutdown.
 """
 
@@ -117,6 +118,88 @@ class Engine:
             self.cfg = None
         cfg = self.config()
         return catalog(cfg)
+
+    # ---- your own resolvers and names (saved in the settings folder, over the built-in lists)
+    YOUR_NAMES = "your-names"
+
+    def _user(self) -> dict[str, dict]:
+        _defaults, user = rconfig.load_raw()
+        return user
+
+    def _save_user(self, user: dict[str, dict]) -> dict[str, Any]:
+        rconfig.save_user(user)          # checks the whole configuration first, then writes
+        self.cfg = None
+        return catalog(self.config())
+
+    async def cmd_resolver_list(self, msg: dict[str, Any]) -> Any:
+        """Every resolver, including hidden ones: where it comes from (built in, yours, or a built-in one you
+        changed) and whether it is hidden."""
+        defaults, user = await self.blocking(rconfig.load_raw)
+        built_in = {r["id"] for r in defaults["resolvers.toml"].get("resolver", [])}
+        mine = {r["id"] for r in user.get("resolvers.toml", {}).get("resolver", [])}
+        hidden = set(user.get("resolvers.toml", {}).get("hidden", []))
+        merged = rconfig.layer(defaults, {k: v for k, v in user.items() if k == "resolvers.toml"})
+        out = []
+        for r in merged["resolvers.toml"].get("resolver", []):
+            rid = r["id"]
+            out.append({"id": rid, "name": r.get("name", rid), "operator": r.get("operator", rid),
+                        "kind": r.get("kind", "public"), "filtering": r.get("filtering", "none"),
+                        "source": "changed" if rid in built_in and rid in mine else "yours" if rid in mine else "built in",
+                        "hidden": rid in hidden, "protocols": [e.get("protocol") for e in r.get("endpoint", [])],
+                        "resolver": r})
+        return out
+
+    async def cmd_resolver_save(self, msg: dict[str, Any]) -> Any:
+        r = dict(msg["resolver"])
+        rid = str(r.get("id", "")).strip()
+        if not rid:
+            raise ValueError("The resolver needs an id.")
+        user = self._user()
+        rs = user.setdefault("resolvers.toml", {})
+        rs["resolver"] = [x for x in rs.get("resolver", []) if x.get("id") != rid] + [r]
+        rs.setdefault("hidden", [])
+        return await self.blocking(self._save_user, user)
+
+    async def cmd_resolver_remove(self, msg: dict[str, Any]) -> Any:
+        """Remove one of your resolvers, or undo your change to a built-in one. A built-in resolver cannot
+        be removed, only hidden."""
+        rid = msg["id"]
+        user = self._user()
+        rs = user.setdefault("resolvers.toml", {})
+        rs["resolver"] = [x for x in rs.get("resolver", []) if x.get("id") != rid]
+        rs.setdefault("hidden", [])
+        return await self.blocking(self._save_user, user)
+
+    async def cmd_resolver_hide(self, msg: dict[str, Any]) -> Any:
+        rid, hide = msg["id"], bool(msg.get("hidden", True))
+        if rid == "network-default" and hide:
+            raise ValueError("This network's DNS is the line to beat in every test, so it cannot be hidden.")
+        user = self._user()
+        rs = user.setdefault("resolvers.toml", {})
+        hidden = [h for h in rs.get("hidden", []) if h != rid] + ([rid] if hide else [])
+        rs["hidden"] = hidden
+        rs.setdefault("resolver", [])
+        return await self.blocking(self._save_user, user)
+
+    async def cmd_names_get(self, msg: dict[str, Any]) -> Any:
+        sets = self._user().get("domains.toml", {}).get("set", [])
+        mine = next((s for s in sets if s.get("id") == self.YOUR_NAMES), None)
+        return {"names": list(mine.get("names", [])) if mine else []}
+
+    async def cmd_names_save(self, msg: dict[str, Any]) -> Any:
+        """Your own names to test, in a set of their own that every test includes. An empty list removes it."""
+        names = [rconfig.norm_name(n) for n in msg.get("names", []) if str(n).strip()]
+        names = list(dict.fromkeys(names))
+        if len(names) > 500:
+            raise ValueError("Up to 500 names can be added.")
+        user = self._user()
+        ds = user.setdefault("domains.toml", {})
+        sets = [s for s in ds.get("set", []) if s.get("id") != self.YOUR_NAMES]
+        if names:
+            sets.append({"id": self.YOUR_NAMES, "description": "Names you added", "steered": False,
+                         "default": True, "names": names})
+        ds["set"] = sets
+        return await self.blocking(self._save_user, user)
 
     async def cmd_detect(self, msg: dict[str, Any]) -> Any:
         self.snapshot = await self.blocking(winnet.snapshot)

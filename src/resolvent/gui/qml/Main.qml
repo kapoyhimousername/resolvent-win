@@ -157,4 +157,5 @@ Window {
 
     SafetyChecks { id: checks; app: win }
     NetworkEditor { id: netEditor; objectName: "networkEditor"; app: win }
+    ResolverEditor { id: resolverEditor; objectName: "resolverEditor"; app: win }
 }

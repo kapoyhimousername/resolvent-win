@@ -6,7 +6,22 @@ import "../parts"
 
 ScrollView {
     id: pg
+    objectName: "settingsPage"
     property var app: null
+    property var list: []
+    property string error: ""
+    property string namesNote: ""
+    readonly property real inner: Math.min(availableWidth - 48, 900) - 40
+    function load() {
+        app.call("resolver_list", {}, function (ok, d) { if (ok) pg.list = d; else pg.error = d })
+        app.call("names_get", {}, function (ok, d) { if (ok) namesArea.text = d.names.join("\n") })
+    }
+    function apply(cmd, params) {
+        error = ""
+        app.call(cmd, params, function (ok, d) { if (ok) { pg.app.catalog = d; pg.load() } else pg.error = d })
+    }
+    onVisibleChanged: if (visible && app && app.catalog) load()
+    Connections { target: resolverEditor; function onSaved() { pg.load() } }
     contentWidth: availableWidth
     clip: true
     ColumnLayout {
@@ -40,6 +55,83 @@ ScrollView {
                 Btn { text: "Open the results folder"; glyph: "\uE838"; onClicked: backend.openFolder(backend.paths().reports) }
                 Btn { text: "Open the settings folder"; glyph: "\uE838"; onClicked: backend.openFolder(backend.paths().settings) }
             }
+        }
+        Card {
+            Layout.fillWidth: true
+            Heading { eyebrow: "Resolvers"; title: "The resolver list"
+                      helpBody: "Hidden resolvers stay out of the Test page and out of tests. Your own resolvers are saved in the settings folder (resolvers.toml) and are tested like the built-in ones. This network's DNS is the line to beat in every test, so it cannot be hidden." }
+            BtnRow {
+                Btn { text: "Add a resolver"; glyph: "\uE710"; accent: true; onClicked: resolverEditor.begin(null) }
+            }
+            Para { visible: pg.error !== ""; text: pg.error; color: theme.c.red }
+            Repeater {
+                model: pg.list
+                delegate: GridLayout {
+                    required property var modelData
+                    readonly property bool narrow: pg.inner < 560 * theme.text
+                    Layout.fillWidth: true
+                    columns: narrow ? 1 : 2
+                    columnSpacing: 12; rowSpacing: 4
+                    ColumnLayout {
+                        spacing: 0
+                        Layout.fillWidth: true
+                        Text { text: parent.parent.modelData.name; color: parent.parent.modelData.hidden ? theme.c.tx3 : theme.c.tx
+                               font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold
+                               Layout.fillWidth: true; wrapMode: Text.Wrap }
+                        Text { text: parent.parent.modelData.operator + ", " + (parent.parent.modelData.source === "yours" ? "yours"
+                                     : parent.parent.modelData.source === "changed" ? "built in, changed by you" : "built in")
+                                     + (parent.parent.modelData.hidden ? ", hidden" : "")
+                               color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text); Layout.fillWidth: true; wrapMode: Text.Wrap }
+                    }
+                    BtnRow {
+                        Layout.fillWidth: parent.narrow
+                        Layout.preferredWidth: parent.narrow ? -1 : Math.ceil(260 * theme.text)
+                        end: !parent.narrow
+                        Btn { visible: parent.parent.modelData.id !== "network-default"
+                              text: parent.parent.modelData.hidden ? "Show" : "Hide"
+                              tip: parent.parent.modelData.hidden ? "List and test this resolver again" : "Leave this resolver out of the list and of tests"
+                              onClicked: pg.apply("resolver_hide", {id: parent.parent.modelData.id, hidden: !parent.parent.modelData.hidden}) }
+                        Btn { visible: parent.parent.modelData.source === "yours"; text: "Change"
+                              onClicked: resolverEditor.begin(parent.parent.modelData.resolver) }
+                        Btn { visible: parent.parent.modelData.source !== "built in"
+                              text: parent.parent.modelData.source === "yours" ? "Remove" : "Undo my change"
+                              onClicked: pg.apply("resolver_remove", {id: parent.parent.modelData.id}) }
+                    }
+                }
+            }
+        }
+        Card {
+            Layout.fillWidth: true
+            Heading { eyebrow: "Names"; title: "Your own names to test"
+                      helpBody: "Every test looks up a list of popular names (sites, apps, games, Philippine services). Add names here that matter to you, for example your work's sites or a game's servers. They are tested in every test from now on." }
+            Para { text: "One name per line, for example portal.example.com. Up to 500." }
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.ceil(140 * theme.text)
+                clip: true
+                TextArea {
+                    id: namesArea
+                    font.pixelSize: Math.round(13 * theme.text)
+                    color: theme.c.tx
+                    placeholderText: "portal.example.com"
+                    placeholderTextColor: theme.c.tx3
+                    selectByMouse: true
+                    wrapMode: TextEdit.NoWrap
+                    background: Rectangle { radius: 4; color: theme.c.card2; border.color: namesArea.activeFocus ? theme.c.acc : theme.c.stroke2 }
+                    Accessible.name: "Your own names"
+                }
+            }
+            BtnRow {
+                Btn { text: "Save the names"; glyph: "\uE74E"
+                      onClicked: {
+                          pg.namesNote = ""
+                          pg.app.call("names_save", {names: namesArea.text.split(/\s+/)}, function (ok, d) {
+                              if (!ok) { pg.namesNote = d; return }
+                              pg.app.catalog = d; pg.load(); pg.namesNote = "Saved."
+                          })
+                      } }
+            }
+            Para { visible: pg.namesNote !== ""; small: true; text: pg.namesNote }
         }
         Item { Layout.preferredHeight: 16 }
     }

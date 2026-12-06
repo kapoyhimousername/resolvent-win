@@ -35,7 +35,7 @@ def scene(app, tmp_path, body: str, w: int = 400, h: int = 300):
     assert not view.errors(), view.errors()
     view.resize(w, h)
     view.show()
-    layoutcheck._wait(app, 0.1)
+    layoutcheck._wait(app, 0.4)      # anchors and layouts settle (slower on the Windows runner)
     return view, layoutcheck.check(view.rootObject(), "case")
 
 

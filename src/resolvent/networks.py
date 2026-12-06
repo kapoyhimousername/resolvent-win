@@ -157,6 +157,19 @@ def network_id(snap: winnet.Snapshot, asn: str) -> str:
     return hashlib.sha1(basis.encode()).hexdigest()[:12]
 
 
+def _same_router(saved: dict[str, dict[str, Any]], snap: winnet.Snapshot,
+                 asn: str = "") -> tuple[str, dict[str, Any] | None]:
+    """The one saved network with this adapter type and this router (its MAC address when known, otherwise
+    its address). Nothing when none or more than one match, so two networks are never mixed up."""
+    a = snap.adapter
+    kind = a.kind if a else ""
+    hits = [(k, v) for k, v in saved.items() if v.get("adapter") == kind
+            and (not asn or v.get("asn") in ("", None, asn)) and (
+        (snap.gateway_mac and v.get("gateway_mac") == snap.gateway_mac)
+        or (not snap.gateway_mac and not v.get("gateway_mac") and v.get("gateway") == snap.gateway))]
+    return hits[0] if len(hits) == 1 else ("", None)
+
+
 def _store_path() -> Path:
     return paths.settings_dir() / "networks.json"
 
@@ -176,7 +189,7 @@ def save(net: Network, saved: dict[str, dict[str, Any]] | None = None) -> None:
                      "first_seen": old.get("first_seen", time.time()), "last_seen": time.time(),
                      "asn": net.public4.asn or net.public6.asn,
                      "as_name": net.public4.as_name or net.public6.as_name, "gateway": net.gateway,
-                     "adapter": net.adapter}
+                     "gateway_mac": net.gateway_mac, "adapter": net.adapter}
     p = _store_path()
     p.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=p.parent, prefix=".networks.")
@@ -231,7 +244,15 @@ async def identify(snap: winnet.Snapshot | None = None, peak_default: list[int] 
                   snap.gateway, snap.gateway_mac, list(snap.network_dns or snap.dns), snap.ipv4, snap.ipv6, pub4, pub6, locked, why,
                   peak_hours=list(peak_default or [19, 23]), hotspot=snap.hotspot, windows_name=win_name,
                   cloudflare_site=site)
-    saved = load_saved().get(nid)
+    all_saved = load_saved()
+    saved = all_saved.get(nid)
+    if saved is None:
+        # The provider lookup failed this time or when the network was saved (it needs the internet), so the
+        # ids differ. Find the saved network on the same router instead, so a network you named keeps its
+        # name and its id. With the provider known now, only an entry saved without a provider, or with this
+        # same provider, can match.
+        old_id, saved = _same_router(all_saved, snap, asn)
+        net.id = old_id or net.id
     if saved:
         net.known = True
         net.name = saved.get("name") or net.name

@@ -117,7 +117,7 @@ def check(root: QQuickItem, label: str = "") -> tuple[list[str], int]:
             # A chip, tag, button or panel must stay inside the box it sits in (outside scrolling areas, and
             # unless that box clips its content on purpose, like a progress bar).
             outer = _box(item)
-            if (outer is not None and outer.inherits("QQuickFlickable")
+            if (outer is not None and outer.inherits("QQuickFlickable") and outer.width() > 0
                     and float(outer.property("contentWidth") or 0) <= outer.width() + 1):
                 r = item.mapRectToItem(outer, item.boundingRect())
                 if r.right() > outer.width() + 1.5:
@@ -151,7 +151,7 @@ def check(root: QQuickItem, label: str = "") -> tuple[list[str], int]:
         # Text in a scrolling area may reach past it in the direction it scrolls (it scrolls into view), but
         # not sideways in an area that only scrolls up and down.
         if box is not None and box.inherits("QQuickFlickable"):
-            if float(box.property("contentWidth") or 0) <= box.width() + 1:
+            if box.width() > 0 and float(box.property("contentWidth") or 0) <= box.width() + 1:
                 r = item.mapRectToItem(box, item.boundingRect())
                 if r.right() > box.width() + 1.5:
                     problems.append(f"{label}: text runs past the side of a scrolling area: {text[:60]!r}")
@@ -339,6 +339,27 @@ def run(out_path: str | None = None, wait_s: float = 60.0) -> int:
         if shots:
             shoot(app, main, shots, "network-editor", None)
         QMetaObject.invokeMethod(editor, "close")
+        _wait(app, 0.3)
+    # The add-a-resolver dialog with every protocol on, so all its fields show.
+    reditor = main.window.findChild(QObject, "resolverEditor")
+    if reditor is None:
+        problems.append("the resolver editor was not found, so it was not checked")
+    else:
+        sample = {"id": "sample", "name": "A resolver with a long name to check wrapping", "operator": "Example",
+                  "filtering": "security", "endpoint": [
+                      {"protocol": p, "ips": ["192.0.2.53", "2001:db8::53"],
+                       **({"host": "dns.example.net"} if p not in ("udp", "tcp") else {})}
+                      for p in ("udp", "tcp", "dot", "doh", "doh3", "doq")]}
+        QMetaObject.invokeMethod(reditor, "begin", Q_ARG("QVariant", sample))
+        for w, h in zones(main.window.devicePixelRatio()):
+            main.resize(w, h)
+            _wait(app, 0.1)
+            pr, er = check(main.window.contentItem(), f"resolver editor {w}x{h}")
+            problems += pr
+            elided += er
+        if shots:
+            shoot(app, main, shots, "resolver-editor", None)
+        QMetaObject.invokeMethod(reditor, "close")
         _wait(app, 0.3)
     # The Results page's three views, with the tests that exist (sample tests when RESOLVENT_SAMPLE_RUNS is set).
     results = find(main, "resultsPage")

@@ -111,3 +111,43 @@ def test_engine_commands_config_estimate_runs_and_watch(tmp_path, monkeypatch):
                 engine.call("network_update", **bad)
     finally:
         assert engine.stop() == 0
+
+
+def test_your_own_resolvers_and_names(tmp_path, monkeypatch):
+    monkeypatch.setenv("RESOLVENT_HOME", str(tmp_path))
+    engine = EngineProcess()
+    engine.start(timeout=60)
+    try:
+        mine = {"id": "my-dns", "name": "My DNS", "operator": "Me", "kind": "public", "filtering": "none",
+                "default": False, "endpoint": [{"protocol": "udp", "ips": ["192.0.2.53"]},
+                                               {"protocol": "dot", "ips": ["192.0.2.53"], "host": "dns.example.net"}]}
+        cat = engine.call("resolver_save", resolver=mine)
+        assert "my-dns" in [r["id"] for r in cat["resolvers"]]
+        listed = {r["id"]: r for r in engine.call("resolver_list")}
+        assert listed["my-dns"]["source"] == "yours" and listed["cloudflare"]["source"] == "built in"
+        # a broken resolver is refused and nothing is saved
+        bad = dict(mine, id="broken", endpoint=[{"protocol": "dot", "ips": ["192.0.2.1"]}])
+        with pytest.raises(RuntimeError, match="needs a host"):
+            engine.call("resolver_save", resolver=bad)
+        assert "broken" not in [r["id"] for r in engine.call("resolver_list")]
+        # hide and show a built-in resolver; this network's DNS cannot be hidden
+        cat = engine.call("resolver_hide", id="google", hidden=True)
+        assert "google" not in [r["id"] for r in cat["resolvers"]]
+        assert {r["id"]: r for r in engine.call("resolver_list")}["google"]["hidden"] is True
+        cat = engine.call("resolver_hide", id="google", hidden=False)
+        assert "google" in [r["id"] for r in cat["resolvers"]]
+        with pytest.raises(RuntimeError):
+            engine.call("resolver_hide", id="network-default", hidden=True)
+        cat = engine.call("resolver_remove", id="my-dns")
+        assert "my-dns" not in [r["id"] for r in cat["resolvers"]]
+        # your own names
+        cat = engine.call("names_save", names=["Example.ORG", "example.org", "intranet.example.net"])
+        sets = {s["id"]: s for s in cat["domain_sets"]}
+        assert sets["your-names"]["names"] == 2 and sets["your-names"]["default"] is True
+        assert engine.call("names_get")["names"] == ["example.org", "intranet.example.net"]
+        with pytest.raises(RuntimeError):
+            engine.call("names_save", names=["not a name!"])
+        cat = engine.call("names_save", names=[])
+        assert "your-names" not in {s["id"] for s in cat["domain_sets"]}
+    finally:
+        assert engine.stop() == 0

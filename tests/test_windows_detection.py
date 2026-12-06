@@ -214,3 +214,26 @@ def test_automatic_dns_pc_on_the_same_wifi(monkeypatch):
     manual, dhcp, _enc, _profile = winnet._dns_settings("{GUID}", ["192.168.254.138"], "192.168.254.1")
     assert manual is False and dhcp == ["94.140.14.49", "94.140.14.59"]
     assert not winnet.differs_from_dhcp(["94.140.14.49", "94.140.14.59"], dhcp)
+
+
+def test_a_named_network_is_found_by_its_router_when_the_provider_lookup_fails():
+    from resolvent import networks
+
+    def snap(gw, mac, kind="wifi"):
+        ad = winnet.Adapter(1, "{x}", "Wi-Fi", "w", 71, kind, True, "")
+        return winnet.Snapshot(True, ad, [ad], True, False, gateway=gw, gateway_mac=mac)
+
+    deco, flint = "5c:e9:31:90:27:f9", "94:83:c4:d1:46:0f"
+    saved = {"aaa": {"name": "PLDT Deco", "adapter": "wifi", "gateway": "192.168.254.1", "gateway_mac": deco},
+             "bbb": {"name": "Flint 2", "adapter": "ethernet", "gateway": "192.168.254.1", "gateway_mac": flint}}
+    assert networks._same_router(saved, snap("192.168.254.1", deco))[0] == "aaa"
+    assert networks._same_router(saved, snap("192.168.254.1", flint, "ethernet"))[0] == "bbb"
+    assert networks._same_router(saved, snap("192.168.254.1", flint))[0] == ""          # other adapter type
+    assert networks._same_router(saved, snap("192.168.254.1", ""))[0] == ""             # no MAC: only an entry without one
+    two = dict(saved, ccc=dict(saved["aaa"], name="Copy"))
+    assert networks._same_router(two, snap("192.168.254.1", deco))[0] == ""             # ambiguous: never mix up
+    # Provider known now: only an entry saved while the provider was unknown can match.
+    assert networks._same_router(saved, snap("192.168.254.1", deco), "9299")[0] == "aaa"
+    with_asn = {"aaa": dict(saved["aaa"], asn="9299")}
+    assert networks._same_router(with_asn, snap("192.168.254.1", deco), "9299")[0] == "aaa"     # same provider again
+    assert networks._same_router(with_asn, snap("192.168.254.1", deco), "17639")[0] == ""      # another provider

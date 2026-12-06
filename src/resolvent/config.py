@@ -159,9 +159,12 @@ class Config:
     http_targets: list[HttpTarget]
     zones: list[Zone]
     raw: dict[str, dict] = field(default_factory=dict)
+    # Resolvers you hid: not listed or tested, but still checked and still usable to look up the addresses
+    # of encrypted resolvers (bootstrap_doh), so hiding Google does not break that lookup.
+    hidden: list[Resolver] = field(default_factory=list)
 
     def resolver(self, rid: str) -> Resolver:
-        for r in self.resolvers:
+        for r in self.resolvers + self.hidden:
             if r.id == rid:
                 return r
         raise KeyError(rid)
@@ -330,7 +333,8 @@ def parse(raw: dict[str, dict]) -> Config:
                 raise ConfigError(f"{where}: current entry '{c}' must look like id@ip/protocol")
         devices.append(dev)
 
-    resolvers = []
+    resolvers: list[Resolver] = []
+    hidden_list: list[Resolver] = []
     seen = set()
     hidden = set(raw["resolvers.toml"].get("hidden", []))
     for i, r in enumerate(raw["resolvers.toml"].get("resolver", [])):
@@ -340,8 +344,6 @@ def parse(raw: dict[str, dict]) -> Config:
         if rid in seen or "@" in rid or "/" in rid:
             raise ConfigError(f"{where}: id must be unique and must not contain '@' or '/'")
         seen.add(rid)
-        if rid in hidden:
-            continue
         kind = _opt(r, "kind", str, "public", where)
         if kind not in KINDS:
             raise ConfigError(f"{where}: kind must be one of {', '.join(KINDS)}")
@@ -376,7 +378,7 @@ def parse(raw: dict[str, dict]) -> Config:
         ecs = r.get("ecs")
         if ecs is not None and not isinstance(ecs, bool):
             raise ConfigError(f"{where}: ecs must be true or false")
-        resolvers.append(Resolver(rid, _req(r, "name", str, where), _opt(r, "operator", str, rid, where),
+        (hidden_list if rid in hidden else resolvers).append(Resolver(rid, _req(r, "name", str, where), _opt(r, "operator", str, rid, where),
                                   eps, kind, filt, ecs, bool(_opt(r, "default", bool, False, where)),
                                   _opt(r, "notes", str, "", where), _opt(r, "country", str, "", where)))
 
@@ -399,7 +401,7 @@ def parse(raw: dict[str, dict]) -> Config:
         check_host(zn, where)
         zones.append(Zone(norm_name(zn), _opt(z, "operator", str, "", where), exp))
 
-    ids = {r.id: r for r in resolvers}
+    ids = {r.id: r for r in resolvers + hidden_list}
     for spec in st["bootstrap_doh"]:
         rid, _, ip = str(spec).partition("@")
         if rid not in ids or not any(e.protocol == "doh" for e in ids[rid].endpoints):
@@ -407,7 +409,7 @@ def parse(raw: dict[str, dict]) -> Config:
                               "DoH endpoint, as id@ip")
         check_ip(ip, "resolvent.toml [settings] bootstrap_doh")
 
-    return Config(st, an, budgets, profiles, devices, resolvers, sets, http, zones, raw)
+    return Config(st, an, budgets, profiles, devices, resolvers, sets, http, zones, raw, hidden_list)
 
 
 # ---------------------------------------------------------------- layering
