@@ -114,7 +114,8 @@ def test_text_inside_a_scrolling_area_is_allowed_past_the_window(app, tmp_path):
 
 
 def test_text_scrolled_inside_a_card_is_allowed(app, tmp_path):
-    body = ("Rectangle { width: 200; height: 100; border.width: 1\n Flickable { anchors.fill: parent; contentHeight: 400; clip: true\n"
+    # The area is wide on purpose: the Windows runner's offscreen fonts draw this text about 200 px wide.
+    body = ("Rectangle { width: 380; height: 100; border.width: 1\n Flickable { anchors.fill: parent; contentHeight: 400; clip: true\n"
             "  Text { y: 300; text: 'Scrolls into view' } } }")
     view, (problems, elided) = scene(app, tmp_path, body)
     assert problems == [], problems
