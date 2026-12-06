@@ -70,6 +70,8 @@ class EngineProcess:
         self.listener = Listener(self.address, authkey=self.key)
         self.process: subprocess.Popen[bytes] | None = None
         self.conn: Conn | None = None
+        self.next_id = 1
+        self.events: list[dict[str, Any]] = []   # run and network events that arrived while waiting for a reply
 
     def start(self, timeout: float = 30.0) -> None:
         env = dict(os.environ)
@@ -99,13 +101,40 @@ class EngineProcess:
         self.conn = holder["conn"]
 
     def request(self, message: dict[str, Any], timeout: float = 15.0) -> dict[str, Any]:
+        """Send one message and return its reply. Events that arrive first are kept in self.events."""
         if self.conn is None:
             raise RuntimeError("the engine is not running")
         send(self.conn, message)
-        reply = receive(self.conn, timeout)
-        if reply is None:
-            raise TimeoutError(f"no reply from the engine to {message.get('cmd')!r}")
-        return reply
+        import time
+
+        deadline = time.monotonic() + timeout
+        while True:
+            left = deadline - time.monotonic()
+            reply = receive(self.conn, max(0.0, left)) if left > 0 else None
+            if reply is None:
+                raise TimeoutError(f"no reply from the engine to {message.get('cmd')!r}")
+            if reply.get("event") in ("run", "network"):
+                self.events.append(reply)
+                continue
+            if "id" in message and reply.get("id") != message["id"]:
+                continue
+            return reply
+
+    def call(self, cmd: str, timeout: float = 60.0, **params: Any) -> Any:
+        """Run a command and return its data, or raise RuntimeError with the engine's reason."""
+        msg = {"cmd": cmd, "id": self.next_id, **params}
+        self.next_id += 1
+        reply = self.request(msg, timeout)
+        if not reply.get("ok"):
+            raise RuntimeError(reply.get("detail") or f"{cmd} failed")
+        return reply.get("data")
+
+    def next_event(self, timeout: float = 1.0) -> dict[str, Any] | None:
+        if self.events:
+            return self.events.pop(0)
+        if self.conn is None:
+            return None
+        return receive(self.conn, timeout)
 
     def stop(self, timeout: float = 10.0) -> int | None:
         if self.conn is not None:

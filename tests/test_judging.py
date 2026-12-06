@@ -1,0 +1,98 @@
+"""The judging rules carried over from Resolvent 1.2.0: back-off, the race simulation, the retry after a
+dropped connection, and the statistics helpers."""
+
+from __future__ import annotations
+
+from resolvent import transports
+from resolvent.pacing import Backoff, Bucket, Interval
+from resolvent.plan import Task, Unit
+from resolvent.race import Race, clearly_better
+from resolvent.runner import Runner, UnitState
+from resolvent.stats import bootstrap_ci, median, percentile, wilson, wmean
+
+
+def test_one_dead_name_does_not_pause_a_unit_and_three_real_errors_do():
+    b = Backoff(0.05, 30, 10, 60, min_bad=3)
+    for _ in range(11):
+        b.record("answer")
+    assert not b.record("servfail")
+    assert not b.record("servfail", excused=True)
+    b.record("timeout")
+    assert b.record("timeout")
+
+
+def test_race_finds_a_faster_member_and_ignores_one_that_never_wins():
+    pop = {f"n{i}": {"A": 10 + (i % 3), "B": 20 + (i % 5), "C": 40.0, "D": 8 + (i % 2)} for i in range(60)}
+    unc = {"z": {u: [50.0 + k for k in range(10)] for u in "ABCD"}}
+    ans = {f"n{i}": {"A": 1.0, "B": 1.0, "C": 1.0, "D": 1.0} for i in range(30)}
+    r = Race(pop, unc, ans, (0.8, 0.2))
+    d = r.compare(["A", "B", "C"], ["A", "B"])
+    assert d is not None and abs(d.diff) < 0.01
+    d = r.compare(["A", "B", "C"], ["A", "B", "D"])
+    assert d is not None and d.diff < -1 and clearly_better(d, r.stats(["A", "B", "C"]).expected)
+    assert abs(r.stats(["A", "D"]).wins["D"] - 1.0) < 1e-9
+
+
+class _Drop(transports.Transport):
+    protocol = "doh"
+
+    def __init__(self):
+        super().__init__("127.0.0.1", 443, host="x", path="/", timeout=1)
+        self.n = 0
+        self.closed = 0
+
+    async def query(self, qname, rdtype="A"):
+        self.n += 1
+        if self.n == 1:
+            return transports.QResult(False, None, error="eof", detail="RemoteProtocolError")
+        return transports.QResult(False, 5.0, error="timeout")
+
+    async def close(self):
+        self.closed += 1
+
+
+async def test_a_dropped_connection_is_retried_once_and_marked_as_a_reconnect():
+    class R:  # just enough of a Runner for _execute
+        budget = type("B", (), {"backoff_pause_s": 1, "backoff_error_ratio": 0.05, "backoff_window_s": 30})()
+        cfg = type("C", (), {"analysis": {"reliability_floor": 0.98}})()
+        counts = {"queries": 0, "errors": 0}
+        repeat_names: set = set()
+        disturbed: list = []
+        name_fail: dict = {}
+        name_ok: set = set()
+        recs: list = []
+
+        def record_query(self, us, task, res, t):
+            self.recs.append(res)
+
+        def _network_check(self):
+            pass
+
+        def _feed_lanes(self, *a):
+            pass
+
+        def event(self, *a, **k):
+            pass
+
+    for n in ("_execute", "_excused", "_early_verdict"):
+        setattr(R, n, getattr(Runner, n))
+    u = Unit("x@127.0.0.1/doh", "x", "X", "OpX", "public", "none", None, "doh", "127.0.0.1", 443, "x", "/", False)
+    tr = _Drop()
+    us = UnitState(u, tr, Bucket(1), Interval(1), Backoff(0.05, 30, 10, 1))
+    us.inflight = 1
+    rr = R()
+    await rr._execute(us, Task("popular", "example.com"))
+    res = rr.recs[-1]
+    assert tr.n == 2 and tr.closed == 1
+    assert res.reconnected and res.extra.get("retry") == "eof" and us.retries == 1
+
+
+def test_statistics_helpers():
+    assert median([3.0, 1.0, 2.0]) == 2.0 and median([]) is None
+    assert percentile([1.0, 2.0, 3.0, 4.0], 50) == 2.5
+    xs = [10.0] * 99 + [5000.0]
+    assert wmean(xs) < 70     # one stray multi-second sample does not dominate
+    lo, hi = wilson(98, 100)
+    assert lo is not None and hi is not None and lo < 0.98 < hi
+    lo, hi = bootstrap_ci(lambda a: median(a), [[10.0, 11.0, 12.0, 13.0, 50.0]])
+    assert lo is not None and hi is not None and lo <= 12.0 <= hi

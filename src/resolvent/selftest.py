@@ -149,6 +149,37 @@ def check_engine() -> tuple[str, str]:
     return "pass", f"engine answered and stopped cleanly in {elapsed:.1f} s"
 
 
+def check_engine_protocols() -> tuple[str, str]:
+    """The engine sends one real query over each protocol. UDP, TCP, DoT, and DoH must work. DoH3 and DoQ
+    use UDP ports that some networks block, so their results are reported without failing the check."""
+    from resolvent.engine.link import EngineProcess
+
+    if os.environ.get("RESOLVENT_SELFTEST_OFFLINE"):
+        return "skip", "RESOLVENT_SELFTEST_OFFLINE is set"
+    engine = EngineProcess()
+    engine.start(timeout=60)
+    try:
+        data = engine.call("probe", timeout=90)
+    finally:
+        engine.stop()
+    parts = [f"{p}: {'ok ' + str(r['ms']) + ' ms' if r['ok'] else r['error'] or 'no answer'}" for p, r in data.items()]
+    core = [p for p in ("udp", "tcp", "dot", "doh") if not data.get(p, {}).get("ok")]
+    if len(core) == 4:
+        return "fail", "no protocol worked (is this PC online?): " + "; ".join(parts)
+    if core:
+        return "fail", f"{', '.join(core)} failed: " + "; ".join(parts)
+    return "pass", "; ".join(parts)
+
+
+def check_config() -> tuple[str, str]:
+    from resolvent import config
+
+    cfg = config.load_defaults()
+    v6 = sum(1 for r in cfg.resolvers if any(":" in ip for e in r.endpoints for ip in e.ips))
+    return "pass", (f"{len(cfg.resolvers)} resolvers ({v6} with IPv6), {len(cfg.profiles)} profiles, "
+                    f"{len(cfg.devices)} devices, {len(cfg.domain_sets)} domain sets")
+
+
 def _choose_qt_platform() -> None:
     """Draw off screen when Qt's offscreen plugin is available, otherwise use the normal one."""
     if os.environ.get("QT_QPA_PLATFORM"):
@@ -172,6 +203,8 @@ def run(out: str | None = None) -> int:
     _run(report, "resources", check_resources)
     _run(report, "window", check_window)
     _run(report, "engine", check_engine)
+    _run(report, "config", check_config)
+    _run(report, "protocols", check_engine_protocols)
     data = asdict(report) | {"passed": report.passed, "finished": time.time()}
     text = json.dumps(data, indent=2)
     if out:

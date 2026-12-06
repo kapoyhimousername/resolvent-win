@@ -1,0 +1,279 @@
+# Resolvent default domain sets. Add your own names in the app. They are saved to %APPDATA%\Resolvent\domains.toml.
+[[set]]
+id = "cdn"
+description = "CDN and static asset hosts. Answers differ by resolver (steered), so these also feed the answer-quality test."
+steered = true
+names = [
+    "fonts.gstatic.com",
+    "i.ytimg.com",
+    "i1.ytimg.com",
+    "s.ytimg.com",
+    "yt3.ggpht.com",
+    "lh3.googleusercontent.com",
+    "www.gstatic.com",
+    "googlevideo.com",
+    "manifest.googlevideo.com",
+    "redirector.googlevideo.com",
+    "dl.google.com",
+    "update.googleapis.com",
+    "static.xx.fbcdn.net",
+    "scontent.xx.fbcdn.net",
+    "video.xx.fbcdn.net",
+    "assets.nflxext.com",
+    "cdn.cloudflare.steamstatic.com",
+    "images-na.ssl-images-amazon.com",
+    "s3.amazonaws.com",
+    "cdn.discordapp.com",
+    "github.githubassets.com",
+    "cdnjs.cloudflare.com",
+    "ajax.googleapis.com",
+    "cdn.jsdelivr.net",
+    "static-cdn.jtvnw.net",
+    "video.twimg.com",
+    "audio-ak-spotify-com.akamaized.net",
+    "ph-live.slatic.net",
+    "g.alicdn.com",
+    "laz-img-cdn.alicdn.com",
+    "sls.sp-cdn.shopee.com",
+    "cf.shopee.ph",
+    "cv.shopee.ph",
+    "images.deliveryhero.io",
+    "assets.foodpanda.com",
+    "assets.grab.com",
+]
+default = true
+
+[[set]]
+id = "ph-local"
+description = "Philippine sites: news, telcos, banks, e-wallets, government, shopping."
+steered = true
+names = [
+    "shopee.ph",
+    "lazada.com.ph",
+    "inquirer.net",
+    "cebudailynews.inquirer.net",
+    "gmanetwork.com",
+    "abs-cbn.com",
+    "news.abs-cbn.com",
+    "philstar.com",
+    "rappler.com",
+    "sunstar.com.ph",
+    "manilatimes.net",
+    "mb.com.ph",
+    "spot.ph",
+    "yugatech.com",
+    "pep.ph",
+    "wheninmanila.com",
+    "pldthome.com",
+    "globe.com.ph",
+    "smart.com.ph",
+    "dito.ph",
+    "convergeict.com",
+    "www.meralco.com.ph",
+    "bpi.com.ph",
+    "bdo.com.ph",
+    "unionbankph.com",
+    "securitybank.com",
+    "landbank.com",
+    "eastwestbanker.com",
+    "gcash.com",
+    "maya.ph",
+    "carousell.ph",
+    "www.sss.gov.ph",
+    "pagibigfund.gov.ph",
+    "pna.gov.ph",
+    "playtime.ph",
+]
+default = true
+
+[[set]]
+id = "app-backends"
+description = "API and push hosts that phone apps call in the background (Shopee, Lazada, Grab, foodpanda, Meta, Google)."
+steered = true
+names = [
+    "mall.shopee.ph",
+    "api.shopee.ph",
+    "msdk.shopee.ph",
+    "api.lazada.com.ph",
+    "acs-m.lazada.com.ph",
+    "discovery.deliveryhero.io",
+    "api.foodpanda.ph",
+    "pd.foodpanda.ph",
+    "integration.foodpanda.com",
+    "p.grabtaxi.com",
+    "api.grab.com",
+    "partner-api.grab.com",
+    "graph.facebook.com",
+    "connect.facebook.net",
+    "mqtt.facebook.com",
+    "edge-chat.facebook.com",
+    "apis.google.com",
+    "accounts.google.com",
+]
+default = true
+
+[[set]]
+id = "global"
+description = "Popular global sites and apps."
+steered = true
+names = [
+    "google.com",
+    "youtube.com",
+    "facebook.com",
+    "messenger.com",
+    "instagram.com",
+    "whatsapp.com",
+    "meta.com",
+    "x.com",
+    "tiktok.com",
+    "reddit.com",
+    "pinterest.com",
+    "netflix.com",
+    "spotify.com",
+    "dailymotion.com",
+    "chatgpt.com",
+    "openai.com",
+    "wikipedia.org",
+    "fandom.com",
+    "amazon.com",
+    "temu.com",
+    "paypal.com",
+    "booking.com",
+    "agoda.com",
+    "airbnb.com",
+    "yahoo.com",
+    "bing.com",
+    "apple.com",
+    "apps.apple.com",
+    "play.google.com",
+    "microsoft.com",
+    "linkedin.com",
+    "github.com",
+    "stackoverflow.com",
+    "medium.com",
+    "quora.com",
+    "canva.com",
+    "cloudflare.com",
+    "newsweek.com",
+    "si.com",
+]
+default = true
+
+[[set]]
+id = "work"
+description = "Work-from-home services: mail, office, meetings."
+steered = true
+names = [
+    "office.com",
+    "outlook.com",
+    "live.com",
+    "zoom.us",
+    "meet.google.com",
+    "classroom.google.com",
+]
+default = true
+
+[[set]]
+id = "gaming"
+description = "Game stores, launchers and chat."
+steered = true
+names = [
+    "store.steampowered.com",
+    "discord.com",
+    "twitch.tv",
+    "roblox.com",
+    "leagueoflegends.com",
+    "riotgames.com",
+    "hoyoverse.com",
+    "hoyolab.com",
+    "worldofmiscrits.com",
+    "www.nintendo.com",
+    "accounts.nintendo.com",
+    "ctest.cdn.nintendo.net",
+]
+default = true
+
+[[set]]
+id = "adult-misc"
+description = "Adult and torrent sites from your old list. Filtering resolvers and AdGuard Home often block these, so they mostly measure blocking behaviour."
+steered = true
+names = [
+    "nhentai.net",
+    "pornhub.com",
+    "myreadingmanga.info",
+    "eporner.com",
+    "onlyfans.com",
+    "spankbang.com",
+    "rule34.xxx",
+    "xpinay.tv",
+    "xpinay.com",
+    "thisvid.com",
+    "1337x.to",
+]
+default = true
+
+[[set]]
+id = "legacy"
+description = "The 2008-era top-sites list carried over from the old tool (GRC style). Several of these are dead or parked. Domains that fail on every resolver are excluded from scoring automatically."
+steered = false
+names = [
+    "msn.com",
+    "blogger.com",
+    "myspace.com",
+    "yahoo.co.jp",
+    "baidu.com",
+    "google.co.in",
+    "google.de",
+    "rapidshare.com",
+    "google.fr",
+    "ebay.com",
+    "google.co.uk",
+    "wordpress.com",
+    "craigslist.org",
+    "aol.com",
+    "google.it",
+    "flickr.com",
+    "google.co.jp",
+    "photobucket.com",
+    "imdb.com",
+    "bbc.co.uk",
+    "go.com",
+    "skyrock.com",
+    "ask.com",
+    "friendster.com",
+    "cnn.com",
+    "naver.com",
+    "youku.com",
+    "google.ca",
+    "adobe.com",
+    "ebay.de",
+    "conduit.com",
+    "sohu.com",
+    "vmn.net",
+    "globo.com",
+    "about.com",
+    "tagged.com",
+    "mediafire.com",
+    "ku6.com",
+    "soso.com",
+    "livejournal.com",
+]
+default = false
+
+[[set]]
+id = "switch2"
+steered = true
+description = ""
+names = [
+    "ctest-dl.p01.lp1.ctest.srv.nintendo.net",
+    "receive.p01.lp1.dg.srv.nintendo.net",
+    "p01.lp1.savanna.srv.nintendo.net",
+    "dragons.p01.lp1.dragons.nintendo.net",
+    "beach.p01.lp1.eshop.nintendo.net",
+    "atum.p01.lp1.d4c.srv.nintendo.net",
+    "atum-img-lp1.cdn.nintendo.net",
+    "m-lp1.baas.nintendo.com",
+    "public-ubiservices.ubi.com",
+    "prod-next.just-dance.com",
+]
+default = true

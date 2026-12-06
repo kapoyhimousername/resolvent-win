@@ -1,7 +1,8 @@
 name: Build and test
 
 # Every push to dev or main runs the tests on Linux and the full Windows mock build:
-# tests, PyInstaller build, exe checks, installer, silent install, self-test, silent uninstall.
+# tests, PyInstaller build, exe checks, installer, silent install, self-test (with one real query per
+# protocol), a real Quick test from the installed app, silent uninstall.
 on:
   push:
     branches: [dev, main]
@@ -113,6 +114,33 @@ jobs:
           $skipped = $report.checks | Where-Object { $_.status -eq 'skip' }
           if ($skipped) { throw "On the installed Windows app no check may be skipped: $($skipped.name -join ', ')" }
 
+      - name: Run a real Quick test from the installed app (all six protocols)
+        timeout-minutes: 15
+        run: |
+          $exe = "$env:LOCALAPPDATA\Programs\Resolvent\Resolvent.exe"
+          $env:RESOLVENT_HOME = "$PWD\rvhome"
+          $out = "$PWD\quicktest.json"
+          $log = "$PWD\quicktest.log"
+          $testArgs = '--test','--profile','quick','--resolvers','cloudflare,google,quad9,adguard-unfiltered','--protocols','udp,tcp,dot,doh,doh3,doq','--family','ipv4','--out',$out,'--log',$log
+          $p = Start-Process -FilePath $exe -ArgumentList $testArgs -Wait -PassThru
+          if (Test-Path $log) { Get-Content $log }
+          if (-not (Test-Path $out)) { throw "The test wrote no result (exit code $($p.ExitCode))" }
+          Get-Content $out
+          if ($p.ExitCode -ne 0) { throw "The Quick test failed with exit code $($p.ExitCode)" }
+          $r = Get-Content $out | ConvertFrom-Json
+          if ($r.ranked -lt 1) { throw "No resolver was ranked" }
+          $run = Get-Item $r.run_dir
+          foreach ($f in 'run.json','raw.jsonl','probes.jsonl','summary.json','results.csv','summary.txt') {
+            if (-not (Test-Path (Join-Path $run $f))) { throw "The run folder has no $f" }
+          }
+          $s = Get-Content (Join-Path $run 'summary.json') | ConvertFrom-Json
+          $s.units | Format-Table rank, label, score, success, why_not -AutoSize | Out-String -Width 220 | Write-Host
+          $protos = ($s.units | Where-Object { $_.eligible } | Select-Object -ExpandProperty protocol | Sort-Object -Unique) -join ','
+          Write-Host "Protocols with a ranked result: $protos"
+          foreach ($need in 'udp','tcp','dot','doh') {
+            if (-not ($s.units | Where-Object { $_.protocol -eq $need -and $_.eligible })) { throw "No $need result passed the checks" }
+          }
+
       - name: Uninstall silently and check that nothing is left
         run: |
           $uninstaller = "$env:LOCALAPPDATA\Programs\Resolvent\unins000.exe"
@@ -135,5 +163,8 @@ jobs:
             installer/output/*.exe
             install.log
             selftest.json
+            quicktest.json
+            quicktest.log
+            rvhome/reports/runs/
           if-no-files-found: warn
           retention-days: 14

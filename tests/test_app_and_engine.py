@@ -73,7 +73,7 @@ def test_window_opens_with_icon_and_minimum_size():
 
 def test_self_test_passes_from_source(tmp_path):
     out = tmp_path / "selftest.json"
-    env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", RESOLVENT_SELFTEST_OFFLINE="1")
     result = subprocess.run([sys.executable, "-m", "resolvent", "--self-test", "--out", str(out)],
                             env=env, capture_output=True, text=True, timeout=180)
     report = json.loads(out.read_text())
@@ -81,3 +81,25 @@ def test_self_test_passes_from_source(tmp_path):
     assert report["passed"] is True
     statuses = {c["name"]: c["status"] for c in report["checks"]}
     assert statuses["identity"] == statuses["resources"] == statuses["window"] == statuses["engine"] == "pass"
+
+
+def test_engine_commands_config_estimate_runs_and_watch(tmp_path, monkeypatch):
+    monkeypatch.setenv("RESOLVENT_HOME", str(tmp_path))
+    engine = EngineProcess()
+    engine.start(timeout=60)
+    try:
+        cat = engine.call("config")
+        ids = [r["id"] for r in cat["resolvers"]]
+        assert "cloudflare" in ids and "network-default" in ids
+        assert {p["name"] for p in cat["profiles"]} == {"quick", "standard", "thorough", "overnight"}
+        est = engine.call("estimate", profile="standard",
+                          choices={"resolvers": ["cloudflare", "google"], "protocols": ["udp", "doh"],
+                                   "family": "ipv4", "budget": "household"})
+        assert est["estimate"]["units"] == 4 and est["estimate"]["total_s"] > 0
+        assert engine.call("runs") == []
+        watch = engine.call("watch")
+        assert watch["watching"] is (sys.platform == "win32")
+        with pytest.raises(RuntimeError):
+            engine.call("summary", run_id="does-not-exist")
+    finally:
+        assert engine.stop() == 0

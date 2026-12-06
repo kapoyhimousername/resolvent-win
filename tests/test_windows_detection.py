@@ -1,0 +1,125 @@
+"""Network detection, safety checks, and change notices. On Windows these call the real APIs (the CI
+runner checks the ctypes structures against a live system). On Linux the fallbacks run."""
+
+from __future__ import annotations
+
+import ipaddress
+import sys
+import threading
+
+import pytest
+
+from resolvent import safety, wifi, winnet
+
+WINDOWS = sys.platform == "win32"
+
+
+def test_snapshot_describes_the_route_to_the_internet():
+    snap = winnet.snapshot()
+    assert snap.ok, snap.note
+    assert snap.adapter is not None and snap.adapter.up
+    for ip in snap.dns + snap.network_dns + ([snap.gateway] if snap.gateway else []):
+        ipaddress.ip_address(ip.split("%")[0])
+    if WINDOWS:
+        assert snap.adapter.name and snap.adapter.guid.startswith("{")
+        assert snap.ipv4 and snap.gateway, "the CI runner has an IPv4 default route"
+        assert snap.adapter.index > 0
+        assert snap.key() == winnet.snapshot().key()   # stable when nothing changed
+    d = snap.to_dict()
+    assert {"adapter", "adapters", "dns", "network_dns", "gateway", "ipv4", "ipv6"} <= set(d)
+
+
+def test_adapter_list_has_sane_values():
+    snap = winnet.snapshot()
+    for a in snap.adapters:
+        assert isinstance(a.name, str) and isinstance(a.if_type, int)
+        for ip in a.ipv4:
+            assert ipaddress.ip_address(ip).version == 4
+        for ip in a.ipv6:
+            assert ipaddress.ip_address(ip).version == 6
+        if a.mac:
+            assert len(a.mac.split(":")) in (6, 8)
+
+
+def test_ping_returns_milliseconds_or_none():
+    snap = winnet.snapshot()
+    ms = winnet.ping(snap.gateway or "127.0.0.1", 500)
+    assert ms is None or (isinstance(ms, float) and 0 <= ms < 1000)
+    if WINDOWS:
+        assert winnet.ping("127.0.0.1", 500) is not None   # loopback always answers on Windows
+
+
+def test_adapter_byte_counters():
+    snap = winnet.snapshot()
+    c = winnet.if_octets(snap.adapter.index if snap.adapter else 0)
+    if WINDOWS:
+        assert c is not None and c[0] >= 0 and c[1] >= 0
+
+
+def test_wifi_info_never_raises():
+    info = wifi.info()
+    assert info.access in ("ok", "denied", "error")
+    if info.present and info.access == "ok" and info.signal_quality is not None:
+        assert 0 <= info.signal_quality <= 100
+
+
+def test_network_names_is_a_mapping():
+    names = winnet.network_names()
+    assert isinstance(names, dict)
+
+
+def test_safety_check_runs_and_categorizes():
+    rep = safety.check(winnet.snapshot())
+    d = rep.to_dict()
+    assert set(d["by_category"]) == set(safety.CATEGORIES)
+    for f in rep.findings:
+        assert f.category in safety.CATEGORIES
+    procs = safety.process_names()
+    assert procs, "the process list is never empty"
+    if WINDOWS:
+        assert "python.exe" in procs or any(p.startswith("python") for p in procs)
+
+
+@pytest.mark.skipif(not WINDOWS, reason="Windows change notices")
+def test_change_watcher_subscribes_and_stops_cleanly():
+    fired = threading.Event()
+    w = winnet.ChangeWatcher(fired.set)
+    assert w.start() is True
+    w.stop()
+
+
+async def test_interception_check_detects_a_substituted_certificate(fake_resolver, interceptor_certs, real_certs):
+    """A fake DoH server that presents the interceptor's certificate. 'Windows' (system_ctx) trusts the
+    interceptor, the public list (public_ctx) trusts only the real authority: that is interception."""
+    import ssl
+
+    from tests.fakenet.servers import HOST
+
+    ep = await fake_resolver(intercepted=True, interceptor_set=interceptor_certs)
+    sys_ctx = ssl.create_default_context(cafile=str(interceptor_certs.ca_path))
+    pub_ctx = ssl.create_default_context(cafile=str(real_certs.ca_path))
+    original = safety._handshake
+
+    async def handshake(ip, host, ctx, timeout):
+        # the fake DoH server listens on its own port, not 443
+        import asyncio
+
+        try:
+            _, w = await asyncio.wait_for(asyncio.open_connection(ip, ep.doh, ssl=ctx, server_hostname=host), timeout)
+        except ssl.SSLCertVerificationError as e:
+            return "untrusted", str(e.verify_message)
+        sslobj = w.get_extra_info("ssl_object")
+        issuer = safety._issuer_text(sslobj.getpeercert() or {})
+        w.close()
+        return "ok", issuer
+
+    safety._handshake = handshake  # type: ignore[assignment]
+    try:
+        res = await safety.intercept_check(((HOST, "dns.fakenet.test"),), 3.0, sys_ctx, pub_ctx)
+        assert res.verdict == "intercepted"
+        assert res.issuer, res.targets
+        # When the public list also trusts what the server presents, nothing is decrypting the connection.
+        clean = await safety.intercept_check(((HOST, "dns.fakenet.test"),), 3.0, sys_ctx, sys_ctx)
+        assert clean.verdict == "clean"
+    finally:
+        safety._handshake = original  # type: ignore[assignment]

@@ -1,31 +1,323 @@
 """Entry point of the engine process.
 
-Stage 0 supports only the commands the self-test needs: ping and shutdown.
-Stage 1 adds network detection, test plans, and measurement.
+The engine runs an asyncio loop. A reader thread takes messages from the window and hands them to the
+loop, so the engine keeps answering (for example "stop") while a test runs.
+
+Requests are JSON objects with "cmd" and, usually, "id". Each request gets one reply with the same id:
+{"id": 7, "event": "reply", "ok": true, "data": ...} or {"id": 7, "event": "reply", "ok": false, "detail": ...}.
+A ping without an id gets {"event": "pong", "ok": true, "version": ...}.
+Events that are not replies (test progress, network changes) arrive as {"event": "run", "data": {...}}
+and {"event": "network", "data": {...}}.
+
+Commands: ping, config, detect, safety, estimate, start, stop, runs, summary, compare, decide, import,
+watch, probe, shutdown.
 """
 
 from __future__ import annotations
 
-from resolvent import identity
-from resolvent.engine.link import connect_from_engine, receive, send
+import asyncio
+import dataclasses
+import threading
+from pathlib import Path
+from typing import Any
+
+from resolvent import config as rconfig
+from resolvent import decide, identity, networks, plan, safety, session, wifi, winnet
+from resolvent.engine.link import Conn, connect_from_engine, send
+
+SETTLE_S = 1.5
+
+
+class Engine:
+    def __init__(self, conn: Conn) -> None:
+        self.conn = conn
+        self.loop = asyncio.new_event_loop()
+        self.lock = threading.Lock()
+        self.done = asyncio.Event()
+        self.cfg: rconfig.Config | None = None
+        self.session: session.Session | None = None
+        self.run_task: asyncio.Task | None = None
+        self.watch_task: asyncio.Task | None = None
+        self.network: networks.Network | None = None
+        self.snapshot: winnet.Snapshot | None = None
+        self.watching = False
+
+    # ------------------------------------------------------------ plumbing
+    def send(self, message: dict[str, Any]) -> None:
+        with self.lock:
+            try:
+                send(self.conn, message)
+            except (OSError, EOFError):
+                self.loop.call_soon_threadsafe(self.done.set)
+
+    def reader(self) -> None:
+        while True:
+            try:
+                data = self.conn.recv_bytes()
+            except (EOFError, OSError):
+                break
+            try:
+                import json
+
+                msg = json.loads(data.decode("utf-8"))
+            except ValueError:
+                continue
+            if isinstance(msg, dict):
+                self.loop.call_soon_threadsafe(self._dispatch, msg)
+        self.loop.call_soon_threadsafe(self.done.set)
+
+    def _dispatch(self, msg: dict[str, Any]) -> None:
+        self.loop.create_task(self.handle(msg))
+
+    def reply(self, msg: dict[str, Any], ok: bool, data: Any = None, detail: str = "") -> None:
+        out: dict[str, Any] = {"event": "reply", "ok": ok}
+        if "id" in msg:
+            out["id"] = msg["id"]
+        if ok:
+            out["data"] = data
+        else:
+            out["detail"] = detail
+        self.send(out)
+
+    def config(self) -> rconfig.Config:
+        if self.cfg is None:
+            self.cfg = rconfig.load()
+        return self.cfg
+
+    async def blocking(self, fn: Any, *args: Any) -> Any:
+        return await self.loop.run_in_executor(None, fn, *args)
+
+    # ------------------------------------------------------------ commands
+    async def handle(self, msg: dict[str, Any]) -> None:
+        cmd = msg.get("cmd")
+        if cmd == "ping" and "id" not in msg:
+            self.send({"event": "pong", "ok": True, "version": identity.VERSION})
+            return
+        handler = getattr(self, f"cmd_{cmd}", None) if isinstance(cmd, str) else None
+        if handler is None:
+            self.reply(msg, False, detail=f"unknown command {cmd!r}")
+            return
+        try:
+            data = await handler(msg)
+            self.reply(msg, True, data)
+        except Exception as e:  # noqa: BLE001  (every failure goes back to the window as a reply)
+            self.reply(msg, False, detail=f"{type(e).__name__}: {e}")
+
+    async def cmd_ping(self, msg: dict[str, Any]) -> Any:
+        return {"version": identity.VERSION}
+
+    async def cmd_shutdown(self, msg: dict[str, Any]) -> Any:
+        if self.session:
+            self.session.stop("Resolvent was closed")
+        self.loop.call_later(0.1, self.done.set)
+        return None
+
+    async def cmd_config(self, msg: dict[str, Any]) -> Any:
+        if msg.get("reload"):
+            self.cfg = None
+        cfg = self.config()
+        return catalog(cfg)
+
+    async def cmd_detect(self, msg: dict[str, Any]) -> Any:
+        self.snapshot = await self.blocking(winnet.snapshot)
+        net = await networks.identify(self.snapshot, self.config().settings.get("peak_hours"))
+        self.network = net
+        w = await self.blocking(wifi.info)
+        return {"snapshot": self.snapshot.to_dict(), "network": net.to_dict(), "wifi": w.to_dict()}
+
+    async def cmd_safety(self, msg: dict[str, Any]) -> Any:
+        snap = self.snapshot or await self.blocking(winnet.snapshot)
+        rep = await self.blocking(safety.check, snap)
+        icpt = await safety.intercept_check()
+        return {"report": rep.to_dict(), "intercept": icpt.to_dict()}
+
+    async def cmd_estimate(self, msg: dict[str, Any]) -> Any:
+        cfg = self.config()
+        choices = plan.Choices(**msg["choices"])
+        prof = cfg.profiles[msg.get("profile") or cfg.settings["default_profile"]]
+        hosts = {e.host for r in cfg.resolvers for e in r.endpoints if e.host and not e.ips}
+        placeholder = {h: ["192.0.2.1", "2001:db8::1"] for h in hosts}   # counts units without network lookups
+        dns = (self.snapshot.network_dns if self.snapshot else []) or ["192.0.2.53"]
+        pl = plan.build(cfg, prof, choices, network_dns=dns, bootstrap=placeholder, seed=1)
+        return {"estimate": pl.estimate, "skipped": [dataclasses.asdict(s) for s in pl.skipped]}
+
+    async def cmd_start(self, msg: dict[str, Any]) -> Any:
+        if self.run_task and not self.run_task.done():
+            raise RuntimeError("a test is already running")
+        cfg = self.config()
+        if self.network is None:
+            await self.cmd_detect({})
+        assert self.network is not None
+        if self.network.locked:
+            raise PermissionError(self.network.lock_reason)
+        choices = plan.Choices(**msg["choices"])
+        profile = msg.get("profile") or cfg.settings["default_profile"]
+        prepared = await session.prepare(cfg, profile, choices, self.network, self.snapshot,
+                                         safety=msg.get("safety"))
+        if not prepared.plan.units:
+            raise ValueError("Nothing to test: every chosen resolver was skipped. See the reasons in the plan.")
+        self.session = session.Session(cfg, prepared, emit=lambda ev: self.send({"event": "run", "data": ev}))
+        self.run_task = self.loop.create_task(self._run_session())
+        return {"run_dir": str(self.session.outdir), "estimate": prepared.plan.estimate,
+                "skipped": prepared.meta["plan"]["skipped"], "checks": prepared.meta["checks"]}
+
+    async def _run_session(self) -> None:
+        assert self.session is not None
+        try:
+            await self.session.run()
+        except Exception as e:  # noqa: BLE001
+            self.send({"event": "run", "data": {"type": "failed", "detail": f"{type(e).__name__}: {e}"}})
+
+    async def cmd_stop(self, msg: dict[str, Any]) -> Any:
+        if self.session and self.run_task and not self.run_task.done():
+            self.session.stop(msg.get("reason") or "stopped by you")
+            return {"stopping": True}
+        return {"stopping": False}
+
+    async def cmd_runs(self, msg: dict[str, Any]) -> Any:
+        cfg = self.config()
+
+        def brief() -> list[dict[str, Any]]:
+            out: list[dict[str, Any]] = []
+            for r in decide.find_runs():
+                try:
+                    s = decide.load_summary(r, cfg)
+                except Exception as e:  # noqa: BLE001
+                    out.append({"run_id": r.name, "path": str(r), "error": f"{type(e).__name__}: {e}"})
+                    continue
+                out.append({"run_id": s["run_id"], "path": str(r), "profile": s.get("profile"),
+                            "started": s.get("started"), "time_of_day": s.get("time_of_day"),
+                            "network": s.get("network"), "imported": bool(s.get("imported")),
+                            "headline": (s.get("headline") or [""])[0], "stop_reason": s.get("stop_reason")})
+            return out
+
+        return await self.blocking(brief)
+
+    def _run_path(self, run_id: str) -> Path:
+        for r in decide.find_runs():
+            if r.name == run_id:
+                return r
+        raise FileNotFoundError(f"no run named {run_id}")
+
+    async def cmd_summary(self, msg: dict[str, Any]) -> Any:
+        return await self.blocking(decide.load_summary, self._run_path(msg["run_id"]), self.config())
+
+    async def cmd_compare(self, msg: dict[str, Any]) -> Any:
+        cfg = self.config()
+        sums = [await self.blocking(decide.load_summary, self._run_path(r), cfg) for r in msg["run_ids"]]
+        return decide.compare(sums)
+
+    async def cmd_decide(self, msg: dict[str, Any]) -> Any:
+        cfg = self.config()
+        sums = [await self.blocking(decide.load_summary, r, cfg) for r in decide.find_runs()]
+        return decide.decision(sums)
+
+    async def cmd_import(self, msg: dict[str, Any]) -> Any:
+        done, skipped = await self.blocking(decide.import_runs, Path(msg["path"]), self.config())
+        return {"imported": done, "skipped": skipped}
+
+    async def cmd_watch(self, msg: dict[str, Any]) -> Any:
+        if self.watch_task is None or self.watch_task.done():
+            started = asyncio.Event()
+            self.watch_task = self.loop.create_task(self._watch(started))
+            await started.wait()
+        return {"watching": self.watching}
+
+    async def _watch(self, started: asyncio.Event) -> None:
+        """Waits for Windows change notices, then reads the network again after a short settling time
+        (DHCP and DNS settle a moment after the link changes). Nothing is polled."""
+        changed = asyncio.Event()
+        watcher = winnet.ChangeWatcher(lambda: self.loop.call_soon_threadsafe(changed.set))
+        self.watching = await self.blocking(watcher.start)
+        started.set()
+        last = (self.snapshot or await self.blocking(winnet.snapshot)).key()
+        try:
+            while not self.done.is_set():
+                await changed.wait()
+                await asyncio.sleep(SETTLE_S)
+                changed.clear()
+                snap = await self.blocking(winnet.snapshot)
+                if snap.key() == last:
+                    continue
+                last = snap.key()
+                self.snapshot = snap
+                self.network = None       # identify again before the next test
+                running = bool(self.run_task and not self.run_task.done())
+                if running and self.session:
+                    self.session.stop("the network changed during the test")
+                self.send({"event": "network", "data": {"snapshot": snap.to_dict(), "test_stopped": running}})
+        finally:
+            await self.blocking(watcher.stop)
+
+    async def cmd_probe(self, msg: dict[str, Any]) -> Any:
+        """One query per protocol to well-known resolvers: a quick check that every transport works here."""
+        return await probe_protocols(self.config())
+
+    # ------------------------------------------------------------ main
+    def run(self) -> int:
+        threading.Thread(target=self.reader, daemon=True).start()
+        try:
+            self.loop.run_until_complete(self.done.wait())
+            if self.session:
+                self.session.stop("Resolvent was closed")
+            if self.run_task and not self.run_task.done():
+                self.loop.run_until_complete(asyncio.wait_for(self.run_task, 30))
+        except (TimeoutError, KeyboardInterrupt):
+            pass
+        finally:
+            pending = [t for t in asyncio.all_tasks(self.loop) if not t.done()]
+            for t in pending:
+                t.cancel()
+            if pending:
+                self.loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
+            self.loop.close()
+        return 0
+
+
+def catalog(cfg: rconfig.Config) -> dict[str, Any]:
+    resolvers = []
+    for r in cfg.resolvers:
+        ips = [ip for e in r.endpoints for ip in e.ips]
+        resolvers.append({"id": r.id, "name": r.name, "operator": r.operator, "kind": r.kind,
+                          "filtering": r.filtering, "ecs": r.ecs, "default": r.default, "notes": r.notes,
+                          "country": r.country, "protocols": sorted({e.protocol for e in r.endpoints},
+                                                                    key=rconfig.PROTOCOLS.index),
+                          "ipv4": any(":" not in ip for ip in ips) or r.kind == "network",
+                          "ipv6": any(":" in ip for ip in ips) or r.kind == "network",
+                          "endpoints": [dataclasses.asdict(e) for e in r.endpoints]})
+    return {"version": identity.VERSION, "resolvers": resolvers,
+            "profiles": [{"name": p.name, "title": p.title, "description": p.description, "rounds": p.rounds,
+                          "round_interval_min": p.round_interval_min} for p in cfg.profiles.values()],
+            "devices": [dataclasses.asdict(d) for d in cfg.devices],
+            "domain_sets": [{"id": s.id, "description": s.description, "names": len(s.names) + len(s.added),
+                             "default": s.default} for s in cfg.domain_sets.values()],
+            "settings": cfg.settings, "analysis": cfg.analysis}
+
+
+PROBES = (("udp", "1.1.1.1", 53, ""), ("tcp", "1.1.1.1", 53, ""), ("dot", "1.1.1.1", 853, "one.one.one.one"),
+          ("doh", "1.1.1.1", 443, "cloudflare-dns.com"), ("doh3", "1.1.1.1", 443, "cloudflare-dns.com"),
+          ("doq", "94.140.14.140", 853, "unfiltered.adguard-dns.com"))
+
+
+async def probe_protocols(cfg: rconfig.Config | None = None, timeout: float = 5.0) -> dict[str, Any]:
+    from resolvent import transports
+
+    out: dict[str, dict[str, Any]] = {}
+    for proto, ip, port, host in PROBES:
+        t = transports.make(proto, ip, port, host, "/dns-query", timeout, 1.0)
+        try:
+            r = await t.query("example.com")
+        finally:
+            await t.close()
+        out[proto] = {"server": host or ip, "ok": bool(r.ok and r.parsed and r.parsed.answers),
+                      "ms": None if r.elapsed_ms is None else round(r.elapsed_ms, 1), "error": r.error,
+                      "detail": r.detail}
+    return out
 
 
 def run(address: str) -> int:
     conn = connect_from_engine(address)
     try:
-        while True:
-            message = receive(conn)
-            if message is None:
-                continue
-            cmd = message.get("cmd")
-            if cmd == "ping":
-                send(conn, {"event": "pong", "ok": True, "version": identity.VERSION})
-            elif cmd == "shutdown":
-                return 0
-            else:
-                send(conn, {"event": "error", "ok": False, "detail": f"unknown command {cmd!r}"})
-    except EOFError:
-        # The window closed the link, so the engine stops too.
-        return 0
+        return Engine(conn).run()
     finally:
         conn.close()

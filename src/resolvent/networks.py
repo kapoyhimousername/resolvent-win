@@ -1,0 +1,212 @@
+"""Which network this PC is on, and the networks Resolvent has seen before.
+
+identify() looks at the adapter, the gateway and its MAC address, and the public address with its
+network owner (found over DNS: OpenDNS tells the address, Team Cymru tells the owner). From these it
+builds a stable id, so results from the same network line up across runs.
+
+The Converge network with the Flint 2 router is recognized and locked: its DNS is tested with the
+Linux tool on the router side, so this app shows it but does not test it.
+
+Saved networks live in %APPDATA%\\Resolvent\\networks.json with your name for each one, its type (home
+or mobile data), and its peak hours.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import os
+import tempfile
+import time
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any
+
+import dns.message
+import dns.rdatatype
+
+from . import paths, transports, winnet
+
+CONVERGE_ASN = "17639"
+FLINT2_GATEWAY = "192.168.254.1"
+OPENDNS_V4 = "208.67.222.222"
+OPENDNS_V6 = "2620:119:35::35"
+LOOKUP_VIA = ("1.1.1.1", "8.8.8.8")
+
+
+@dataclass
+class PublicInfo:
+    ip: str = ""
+    asn: str = ""
+    as_name: str = ""
+    country: str = ""
+
+
+@dataclass
+class Network:
+    id: str
+    name: str
+    kind: str                       # home | mobile
+    adapter: str                    # ethernet, wifi, mobile, ...
+    gateway: str
+    gateway_mac: str
+    dns: list[str]
+    ipv4: bool
+    ipv6: bool
+    public4: PublicInfo = field(default_factory=PublicInfo)
+    public6: PublicInfo = field(default_factory=PublicInfo)
+    locked: bool = False
+    lock_reason: str = ""
+    known: bool = False             # seen before (saved in networks.json)
+    peak_hours: list[int] = field(default_factory=lambda: [19, 23])
+    hotspot: str = ""
+    windows_name: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+async def _ask(server: str, name: str, rdtype: str, timeout: float = 2.0) -> dns.message.Message | None:
+    q = dns.message.make_query(name, rdtype)
+    try:
+        data, _, _ = await transports.udp_exchange(server, 53, q.to_wire(), q.id, timeout, 1.0)
+        return dns.message.from_wire(data)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _first(r: dns.message.Message | None, rdtype: str) -> str:
+    if r is None:
+        return ""
+    want = dns.rdatatype.from_text(rdtype)
+    for rrset in r.answer:
+        if rrset.rdtype == want:
+            for rd in rrset:
+                if want == dns.rdatatype.TXT:
+                    return b"".join(rd.strings).decode(errors="replace")  # type: ignore[attr-defined]
+                return rd.to_text()
+    return ""
+
+
+def _reverse_v4(ip: str) -> str:
+    return ".".join(reversed(ip.split(".")))
+
+
+def _reverse_v6(ip: str) -> str:
+    import ipaddress
+
+    full = ipaddress.ip_address(ip).exploded.replace(":", "")
+    return ".".join(reversed(full))
+
+
+async def asn_of(ip: str, via: str = LOOKUP_VIA[0]) -> PublicInfo:
+    """Team Cymru IP-to-ASN over DNS: 'ASN | prefix | CC | registry | date'."""
+    info = PublicInfo(ip=ip)
+    if not ip:
+        return info
+    zone = "origin6.asn.cymru.com" if ":" in ip else "origin.asn.cymru.com"
+    rev = _reverse_v6(ip) if ":" in ip else _reverse_v4(ip)
+    txt = _first(await _ask(via, f"{rev}.{zone}", "TXT"), "TXT")
+    if not txt:
+        return info
+    f = [x.strip() for x in txt.split("|")]
+    info.asn = f[0].split()[0] if f and f[0] else ""
+    info.country = f[2] if len(f) > 2 else ""
+    if info.asn:
+        name = _first(await _ask(via, f"AS{info.asn}.asn.cymru.com", "TXT"), "TXT")
+        info.as_name = name.split("|")[-1].strip() if name else ""
+    return info
+
+
+async def public_info(v6: bool = False) -> PublicInfo:
+    server = OPENDNS_V6 if v6 else OPENDNS_V4
+    ip = _first(await _ask(server, "myip.opendns.com", "AAAA" if v6 else "A"), "AAAA" if v6 else "A")
+    if not ip:
+        return PublicInfo()
+    for via in LOOKUP_VIA:
+        info = await asn_of(ip, via)
+        if info.asn:
+            return info
+    return PublicInfo(ip=ip)
+
+
+def network_id(snap: winnet.Snapshot, asn: str) -> str:
+    a = snap.adapter
+    basis = "|".join([a.kind if a else "", snap.gateway_mac or snap.gateway, asn])
+    return hashlib.sha1(basis.encode()).hexdigest()[:12]
+
+
+def _store_path() -> Path:
+    return paths.settings_dir() / "networks.json"
+
+
+def load_saved() -> dict[str, dict[str, Any]]:
+    try:
+        data = json.loads(_store_path().read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save(net: Network, saved: dict[str, dict[str, Any]] | None = None) -> None:
+    saved = load_saved() if saved is None else saved
+    old = saved.get(net.id, {})
+    saved[net.id] = {"name": net.name, "kind": net.kind, "peak_hours": net.peak_hours,
+                     "first_seen": old.get("first_seen", time.time()), "last_seen": time.time(),
+                     "asn": net.public4.asn or net.public6.asn,
+                     "as_name": net.public4.as_name or net.public6.as_name, "gateway": net.gateway,
+                     "adapter": net.adapter}
+    p = _store_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=p.parent, prefix=".networks.")
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        json.dump(saved, fh, indent=2)
+    os.replace(tmp, p)
+
+
+def lock_state(snap: winnet.Snapshot, asn: str) -> tuple[bool, str]:
+    if snap.gateway != FLINT2_GATEWAY:
+        return False, ""
+    if asn == CONVERGE_ASN:
+        return True, ("This is the Converge network with the Flint 2 router. Its DNS is tested with the Linux "
+                      "tool on the ThinkBook, so testing is turned off here.")
+    if not asn:
+        return True, ("This looks like the Flint 2 network (gateway 192.168.254.1), and Resolvent could not "
+                      "confirm the internet provider. Testing is turned off to be safe.")
+    return False, ""
+
+
+def default_name(snap: winnet.Snapshot, pub: PublicInfo, windows_name: str) -> str:
+    owner = pub.as_name.split(",")[0].strip() if pub.as_name else ""
+    if snap.hotspot:
+        return f"{snap.hotspot}{' on ' + owner if owner else ''}"
+    if windows_name and owner:
+        return f"{windows_name} ({owner})"
+    return windows_name or owner or "Unknown network"
+
+
+async def identify(snap: winnet.Snapshot | None = None, peak_default: list[int] | None = None) -> Network:
+    snap = snap or winnet.snapshot()
+    tasks = [public_info(False) if snap.ipv4 else asyncio.sleep(0, PublicInfo()),
+             public_info(True) if snap.ipv6 else asyncio.sleep(0, PublicInfo())]
+    pub4, pub6 = await asyncio.gather(*tasks)
+    asn = pub4.asn or pub6.asn
+    nid = network_id(snap, asn)
+    names = winnet.network_names()
+    win_name = names.get(snap.gateway_mac, "") if snap.gateway_mac else ""
+    locked, why = lock_state(snap, asn)
+    a = snap.adapter
+    kind = "mobile" if (snap.hotspot or (a and a.kind == "mobile")) else "home"
+    net = Network(nid, default_name(snap, pub4 if pub4.asn else pub6, win_name), kind, a.kind if a else "",
+                  snap.gateway, snap.gateway_mac, list(snap.network_dns or snap.dns), snap.ipv4, snap.ipv6, pub4, pub6, locked, why,
+                  peak_hours=list(peak_default or [19, 23]), hotspot=snap.hotspot, windows_name=win_name)
+    saved = load_saved().get(nid)
+    if saved:
+        net.known = True
+        net.name = saved.get("name") or net.name
+        net.kind = saved.get("kind") or net.kind
+        ph = saved.get("peak_hours")
+        if isinstance(ph, list) and len(ph) == 2:
+            net.peak_hours = [int(ph[0]), int(ph[1])]
+    return net

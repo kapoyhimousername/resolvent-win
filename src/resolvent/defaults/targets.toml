@@ -1,0 +1,84 @@
+# Resolvent default HTTPS targets and uncached zones.
+uncached_zone = [
+    { zone = "google.com", operator = "Google", expect = "nxdomain" },
+    { zone = "wikipedia.org", operator = "Wikimedia", expect = "nxdomain" },
+    { zone = "iana.org", operator = "ICANN", expect = "nxdomain" },
+    { zone = "microsoft.com", operator = "Azure DNS", expect = "nxdomain" },
+    { zone = "amazon.com", operator = "Route 53", expect = "nxdomain" },
+    { zone = "akamai.com", operator = "Akamai", expect = "nxdomain" },
+    { zone = "gov.ph", operator = "gov.ph (PH government)", expect = "nxdomain" },
+    { zone = "example.com", operator = "Cloudflare (compact denial)", expect = "nodata" },
+    { zone = "apple.com", operator = "Apple", expect = "nodata" },
+]
+
+[[http]]
+url = "https://fonts.gstatic.com/s/roboto/v20/KFOmCnqEu92Fr1Mu4mxP.ttf"
+light = false
+
+[[http]]
+url = "https://assets.nflxext.com/ffe/siteui/common/icons/nficon2016.ico"
+light = true
+
+[[http]]
+url = "https://images-na.ssl-images-amazon.com/images/G/01/nav2/dp/no-img-sm.CB485935626.gif"
+light = true
+
+[[http]]
+url = "https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"
+light = false
+
+[[http]]
+url = "https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js"
+light = false
+
+[[http]]
+url = "https://shopee.ph/favicon.ico"
+light = true
+
+[[http]]
+url = "https://lazada.com.ph/favicon.ico"
+light = true
+
+[[http]]
+url = "https://netflix.com/favicon.ico"
+light = true
+
+[[http]]
+url = "https://google.com/favicon.ico"
+light = true
+
+[[http]]
+url = "https://youtube.com/favicon.ico"
+light = true
+
+[[http]]
+url = "https://facebook.com/favicon.ico"
+light = true
+
+[[http]]
+url = "https://instagram.com/favicon.ico"
+light = true
+
+[[http]]
+url = "https://wikipedia.org/favicon.ico"
+light = true
+
+[[http]]
+url = "https://amazon.com/favicon.ico"
+light = true
+
+[[http]]
+url = "https://www.google.com/generate_204"
+light = true
+
+[[http]]
+url = "https://connectivitycheck.gstatic.com/generate_204"
+light = true
+
+[[http]]
+url = "https://captive.apple.com/hotspot-detect.html"
+light = true
+
+[[http]]
+url = "https://detectportal.firefox.com/success.txt"
+light = true
