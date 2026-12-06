@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# Generated at build time
+src/resolvent/gui/resources_rc.py
+assets/resources.qrc
+build/
+dist/
+installer/output/
+*.log
+selftest*.json
+
+# Signing material must never be committed
+*.pfx
+*.p12
+*.key
+*.pem
+*.cer
+signing/
+.env
