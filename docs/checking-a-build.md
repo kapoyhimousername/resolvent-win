@@ -1,6 +1,6 @@
 # Checking a build on your PC
 
-Use this page when you receive a new Resolvent installer during development. It takes about 10 minutes. The full user manual comes with the window in Stage 2.
+Use this page when you receive a new Resolvent installer during development. It takes about 10 minutes. The user manual is [docs/MANUAL.md](MANUAL.md).
 
 ## Before you start
 

@@ -8,7 +8,7 @@
 
 Resolvent is a Windows 11 app that measures DNS resolvers on the network your PC is connected to and recommends what to set on each of your devices. It tests every resolver the way phones, consoles, and laptops actually use it, and it reports each result as a time in milliseconds with a 95% range.
 
-> **Status:** Resolvent 2.0.0 is in development and is built in stages. Work in progress is on the [`dev` branch](https://github.com/kapoyhimousername/resolvent-win/tree/dev), which currently holds Stage 1: the test engine with all six protocols, network detection, the safety checks, scoring, and a test that runs without the window. The window comes in Stage 2. The `main` branch receives only tested releases. The app is not ready to use yet.
+> **Status:** Resolvent 2.0.0 is in development and is built in stages. Work in progress is on the [`dev` branch](https://github.com/kapoyhimousername/resolvent-win/tree/dev), which currently holds Stage 2 in progress: the window on top of the Stage 1 test engine. The [user manual](https://github.com/kapoyhimousername/resolvent-win/blob/dev/docs/MANUAL.md) describes what the current build does. The `main` branch receives only tested releases. The app is not ready to use yet.
 
 ## What Resolvent does
 
@@ -122,7 +122,7 @@ The paths below are on the `dev` branch until the first release.
 | `assets` | The app icon, PNG sizes from 16 to 1024 px, and brand images |
 | `installer` | The Inno Setup script |
 | `tools` | Build helpers: resources, version information, exe checks, icon builder. `tools/signing`: the signing scripts |
-| `docs` | The requirements tracker, the build check procedure, and the signing guide |
+| `docs` | The user manual, the requirements tracker, the build check procedure, and the signing guide |
 
 ## Author
 

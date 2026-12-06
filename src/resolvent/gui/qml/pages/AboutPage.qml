@@ -26,14 +26,16 @@ ScrollView {
         }
         Card {
             Layout.fillWidth: true
-            Heading { eyebrow: "About"; title: pg.me.name + " " + pg.me.version }
+            Heading { eyebrow: "About"; title: pg.me.name + " " + pg.me.version
+                      helpBody: "Resolvent has no account, no telemetry, and no update check. The user manual is in the repository's docs folder." }
             Para { text: "Resolvent measures DNS resolvers on the network this PC is connected to, and recommends what to set on each of your devices." }
             Para { text: "Made by " + pg.me.author + "." }
             Para { small: true; text: pg.me.copyright }
         }
         Card {
             Layout.fillWidth: true
-            Heading { eyebrow: "Contact"; title: "Get in touch" }
+            Heading { eyebrow: "Contact"; title: "Get in touch"
+                      helpBody: "For a problem with a test, include the test's folder (Results, Open the test folder) so the results can be checked." }
             GridLayout {
                 // On a narrow window each label sits above its button.
                 Layout.fillWidth: true

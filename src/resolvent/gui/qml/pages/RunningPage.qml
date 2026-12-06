@@ -121,7 +121,8 @@ ScrollView {
         Card {
             visible: pg.events.length > 0
             Layout.fillWidth: true
-            Heading { eyebrow: "Log"; title: "What happened" }
+            Heading { eyebrow: "Log"; title: "What happened"
+                      helpBody: "Pauses, blocked protocols, and slow moments as they happen, newest first. A resolver that fails too often within 30 seconds is paused for 60 seconds, which usually means it limits how fast it answers. Everything here is also saved in the test's folder." }
             Repeater {
                 model: pg.events.slice(-10).reverse()
                 delegate: Para { required property var modelData; small: true; text: modelData }

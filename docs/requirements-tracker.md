@@ -17,7 +17,7 @@ Last checked: 6 December 2026, during Stage 1. The engine's share of each "In pr
 | R03 | Support plain DNS over UDP and TCP, DoT, DoH, DoH3, and DoQ | 1 | Done |
 | R04 | Offer IPv4 only, IPv6 only, or both | 1, 2 | In progress |
 | R05 | Methodology that reflects real-world performance (see R40 to R46) | 1 | In progress |
-| R06 | Compare any runs the user picks | 2 | Planned |
+| R06 | Compare any runs the user picks | 2 | In progress |
 | R07 | Import the 13 Linux runs from Resolvent 1.2.0 read-only, under their own network | 1, 2 | In progress |
 | R08 | A complete user manual | 2 | In progress |
 | R09 | Works when the user changes Windows DNS settings (manual IPs, DoH, DoT). The router's DNS comes from DHCP, not from the PC's own setting | 1 | In progress |
@@ -28,9 +28,9 @@ Last checked: 6 December 2026, during Stage 1. The engine's share of each "In pr
 | --- | --- | --- | --- |
 | R10 | Modern, sleek glass look (Mica) that matches the approved mockup and does not look like a generic template | 2 | Planned |
 | R11 | Follows the Windows light or dark setting, with an override in Settings | 2 | In progress |
-| R12 | Visual presentation (diagrams, tiles, gauges, range bars) instead of plain text, while keeping full detail | 2 | Planned |
-| R13 | Tooltips on every control and a "?" teaching tip on every card | 2 | Planned |
-| R14 | Buttons that open the matching Windows settings: power, sleep, Windows Update, Wi-Fi, adapter DNS, VPN, Windows Security, Task Manager | 2 | Planned |
+| R12 | Visual presentation (diagrams, tiles, gauges, range bars) instead of plain text, while keeping full detail | 2 | In progress |
+| R13 | Tooltips on every control and a "?" teaching tip on every card | 2 | In progress |
+| R14 | Buttons that open the matching Windows settings: power, sleep, Windows Update, Wi-Fi, adapter DNS, VPN, Windows Security, Task Manager | 2 | In progress |
 | R15 | All text follows the writing style rules in the plan (complete sentences, no LLM patterns) | 1, 2 | In progress |
 | R16 | No text overflow at any size. Automated layout checks at 100% to 200% scaling and many window widths (the mockup's DoH3 chip fault) | 2 | In progress |
 | R17 | Presentable in every Snap Layout zone and at any size the user drags to. Minimum 480 x 400 (was 640 x 560, see the Stage 2 notes), collapsing sidebar, remembered position | 2 | In progress |
@@ -45,12 +45,12 @@ Last checked: 6 December 2026, during Stage 1. The engine's share of each "In pr
 | R22 | Window icon compiled into the app as PNG resources | 0 | Done |
 | R23 | Author details in the exe's version resource | 0 | Done |
 | R24 | Names follow Microsoft guidance: title bar `Resolvent` or `<report> - Resolvent`, no version in the title, one Start shortcut, FileDescription `Resolvent` | 0, 2 | In progress |
-| R25 | "by Vince Retutal" only in the sidebar footer, the About page, and exported report footers | 2 | Planned |
-| R26 | Version visible in the sidebar footer, the About page, and Installed apps | 2 | Planned |
+| R25 | "by Vince Retutal" only in the sidebar footer, the About page, and exported report footers | 2 | In progress |
+| R26 | Version visible in the sidebar footer, the About page, and Installed apps | 2 | In progress |
 | R27 | The minimal `Resolvent.ico` for the exe, installer, shortcuts, and taskbar. The complete .ico is not used | 0 | Done |
 | R28 | Brand images used appropriately: minimal PNG in the app, complete PNG on the opening screen and installer, JPEGs where an opaque background is needed | 2 | Planned |
 | R29 | About banner: the complete JPEG cropped around the tile and plate, corners rounded at 21.8% of its width to match the icon | 0, 2 | In progress |
-| R30 | About page shows "Made by Vince Andrei B. Retutal", email, Facebook, and Discord `_vret` | 2 | Planned |
+| R30 | About page shows "Made by Vince Andrei B. Retutal", email, Facebook, and Discord `_vret` | 2 | In progress |
 
 ## Network detection and safety
 
@@ -62,7 +62,7 @@ Last checked: 6 December 2026, during Stage 1. The engine's share of each "In pr
 | R34 | Mobile data (hotspot, tethering, built-in modem) detected automatically, with phone device cards and a metered warning | 1, 2 | In progress |
 | R35 | Four safety confirmations before every test, each ticked separately: antivirus web protection (red, first), VPN, ad blockers, DNS apps | 1, 2 | In progress |
 | R36 | A live certificate check locks Continue while interception is found | 1, 2 | In progress |
-| R37 | A reminder after each test to turn web protection back on | 2 | Planned |
+| R37 | A reminder after each test to turn web protection back on | 2 | In progress |
 
 ## Methodology
 
@@ -122,3 +122,10 @@ Last checked: 6 December 2026, during Stage 1. The engine's share of each "In pr
 - R11 and R16: the window applies the Windows text size (Settings > Accessibility > Text size) on top of the display scaling, as Windows' own apps do. GELOL uses 130%.
 - R10: the IdeaPad has transparency effects turned off. With them off, Windows draws Mica as a flat gray, so the window uses its own opaque background instead. GELOL has them on, so it gets Mica.
 - R17: the minimum size is now 480 x 400 instead of 640 x 560. A half-screen Snap zone at 200% on a 1920 x 1080 screen is 480 pixels wide, so a 640 minimum would hang over the other half. The window keeps its size, place, and maximized state, and never reopens off screen.
+- R06, R07, R45: Results has three views. Compare lines up any tests you pick (one column per test, one bar scale for the whole table). Decide shows, per network, the tests at peak and off-peak and the days against what the rule needs, the verdict, and how often each resolver tied with the best. "Import 1.2.0 results" opens a folder picker and imports read-only.
+- R08: `docs/MANUAL.md` covers the current build in the order of use: install, first start, the Test page, the safety checks, a running test, the three Results views, Settings, files, PowerShell tests, problems, and privacy. The Bitdefender steps were checked against Bitdefender's own support page.
+- R14: the Test page's "For a fair test" card opens Power and sleep, Windows Update, Wi-Fi or Ethernet settings, Advanced network settings (adapters), VPN, Windows Security, and Task Manager. The `ms-settings:` addresses were checked against Microsoft's list.
+- R13: icons are written as `\uE...` escapes with code points from Microsoft's Segoe Fluent Icons list, and the layout check fails if the font lacks any of them.
+- R33, R34: "Edit this network" renames the network and sets its type (home or mobile data) and its peak hours. On mobile data the network card says how much data the chosen test uses. A named network keeps its name when the provider lookup fails (CI found that case).
+- Settings: hide or show any resolver, add your own (checked before saving), change or remove them, and add your own names to test. Hidden resolvers stay available for looking up the addresses of encrypted resolvers.
+- R16: the layout check also fills the window with made-up data for the parts a fresh install cannot show: four kinds of network, finished tests for Compare and Decide, the network editor, and the resolver dialog. These samples are written only for the check, into its own folder. It also reports chips, tags, and buttons that run out of their box, including sideways out of an area that scrolls up and down.

@@ -42,7 +42,8 @@ ScrollView {
                 id: nc
                 required property var modelData
                 Layout.fillWidth: true
-                Heading { eyebrow: "Network"; title: nc.modelData.network }
+                Heading { eyebrow: "Network"; title: nc.modelData.network
+                          helpBody: "Each tile counts the Standard and Thorough tests on this network that finished. The bars below show, for each resolver, in how many of those tests it was tied with the best." }
                 // Three progress tiles: tests at peak, tests off-peak, days.
                 GridLayout {
                     Layout.fillWidth: true

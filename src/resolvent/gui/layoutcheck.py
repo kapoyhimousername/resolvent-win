@@ -154,7 +154,9 @@ def check(root: QQuickItem, label: str = "") -> tuple[list[str], int]:
             if box.width() > 0 and float(box.property("contentWidth") or 0) <= box.width() + 1:
                 r = item.mapRectToItem(box, item.boundingRect())
                 if r.right() > box.width() + 1.5:
-                    problems.append(f"{label}: text runs past the side of a scrolling area: {text[:60]!r}")
+                    problems.append(f"{label}: text runs past the side of a scrolling area: {text[:60]!r} "
+                                    f"(right edge {r.right():.0f}, area {box.width():.0f} wide, "
+                                    f"content {float(box.property('contentWidth') or 0):.0f})")
                     continue
         elif box is not None and box.width() < win_w:
             r = item.mapRectToItem(box, item.boundingRect())

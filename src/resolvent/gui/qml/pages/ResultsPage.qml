@@ -149,7 +149,8 @@ Item {
                 Card {
                     visible: pg.ranked.length > 0
                     Layout.fillWidth: true
-                    Heading { eyebrow: "Ranking"; title: "Score per resolver" }
+                    Heading { eyebrow: "Ranking"; title: "Score per resolver"
+                              helpBody: "Lower is better. The shaded bar is the 95% range of each score, and the short upright mark is the score itself. Bold names were tied with the best: their ranges overlap with the best one, so this test cannot tell them apart." }
                     Repeater {
                         model: pg.ranked
                         delegate: GridLayout {
