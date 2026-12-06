@@ -12,6 +12,7 @@ ScrollView {
     readonly property var snap: app && app.detected ? app.detected.snapshot : null
     readonly property var wifi: app && app.detected ? app.detected.wifi : null
     readonly property var cat: app ? app.catalog : null
+    function protoName(p) { return ({udp: "UDP", tcp: "TCP", dot: "DoT", doh: "DoH", doh3: "DoH3", doq: "DoQ"})[p] || p }
     contentWidth: availableWidth
     clip: true
     // The width inside a card on this page (page column minus the card padding).
@@ -348,8 +349,9 @@ ScrollView {
                                        : "Choose at least one resolver and one protocol."
                            color: theme.c.tx; font.pixelSize: Math.round(14 * theme.text); font.weight: Font.DemiBold; wrapMode: Text.Wrap; Layout.fillWidth: true }
                     Para { small: true; visible: pg.skipped.length > 0
-                           text: pg.skipped.length + " resolver and protocol pairs are left out, for example "
-                                 + (pg.skipped.length ? pg.skipped[0].name + " " + pg.skipped[0].protocol.toUpperCase() + ": " + pg.skipped[0].reason : "") + "." }
+                           text: (pg.skipped.length === 1 ? "One resolver and protocol pair is left out: "
+                                                           : pg.skipped.length + " resolver and protocol pairs are left out, for example ")
+                                 + (pg.skipped.length ? pg.skipped[0].name + " " + pg.protoName(pg.skipped[0].protocol) + ": " + pg.skipped[0].reason : "") + "." }
                 }
                 Btn {
                     text: "Start the test"; glyph: "\uE768"; accent: true

@@ -251,5 +251,6 @@ jobs:
             quicktest.json
             quicktest.log
             rvhome/reports/runs/
+            rvhome/settings/engine*.log
           if-no-files-found: warn
           retention-days: 14

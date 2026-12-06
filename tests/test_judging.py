@@ -137,3 +137,13 @@ def test_a_network_dns_server_that_is_also_listed_is_tested_once():
     # the PLDT Deco case: AdGuard DNS servers handed out that are not in the list stay as the baseline
     p2 = plan.build(cfg, prof, ch, network_dns=["94.140.14.49", "94.140.14.59"], bootstrap={}, seed=1)
     assert [u.uid for u in p2.units if u.kind == "network"] == ["network-default@94.140.14.49/udp"]
+
+
+def test_protocol_names_in_device_advice_are_written_the_usual_way():
+    """A real Windows report said "This device takes dot, and this run tested udp"."""
+    from resolvent import recommend
+
+    assert recommend._protocol_list({"dot"}) == "DoT"
+    assert recommend._protocol_list({"doh", "udp"}) == "UDP and DoH"
+    assert recommend._protocol_list({"doh3", "dot", "udp"}) == "UDP, DoT, and DoH3"
+    assert recommend._protocol_list(set()) == ""

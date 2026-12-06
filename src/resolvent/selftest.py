@@ -180,7 +180,16 @@ def check_engine() -> tuple[str, str]:
         return "fail", f"unexpected reply {reply}"
     if code != 0:
         return "fail", f"engine exited with code {code}"
-    return "pass", f"engine answered and stopped cleanly in {elapsed:.1f} s"
+    from resolvent import paths
+
+    log = paths.settings_dir() / "engine.log"
+    try:
+        head = log.read_text(encoding="utf-8").splitlines()[:1]
+    except OSError as e:
+        return "fail", f"the engine wrote no log ({type(e).__name__}: {e})"
+    if not head or not head[0].startswith(f"Resolvent {identity.VERSION} engine started"):
+        return "fail", f"the engine log starts with {head[:1]!r}"
+    return "pass", f"engine answered and stopped cleanly in {elapsed:.1f} s, and wrote its log"
 
 
 def check_engine_protocols() -> tuple[str, str]:

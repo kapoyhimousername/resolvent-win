@@ -107,6 +107,16 @@ def _lines(picks: list[UnitResult]) -> list[str]:
     return out
 
 
+def _protocol_list(protos: set[str]) -> str:
+    """Protocol names as people write them, in the usual order: "DoT", "UDP and DoH", "UDP, DoT, and DoH"."""
+    from resolvent.plan import PROTO_LABEL
+
+    names = [PROTO_LABEL[p] for p in PROTO_LABEL if p in protos] + sorted(p for p in protos if p not in PROTO_LABEL)
+    if len(names) <= 2:
+        return " and ".join(names)
+    return ", ".join(names[:-1]) + ", and " + names[-1]
+
+
 def for_devices(a: Analysis, devices: list[Device]) -> list[DeviceRec]:
     out = []
     for dev in devices:
@@ -120,8 +130,8 @@ def for_devices(a: Analysis, devices: list[Device]) -> list[DeviceRec]:
         if not cands:
             tested = {u.protocol for u in a.units}
             if not protos & tested:
-                rec.verdict = (f"Not measured in this run. This device takes {', '.join(sorted(protos))}, and this run "
-                               f"tested {', '.join(sorted(tested)) or 'nothing'}.")
+                rec.verdict = (f"Not measured in this run. This device takes {_protocol_list(protos)}, and this run "
+                               f"tested {_protocol_list(tested) or 'nothing'}.")
             else:
                 rec.verdict = "No reliable candidate passed the checks in this run."
             out.append(rec)
