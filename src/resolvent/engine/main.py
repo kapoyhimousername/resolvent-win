@@ -9,7 +9,7 @@ A ping without an id gets {"event": "pong", "ok": true, "version": ...}.
 Events that are not replies (test progress, network changes) arrive as {"event": "run", "data": {...}}
 and {"event": "network", "data": {...}}.
 
-Commands: ping, config, detect, safety, estimate, start, stop, runs, summary, compare, decide, import,
+Commands: ping, config, detect, network_update, safety, estimate, start, stop, runs, summary, compare, decide, import,
 watch, probe, shutdown.
 """
 
@@ -124,6 +124,27 @@ class Engine:
         self.network = net
         w = await self.blocking(wifi.info)
         return {"snapshot": self.snapshot.to_dict(), "network": net.to_dict(), "wifi": w.to_dict()}
+
+    async def cmd_network_update(self, msg: dict[str, Any]) -> Any:
+        """Rename the current network, set its type (home or mobile data), or its peak hours, and save it.
+        The locked Converge and Flint 2 network keeps its lock whatever its name."""
+        net = self.network
+        if net is None:
+            raise RuntimeError("the network has not been read yet")
+        name = str(msg.get("name", net.name)).strip()
+        if not name or len(name) > 60:
+            raise ValueError("A network name needs 1 to 60 characters.")
+        kind = str(msg.get("kind", net.kind))
+        if kind not in ("home", "mobile"):
+            raise ValueError("The network type must be home or mobile.")
+        ph = msg.get("peak_hours", net.peak_hours)
+        if (not isinstance(ph, list) or len(ph) != 2 or not all(isinstance(h, (int, float)) for h in ph)
+                or not 0 <= int(ph[0]) < int(ph[1]) <= 24):
+            raise ValueError("Peak hours must start before they end, between 0 and 24.")
+        net.name, net.kind, net.peak_hours = name, kind, [int(ph[0]), int(ph[1])]
+        net.known = True
+        await self.blocking(networks.save, net)
+        return net.to_dict()
 
     async def cmd_safety(self, msg: dict[str, Any]) -> Any:
         snap = self.snapshot or await self.blocking(winnet.snapshot)

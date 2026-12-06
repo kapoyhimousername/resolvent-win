@@ -85,10 +85,11 @@ Item {
             contentHeight: body.implicitHeight
             clip: true
             boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ScrollBar { policy: bodyScroll.contentHeight > bodyScroll.height ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded }
+            // The body always leaves a gutter for the scroll bar, so the text never rewraps when it appears.
+            ScrollBar.vertical: ScrollBar { policy: bodyScroll.contentHeight > bodyScroll.height + 1 ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
           ColumnLayout {
             id: body
-            width: bodyScroll.width - (bodyScroll.contentHeight > bodyScroll.height ? 12 : 0)
+            width: bodyScroll.width - 14
             spacing: 14
             RowLayout {
                 spacing: 12

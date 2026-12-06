@@ -63,6 +63,7 @@ Window {
     property var runInfo: null        // the reply to "start": run folder, estimate, skipped
     property var lastRun: ""          // the folder name of the test that finished last
     function startChecks(profile, choices) { checks.begin(profile, choices) }
+    function editNetwork(n) { netEditor.edit(n) }
     function runStarted(info) { runInfo = info; running = true; page = "running" }
     function detect() {
         win.call("detect", {}, function (ok, d) { if (ok) win.detected = d; else win.fatal = d })
@@ -155,4 +156,5 @@ Window {
     }
 
     SafetyChecks { id: checks; app: win }
+    NetworkEditor { id: netEditor; objectName: "networkEditor"; app: win }
 }

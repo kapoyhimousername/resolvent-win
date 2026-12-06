@@ -117,7 +117,14 @@ def check(root: QQuickItem, label: str = "") -> tuple[list[str], int]:
             # A chip, tag, button or panel must stay inside the box it sits in (outside scrolling areas, and
             # unless that box clips its content on purpose, like a progress bar).
             outer = _box(item)
-            if outer is not None and not outer.inherits("QQuickFlickable") and not outer.clip() and outer.width() < win_w:
+            if (outer is not None and outer.inherits("QQuickFlickable")
+                    and float(outer.property("contentWidth") or 0) <= outer.width() + 1):
+                r = item.mapRectToItem(outer, item.boundingRect())
+                if r.right() > outer.width() + 1.5:
+                    inner = next((str(t.property("text")) for t in walk(item) if t.inherits("QQuickText")
+                                  and str(t.property("text") or "").strip()), item.metaObject().className())
+                    problems.append(f"{label}: a box runs past the side of a scrolling area: {inner[:60]!r}")
+            elif outer is not None and not outer.inherits("QQuickFlickable") and not outer.clip() and outer.width() < win_w:
                 r = item.mapRectToItem(outer, item.boundingRect())
                 if r.right() > outer.width() + 1.5 or r.left() < -1.5:
                     inner = next((str(t.property("text")) for t in walk(item) if t.inherits("QQuickText")
@@ -141,8 +148,15 @@ def check(root: QQuickItem, label: str = "") -> tuple[list[str], int]:
             problems.append(f"{label}: text is cut off: {text[:60]!r} needs {item.implicitWidth():.0f} px, has {item.width():.0f}")
             continue
         box = _box(item)
-        # Text in a scrolling area may reach past it (it scrolls into view), so a scrolling area ends the search.
-        if box is not None and not box.inherits("QQuickFlickable") and box.width() < win_w:
+        # Text in a scrolling area may reach past it in the direction it scrolls (it scrolls into view), but
+        # not sideways in an area that only scrolls up and down.
+        if box is not None and box.inherits("QQuickFlickable"):
+            if float(box.property("contentWidth") or 0) <= box.width() + 1:
+                r = item.mapRectToItem(box, item.boundingRect())
+                if r.right() > box.width() + 1.5:
+                    problems.append(f"{label}: text runs past the side of a scrolling area: {text[:60]!r}")
+                    continue
+        elif box is not None and box.width() < win_w:
             r = item.mapRectToItem(box, item.boundingRect())
             if r.right() > box.width() + 1.5 or r.bottom() > box.height() + 1.5 or r.left() < -1.5:
                 problems.append(f"{label}: text runs out of its box: {text[:60]!r}")
@@ -308,6 +322,24 @@ def run(out_path: str | None = None, wait_s: float = 60.0) -> int:
                 shoot(app, main, shots, f"test-{name}", None)
         main.window.setProperty("detected", real)
         _wait(app, 0.5)
+    # The network editor, at every size.
+    editor = main.window.findChild(QObject, "networkEditor")   # a popup is not in the item tree
+    det = main.window.property("detected")
+    if editor is None:
+        problems.append("the network editor was not found, so it was not checked")
+    elif det:
+        net = det.toVariant()["network"] if hasattr(det, "toVariant") else det["network"]
+        QMetaObject.invokeMethod(editor, "edit", Q_ARG("QVariant", net))
+        for w, h in zones(main.window.devicePixelRatio()):
+            main.resize(w, h)
+            _wait(app, 0.1)
+            pe, ee = check(main.window.contentItem(), f"network editor {w}x{h}")
+            problems += pe
+            elided += ee
+        if shots:
+            shoot(app, main, shots, "network-editor", None)
+        QMetaObject.invokeMethod(editor, "close")
+        _wait(app, 0.3)
     # The Results page's three views, with the tests that exist (sample tests when RESOLVENT_SAMPLE_RUNS is set).
     results = find(main, "resultsPage")
     if results is None:

@@ -101,5 +101,13 @@ def test_engine_commands_config_estimate_runs_and_watch(tmp_path, monkeypatch):
         assert watch["watching"] is (sys.platform == "win32")
         with pytest.raises(RuntimeError):
             engine.call("summary", run_id="does-not-exist")
+        engine.call("detect", timeout=60)
+        net = engine.call("network_update", name="Home Wi-Fi", kind="mobile", peak_hours=[18, 24])
+        assert (net["name"], net["kind"], net["peak_hours"], net["known"]) == ("Home Wi-Fi", "mobile", [18, 24], True)
+        again = engine.call("detect", timeout=60)["network"]
+        assert (again["name"], again["kind"], again["peak_hours"]) == ("Home Wi-Fi", "mobile", [18, 24])
+        for bad in ({"name": ""}, {"kind": "office"}, {"peak_hours": [23, 19]}, {"peak_hours": [0, 25]}):
+            with pytest.raises(RuntimeError):
+                engine.call("network_update", **bad)
     finally:
         assert engine.stop() == 0

@@ -89,7 +89,6 @@ ScrollView {
                       text: pg.net && pg.net.ipv6 ? "IPv4 and IPv6" : "IPv4 only" }
                 Tag { visible: !!pg.net && pg.net.cloudflare_site !== ""; tone: "mute"
                       text: pg.net ? "Nearest Cloudflare site: " + pg.net.cloudflare_site : "" }
-                Tag { visible: !!pg.net && pg.net.kind === "mobile"; tone: "warn"; text: "Mobile data: lighter pace" }
             }
             Rectangle {
                 visible: !!pg.net && pg.net.locked
@@ -102,9 +101,25 @@ ScrollView {
                     Para { id: lockText; text: pg.net ? pg.net.lock_reason : "" }
                 }
             }
+            Rectangle {   // mobile data is metered: say how much the chosen test uses
+                visible: !!pg.net && pg.net.kind === "mobile" && !pg.net.locked
+                Layout.fillWidth: true
+                implicitHeight: meteredText.implicitHeight + 24
+                radius: 6; color: theme.c.ambBg; border.color: theme.c.amb
+                RowLayout {
+                    anchors.fill: parent; anchors.margins: 12; spacing: 10
+                    Glyph { code: "\uE7BA"; size: 18; color: theme.c.amb; Layout.alignment: Qt.AlignTop }
+                    Para { id: meteredText
+                           text: "This is mobile data, which is usually metered. " + (pg.est ? "The chosen test uses about " + pg.est.data_mb + " MB. " : "")
+                                 + "Tests run at a lighter pace here so they do not crowd the phone's connection." }
+                }
+            }
             BtnRow {
                 Btn { text: "Scan again"; glyph: "\uE72C"; tip: "Read the network settings again"
                       onClicked: { pg.app.detected = null; pg.app.detect() } }
+                Btn { visible: !!pg.net; text: "Edit this network"; glyph: "\uE70F"
+                      tip: "Change the name, the type (home or mobile data), and the peak hours"
+                      onClicked: pg.app.editNetwork(pg.net) }
             }
         }
 

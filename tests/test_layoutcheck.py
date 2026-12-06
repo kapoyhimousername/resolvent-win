@@ -120,6 +120,14 @@ def test_text_scrolled_inside_a_card_is_allowed(app, tmp_path):
     assert problems == [], problems
 
 
+def test_button_past_the_side_of_an_up_and_down_scrolling_area_is_caught(app, tmp_path):
+    body = ("Flickable { width: 200; height: 100; contentHeight: 400; contentWidth: width; clip: true\n"
+            " Row { spacing: 8; Repeater { model: 6; Rectangle { width: 50; height: 30; border.width: 1\n"
+            "  Text { text: '+' } } } } }")
+    view, (problems, elided) = scene(app, tmp_path, body)
+    assert any("past the side of a scrolling area" in p for p in problems), problems
+
+
 def test_hidden_text_is_ignored(app, tmp_path):
     view, (problems, elided) = scene(app, tmp_path, f"Text {{ visible: false; width: 50; text: '{LONG}' }}")
     assert problems == []
