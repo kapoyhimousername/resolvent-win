@@ -291,22 +291,39 @@ class Runner:
         others.add(us.unit.uid)
         return excused
 
+    def _hard_limit(self) -> float:
+        """The longest one transport call may take: a new connection plus the query, with room to spare.
+        Each transport has its own timeouts. This limit only catches a call that never returns (a stuck
+        socket or a bug), so it never shapes a measurement."""
+        return 2 * self.budget.query_timeout_s + 5.0
+
+    async def _bounded(self, coro: Any) -> Any:
+        try:
+            return await asyncio.wait_for(coro, self._hard_limit())
+        except asyncio.TimeoutError:
+            return transports.QResult(False, None, error="timeout",
+                                      detail=f"no result within {self._hard_limit():.0f} s (the call did not end by itself)")
+
+    async def _close(self, us: UnitState) -> None:
+        """Close a connection without waiting more than 3 s (closing can hang on Windows)."""
+        try:
+            await asyncio.wait_for(us.transport.close(), 3.0)
+        except Exception:  # noqa: BLE001  (includes the timeout: the socket is dropped either way)
+            pass
+
     async def _execute(self, us: UnitState, task: Task) -> None:
         t_start = time.time()
         try:
             if task.kind == "fresh":
-                r = await us.transport.fresh(task.qname, task.rdtype)
+                r = await self._bounded(us.transport.fresh(task.qname, task.rdtype))
             else:
-                r = await us.transport.query(task.qname, task.rdtype)
+                r = await self._bounded(us.transport.query(task.qname, task.rdtype))
                 # A dropped long-lived connection (server closed it, GOAWAY, reset) is what every real client
                 # handles by reconnecting and asking again. Do the same once, and mark the query as a
                 # reconnect so its latency is not mixed with reused-connection latency.
                 if not r.ok and r.error == "eof" and us.unit.protocol in ("doh", "dot", "tcp", "doh3", "doq"):
-                    try:
-                        await us.transport.close()
-                    except Exception:  # noqa: BLE001
-                        pass
-                    r = await us.transport.query(task.qname, task.rdtype)
+                    await self._close(us)
+                    r = await self._bounded(us.transport.query(task.qname, task.rdtype))
                     r.reconnected = True
                     r.extra["retry"] = "eof"
                     us.retries += 1
@@ -433,7 +450,7 @@ class Runner:
                 try:
                     await asyncio.wait_for(us.transport.open(), self.budget.query_timeout_s + 1)
                     if us.unit.protocol in ("udp", "tcp"):
-                        r = await us.transport.query("example.com")
+                        r = await self._bounded(us.transport.query("example.com"))
                         if not r.ok:
                             raise transports.QueryFailed(r.error, r.detail)
                     err = ""
@@ -441,7 +458,7 @@ class Runner:
                 except Exception as e:  # noqa: BLE001
                     c, d = transports.classify_exc(e)
                     err = c + (f" ({d})" if d else "")
-                    await us.transport.close()
+                    await self._close(us)
                     if attempt == 1 and not self.stop:
                         await asyncio.sleep(3)
             if err:
@@ -603,11 +620,7 @@ class Runner:
         for lane in lanes:
             lane.cancel()
         await asyncio.gather(*lanes, return_exceptions=True)
-        for us in self.units.values():
-            try:
-                await us.transport.close()
-            except Exception:  # noqa: BLE001
-                pass
+        await asyncio.gather(*(self._close(us) for us in self.units.values()))
         if not self.stop:
             await self.asn_labels()
         stopped_early = self.stop

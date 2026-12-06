@@ -173,3 +173,27 @@ async def test_reused_connection_survives_idle_gaps(fake_resolver, protocol):
         assert results == [(True, "", False)] * 5
     finally:
         await t.close()
+
+
+async def test_a_transport_call_that_never_ends_cannot_hang_a_test():
+    """Found on the Windows runner: a test hung until pytest's limit. Every transport call in the runner now
+    has a hard limit, and closing a connection waits at most 3 s."""
+    import asyncio
+    from types import MethodType, SimpleNamespace
+
+    from resolvent import runner
+
+    fake = SimpleNamespace(budget=SimpleNamespace(query_timeout_s=0.1))
+    fake._hard_limit = MethodType(runner.Runner._hard_limit, fake)
+    bounded = MethodType(runner.Runner._bounded, fake)
+    close = MethodType(runner.Runner._close, fake)
+
+    async def forever():
+        await asyncio.Event().wait()
+
+    t0 = asyncio.get_running_loop().time()
+    r = await bounded(forever())
+    assert not r.ok and r.error == "timeout"
+    stuck = SimpleNamespace(transport=SimpleNamespace(close=forever))
+    await asyncio.wait_for(close(stuck), 5.0)      # returns after 3 s instead of never
+    assert asyncio.get_running_loop().time() - t0 < 10
