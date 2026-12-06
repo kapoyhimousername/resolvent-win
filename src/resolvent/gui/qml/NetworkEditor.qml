@@ -26,7 +26,9 @@ Popup {
         net = n; error = ""
         nameField.text = n.name; kind = n.kind
         peakFrom = n.peak_hours[0]; peakTo = n.peak_hours[1]
-        open(); nameField.forceActiveFocus(); nameField.selectAll()
+        // Everything selected, so typing replaces the name, with the cursor at the start (select's second
+        // argument), so a long name shows its beginning rather than its end.
+        open(); nameField.forceActiveFocus(); nameField.select(nameField.length, 0)
     }
     function save() {
         error = ""
