@@ -357,7 +357,7 @@ def run(out_path: str | None = None, wait_s: float = 60.0) -> int:
     catalog = main.window.property("catalog")
     problems0: list[str] = []
     for fatal in ("", "The engine did not answer within 60 seconds. Restart Resolvent. If this keeps happening, "
-                      "send the log file from the settings folder."):
+                      "send engine.log from the settings folder."):
         main.window.setProperty("catalog", None)
         main.window.setProperty("fatal", fatal)
         for w, h in zones(main.window.devicePixelRatio()):

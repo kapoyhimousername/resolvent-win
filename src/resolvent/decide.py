@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import math
 import shutil
+import sys
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
@@ -61,8 +62,8 @@ def load_summary(run: Path, cfg: Config | None = None) -> dict[str, Any]:
     if not html.exists():       # tests analyzed before the HTML report existed get one now
         try:
             html.write_text(report.html_report(data), encoding="utf-8")
-        except (OSError, KeyError, TypeError, ValueError):
-            pass
+        except (OSError, KeyError, TypeError, ValueError) as e:     # the results still show without it
+            print(f"report.html for {run.name} could not be written: {type(e).__name__}: {e}", file=sys.stderr)
     return data
 
 

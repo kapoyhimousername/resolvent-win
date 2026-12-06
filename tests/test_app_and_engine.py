@@ -154,3 +154,36 @@ def test_your_own_resolvers_and_names(tmp_path, monkeypatch):
         assert "your-names" not in {s["id"] for s in cat["domain_sets"]}
     finally:
         assert engine.stop() == 0
+
+
+def test_the_engine_writes_its_errors_to_a_log_and_keeps_the_previous_one(tmp_path, monkeypatch):
+    """The engine has no console, so its error output goes to engine.log in the settings folder, and the log
+    of the start before is kept as engine.old.log (a crash can be read after Resolvent is opened again)."""
+    monkeypatch.setenv("RESOLVENT_HOME", str(tmp_path))
+    logs = tmp_path / "settings"
+    for _ in range(2):
+        engine = EngineProcess()
+        engine.start(timeout=60)
+        try:
+            assert engine.request({"cmd": "ping"})["ok"] is True
+        finally:
+            engine.stop()
+    assert (logs / "engine.log").read_text(encoding="utf-8").startswith("Resolvent ")
+    assert (logs / "engine.old.log").read_text(encoding="utf-8").startswith("Resolvent ")
+
+
+def test_every_sample_test_builds_both_reports(tmp_path, monkeypatch):
+    """The sample tests use the real result format, so the reports (and the window) read them like real ones.
+    A sample missing a field once made report.html fail without a word."""
+    from resolvent import report
+    from resolvent.gui import sampledata
+
+    monkeypatch.setenv("RESOLVENT_HOME", str(tmp_path))
+    made = sampledata.write()
+    assert len(made) == 6
+    for run_id in made:
+        data = json.loads((tmp_path / "reports" / "runs" / run_id / "summary.json").read_text(encoding="utf-8"))
+        page = report.html_report(data)
+        from html import escape
+        assert "Made with Resolvent" in page and escape(data["units"][0]["label"]) in page
+        assert "Made with Resolvent" in report.text_summary(data)

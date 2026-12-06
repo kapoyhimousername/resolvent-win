@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from resolvent import __version__, paths
+from resolvent import __version__, analyze, paths, report
 
 RESOLVERS = [
     ("network", "This network's DNS", "network", "94.140.14.49"),
@@ -40,13 +40,27 @@ def _units(rng: random.Random, peak: bool) -> list[dict[str, Any]]:
             score = round(base * rng.uniform(0.8, 1.5) * (1.25 if peak else 1.0), 1)
             failed = rid == "dnspod" and proto == "doh3"
             port = " port 8443" if rid == "controld" and proto == "doh3" else ""
-            units.append({
-                "uid": f"{rid}@{ip}/{proto}", "label": f"{name} [{pname} {ip}{port}]", "resolver_id": rid,
-                "name": name, "kind": kind, "protocol": proto, "ip": ip, "eligible": not failed,
+            # Every field a real test has (the same serializer), so the window and the reports read sample
+            # tests exactly as they read real ones.
+            full = report.unit_dict(analyze.UnitResult(
+                uid=f"{rid}@{ip}/{proto}", label=f"{name} [{pname} {ip}{port}]", resolver_id=rid, name=name,
+                operator=name, kind=kind, filtering="", ecs=None, protocol=proto, ip=ip, host=""))
+            sent = 600
+            success = 0.91 if failed else round(rng.uniform(0.995, 1.0), 4)
+            full.update({
+                "eligible": not failed,
                 "why_not": "reliability too low: 91.0% answered correctly, below 98%" if failed else "",
-                "disabled": "", "score": None if failed else score,
+                "score": None if failed else score,
                 "score_ci": [None, None] if failed else [round(score * 0.9, 1), round(score * 1.12, 1)],
+                "everyday": None if failed else round(score * 0.92, 1),
+                "everyday_ci": [None, None] if failed else [round(score * 0.84, 1), round(score * 1.02, 1)],
+                "expected": None if failed else round(score * 0.95, 1),
+                "success": success, "success_lo": round(success - 0.004, 4), "sent": sent,
+                "correct": round(sent * success), "failures": sent - round(sent * success),
+                "popular_p50": None if failed else round(score * 0.7, 1),
+                "popular_p90": None if failed else round(score * 1.6, 1),
             })
+            units.append(full)
     ranked = sorted((u for u in units if u["eligible"]), key=lambda u: u["score"])
     best_hi = ranked[0]["score_ci"][1]
     for i, u in enumerate(ranked, 1):

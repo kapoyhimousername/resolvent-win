@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 from multiprocessing.connection import Client, Connection, Listener
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING and sys.platform == "win32":
@@ -61,6 +62,22 @@ def engine_command(address: str) -> list[str]:
     return [sys.executable, "-m", "resolvent", "--engine", "--link", address]
 
 
+def engine_log() -> Path | None:
+    """engine.log in the settings folder, for the engine's error output. The previous start's log is kept as
+    engine.old.log, so a crash can still be read after Resolvent is opened again."""
+    from resolvent import paths
+
+    try:
+        folder = paths.settings_dir()
+        folder.mkdir(parents=True, exist_ok=True)
+        log = folder / "engine.log"
+        if log.exists():
+            os.replace(log, folder / "engine.old.log")
+        return log
+    except OSError:
+        return None
+
+
 class EngineProcess:
     """Starts the engine and holds the connection to it. Used by the window and the self-test."""
 
@@ -76,6 +93,9 @@ class EngineProcess:
     def start(self, timeout: float = 30.0) -> None:
         env = dict(os.environ)
         env[KEY_ENV] = self.key.hex()
+        log = engine_log()
+        if log:
+            env["RESOLVENT_ENGINE_LOG"] = str(log)
         flags = CREATE_NO_WINDOW if sys.platform == "win32" else 0
         self.process = subprocess.Popen(
             engine_command(self.address), env=env, creationflags=flags,

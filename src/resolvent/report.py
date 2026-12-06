@@ -184,7 +184,9 @@ tr.best td {{ font-weight:600; }}
 .device {{ margin:12px 0 0; }}
 footer {{ color:var(--tx2); font-size:12px; text-align:center; margin:24px 0 8px; }}
 @media (max-width: 640px) {{ th:nth-child(5), td:nth-child(5) {{ display:none; }} td.b {{ width:22%; }} main {{ padding:12px 8px; }} }}
-@media print {{ body {{ background:#fff; }} .card {{ break-inside:avoid; }} }}
+@media print {{ body {{ background:#fff; }} .card {{ break-inside:auto; }} tr, .device, li {{ break-inside:avoid; }}
+  h2, h3 {{ break-after:avoid; }} thead {{ display:table-header-group; }}
+  .bar, .bar span {{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }} }}
 </style></head><body><main>
 <section class=card><p class=small>{e(summary['profile_title'])} test, {e(summary['time_of_day'] or 'time unknown')}</p>
 <h1>{e(net)}</h1><p class=small>{e(when)}</p>{ended}

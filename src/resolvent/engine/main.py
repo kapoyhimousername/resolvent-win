@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import os
+import sys
 import threading
 from pathlib import Path
 from typing import Any
@@ -421,7 +423,30 @@ async def probe_protocols(cfg: rconfig.Config | None = None, timeout: float = 5.
     return out
 
 
+LOG_ENV = "RESOLVENT_ENGINE_LOG"
+
+
+def _open_log() -> None:
+    """Send the engine's error output (warnings, tracebacks, a hard crash) to the log file the window named.
+    The engine has no console, so without this its errors would be lost."""
+    path = os.environ.get(LOG_ENV, "")
+    if not path:
+        return
+    try:
+        fh = open(path, "a", buffering=1, encoding="utf-8")    # noqa: SIM115 - open for the engine's lifetime
+    except OSError:
+        return
+    sys.stderr = fh
+    import faulthandler
+    from datetime import datetime
+
+    from resolvent import __version__
+    fh.write(f"Resolvent {__version__} engine started {datetime.now():%Y-%m-%d %H:%M:%S}\n")
+    faulthandler.enable(fh)
+
+
 def run(address: str) -> int:
+    _open_log()
     conn = connect_from_engine(address)
     try:
         return Engine(conn).run()

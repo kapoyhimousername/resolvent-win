@@ -203,6 +203,7 @@ A good plan for one network: run a Standard test one evening at peak and one the
 | Imported 1.2.0 tests | `Documents\Resolvent\imported` |
 | Your settings, resolvers, names, and named networks | `%APPDATA%\Resolvent` |
 | Window size and theme | `%APPDATA%\Resolvent\window.json` |
+| Errors from the test engine (this start and the one before) | `%APPDATA%\Resolvent\engine.log` and `engine.old.log` |
 
 Each test folder holds:
 
