@@ -19,7 +19,7 @@ Last checked: 6 December 2026, during Stage 1. The engine's share of each "In pr
 | R05 | Methodology that reflects real-world performance (see R40 to R46) | 1 | In progress |
 | R06 | Compare any runs the user picks | 2 | Planned |
 | R07 | Import the 13 Linux runs from Resolvent 1.2.0 read-only, under their own network | 1, 2 | In progress |
-| R08 | A complete user manual | 2 | Planned |
+| R08 | A complete user manual | 2 | In progress |
 | R09 | Works when the user changes Windows DNS settings (manual IPs, DoH, DoT). The router's DNS comes from DHCP, not from the PC's own setting | 1 | In progress |
 
 ## Look and feel
@@ -83,8 +83,8 @@ Last checked: 6 December 2026, during Stage 1. The engine's share of each "In pr
 | R50 | PyInstaller one-folder build and an Inno Setup installer | 0, 2 | In progress |
 | R51 | Installer asks: "Only for me" (preselected) or all users | 0, 2 | In progress |
 | R52 | Reports in `Documents\Resolvent`, settings in `%APPDATA%\Resolvent` | 1, 2 | In progress |
-| R53 | Self-signed code signing: `CN=Vince Retutal, L=Cebu, C=PH, E=...`, RSA 4096, SHA-256, 10 years, DigiCert timestamp with Sectigo fallback | 2, 3 | Planned |
-| R54 | Installer option to trust the publisher certificate on any PC | 2 | Planned |
+| R53 | Self-signed code signing: `CN=Vince Retutal, L=Cebu, C=PH, E=...`, RSA 4096, SHA-256, 10 years, DigiCert timestamp with Sectigo fallback | 2, 3 | In progress |
+| R54 | Installer option to trust the publisher certificate on any PC | 2 | In progress |
 | R55 | Verbatim, numbered procedures for every step the user performs | 0 to 3 | In progress |
 | R56 | Every build is compiled, installed, self-tested, and uninstalled on a Windows runner before it reaches the user | 0 | Done |
 | R57 | Public repository `kapoyhimousername/resolvent-win` with a full description and README. Work goes to `dev`, tested releases to `main` | 0 | In progress |
@@ -106,6 +106,8 @@ Last checked: 6 December 2026, during Stage 1. The engine's share of each "In pr
 - R42: some routers ignore ping (the CI runner's gateway answered none of 392). The report then says the baseline was unavailable and sets nothing aside, instead of calling the network unstable. Wi-Fi details need "Let desktop apps access your location" since Windows 11 24H2. Without it, Windows denies the request and the window will offer a button to that setting.
 - R45: measured estimates for the 12 default resolvers over UDP and DoH, IPv4: Quick about 4 minutes, Standard about 11, Thorough about 22. With IPv4 and IPv6 together: about 7, 18, and 37. The exact time depends on what you pick, and the window shows the estimate before each test. The decision rule (2 peak and 2 off-peak Standard runs on 2 days) is in the engine.
 - New finding: dnspython 2.9's HTTP/3 client lost every second answer on a reused connection after a short pause, which would have made every DoH3 server look unreliable. DoH3 now uses its own client built on aioquic, with a regression test.
+- R09: Windows 11 keeps the DNS servers typed into Settings for a Wi-Fi network, and the ones DHCP hands out, in a subkey per network (ProfileNameServer and DhcpNameServer), not on the adapter key. Your PC showed both adapter-level values empty. The engine now reads the subkey of the current network.
+- R53, R54: `tools/signing` holds the scripts that create the certificate, sign a build, and build the signed installer with the trust option. `docs/signing.md` is the procedure. CI runs both scripts on every build with a throwaway certificate, checks the signatures, and deletes it.
 - Stage 1 gate on your PC, 6 December 2026 (Windows 11 build 26200): on the PLDT network with the Deco, the self-test passed with all six protocols, and the Quick test ranked 21 of 22 results. On the Converge network with the Flint 2, the test was refused as it should be.
 - Fixed after the gate: the Deco network also uses gateway 192.168.254.1, and on the Flint 2 network the provider lookup failed (port 53 goes to the router), so the lock rule could have locked the Deco network. The lock now uses the Flint 2's MAC address, or the gateway address together with Converge as the provider.
 - Fixed after the gate: the self-test failed on the Flint 2 network because the router refuses DoT and blocks QUIC on purpose. Refused or dropped ports now show as "blocked by this network". The check fails only for faults in the app.

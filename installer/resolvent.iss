@@ -48,19 +48,48 @@ SolidCompression=yes
 ChangesAssociations=yes
 CloseApplications=yes
 RestartApplications=no
+#ifdef Signed
+; Sign-Release.ps1 passes the "resolventsign" command, which signs the installer and its uninstaller.
+SignTool=resolventsign
+SignedUninstaller=yes
+#endif
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
+#ifdef PublisherCert
+Name: "trustcert"; Description: "Trust the publisher certificate on this PC (recommended). Windows then knows Resolvent comes from Vince Retutal and has not been changed. For an install only for you, Windows asks you to confirm."
+#endif
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+#ifdef PublisherCert
+Source: "{#PublisherCert}"; DestDir: "{app}"; DestName: "Resolvent-publisher.cer"; Flags: ignoreversion
+#endif
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExeName}"; AppUserModelID: "{#AppUserModelID}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; AppUserModelID: "{#AppUserModelID}"; Tasks: desktopicon
 
 [Run]
+#ifdef PublisherCert
+; Trusted Publishers: Windows accepts code signed by this certificate. Root: Windows trusts the certificate
+; itself (it signs itself). For "Only for me" these go to your own stores, and Windows asks you to confirm the
+; Root step. For all users they go to the machine stores, which the installer may change as an administrator.
+Filename: "{sys}\certutil.exe"; Parameters: "{code:StoreScope} -f -addstore TrustedPublisher ""{app}\Resolvent-publisher.cer"""; StatusMsg: "Trusting the publisher certificate..."; Flags: runhidden waituntilterminated; Tasks: trustcert
+Filename: "{sys}\certutil.exe"; Parameters: "{code:StoreScope} -f -addstore Root ""{app}\Resolvent-publisher.cer"""; StatusMsg: "Trusting the publisher certificate..."; Flags: runhidden waituntilterminated; Tasks: trustcert
+#endif
 Filename: "{app}\{#AppExeName}"; Description: "Start Resolvent"; Flags: nowait postinstall skipifsilent
+
+#ifdef PublisherCert
+[Code]
+function StoreScope(Param: String): String;
+begin
+  if IsAdminInstallMode then
+    Result := ''
+  else
+    Result := '-user';
+end;
+#endif

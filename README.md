@@ -92,7 +92,7 @@ python tools/check_exe.py dist/Resolvent/Resolvent.exe
 & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\resolvent.iss
 ```
 
-The installer appears in `installer\output`. Release builds are signed on the author's PC. The signing certificate never enters this repository.
+The installer appears in `installer\output`. Release builds are signed on the author's PC with a self-signed certificate, as described in [docs/signing.md](https://github.com/kapoyhimousername/resolvent-win/blob/dev/docs/signing.md). The certificate and its password never enter this repository. CI tests the signing scripts with a throwaway certificate on every build and deletes it afterwards.
 
 ### Checking a build on your PC
 
@@ -121,8 +121,8 @@ The paths below are on the `dev` branch until the first release.
 | `tests` | The test suite and the fake network (`tests/fakenet`) |
 | `assets` | The app icon, PNG sizes from 16 to 1024 px, and brand images |
 | `installer` | The Inno Setup script |
-| `tools` | Build helpers: resources, version information, exe checks, icon builder |
-| `docs` | The requirements tracker and the build check procedure |
+| `tools` | Build helpers: resources, version information, exe checks, icon builder. `tools/signing`: the signing scripts |
+| `docs` | The requirements tracker, the build check procedure, and the signing guide |
 
 ## Author
 

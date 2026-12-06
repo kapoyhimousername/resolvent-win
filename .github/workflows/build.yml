@@ -154,6 +154,32 @@ jobs:
           if ($left) { throw "Left behind after uninstall: $($left -join ', ')" }
           Write-Host "Uninstall removed everything."
 
+      - name: Signing dry run with a throwaway certificate
+        run: |
+          $pw = [guid]::NewGuid().ToString()
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\signing\New-SigningCertificate.ps1 -OutDir "$PWD\signtest" -TestPassword $pw
+          if ($LASTEXITCODE -ne 0) { throw "New-SigningCertificate.ps1 failed" }
+          if (-not (Test-Path "$PWD\signtest\Resolvent-signing.pfx") -or -not (Test-Path "$PWD\signtest\Resolvent-publisher.cer")) { throw "The certificate files were not written" }
+          Copy-Item dist\Resolvent "$PWD\dist-signed" -Recurse
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\signing\Sign-Release.ps1 -BuildDir "$PWD\dist-signed" -Iscc $env:ISCC -OutDir "$PWD\signtest\installer"
+          if ($LASTEXITCODE -ne 0) { throw "Sign-Release.ps1 failed" }
+          $setup = Get-ChildItem "$PWD\signtest\installer\Resolvent-*-setup.exe" | Select-Object -First 1
+          $s = Get-AuthenticodeSignature $setup.FullName
+          Write-Host "Signer: $($s.SignerCertificate.Subject)"
+          Write-Host "Timestamp by: $($s.TimeStamperCertificate.Subject)"
+          if ($s.SignerCertificate.Subject -notlike 'CN=Vince Retutal*') { throw "Wrong signer" }
+          # Remove the throwaway certificate and files, so nothing signed with it can leave the runner.
+          Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.FriendlyName -eq 'Resolvent code signing' } | Remove-Item
+          Remove-Item -Recurse -Force "$PWD\signtest", "$PWD\dist-signed"
+
+      - name: Upload the app folder (for signing on your PC)
+        uses: actions/upload-artifact@v4
+        with:
+          name: resolvent-app-folder
+          path: dist/Resolvent/
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload the installer and logs
         if: always()
         uses: actions/upload-artifact@v4
