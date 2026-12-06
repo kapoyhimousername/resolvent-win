@@ -31,6 +31,50 @@ Item {
     }
     onVisibleChanged: if (visible && app) load()
 
+    // One test in the list: the network, then the date, length, and time of day.
+    component RunItem: AbstractButton {
+        required property var modelData
+        signal chosen()
+        width: ListView.view ? ListView.view.width : implicitWidth
+        height: Math.max(54, contentItem.implicitHeight + 12)
+        hoverEnabled: true
+        onClicked: { pg.open(modelData.run_id); chosen() }
+        Accessible.name: modelData.run_id
+        background: Rectangle { radius: 6; color: pg.selected === parent.modelData.run_id ? theme.c.accBg : (parent.hovered ? theme.c.track : "transparent") }
+        contentItem: ColumnLayout {
+            spacing: 2
+            Clip { text: pg.runName(parent.parent.modelData)
+                   color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold; Layout.fillWidth: true; leftPadding: 8 }
+            Clip { text: pg.runWhen(parent.parent.modelData)
+                   color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text); Layout.fillWidth: true; leftPadding: 8 }
+        }
+    }
+    function runName(r) { return r.network && r.network.name ? r.network.name : "Imported from 1.2.0" }
+    function runWhen(r) {
+        return (r.started ? new Date(r.started * 1000).toLocaleString(Qt.locale(), "d MMM yyyy, HH:mm") : r.run_id)
+               + "  " + (r.profile || "") + (r.time_of_day ? "  " + r.time_of_day : "")
+    }
+    readonly property var current: runs.filter(function (r) { return r.run_id === selected })[0] || null
+
+    // On a narrow window the list moves into this popup, so the results get the whole height.
+    Popup {
+        id: picker
+        modal: true
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(420 * theme.text, pg.width - 16)
+        height: Math.min(pickerList.contentHeight + 32, pg.height - 16)
+        padding: 12
+        Overlay.modal: Rectangle { color: theme.c.scrim }
+        background: Rectangle { radius: 8; color: theme.c.solid; border.color: theme.c.stroke2 }
+        contentItem: ListView {
+            id: pickerList
+            clip: true
+            spacing: 4
+            model: pg.runs
+            delegate: RunItem { onChosen: picker.close() }
+        }
+    }
+
     readonly property var ranked: summary ? summary.units.filter(function (u) { return u.rank }) : []
     readonly property var notRanked: summary ? summary.units.filter(function (u) { return !u.rank }) : []
     readonly property real scaleMax: Math.max.apply(null, ranked.map(function (u) { return u.score_ci[1] || u.score || 0 }).concat([1]))
@@ -80,36 +124,19 @@ Item {
         columnSpacing: 16; rowSpacing: 16
 
         Card {
-            Layout.preferredWidth: pg.narrow ? -1 : 300
-            Layout.fillWidth: pg.narrow
-            Layout.fillHeight: !pg.narrow
-            Layout.preferredHeight: pg.narrow ? 220 : -1
+            visible: !pg.narrow
+            Layout.preferredWidth: 300
+            Layout.fillHeight: true
             Heading { eyebrow: "Results"; title: "Tests (" + pg.runs.length + ")"
                       helpBody: "Every test is kept in Documents\\Resolvent\\runs. Tests imported from Resolvent 1.2.0 are marked and can only be viewed." }
             ListView {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.preferredHeight: pg.narrow ? 120 : 400
+                Layout.preferredHeight: 400
                 clip: true
                 spacing: 4
                 model: pg.runs
-                delegate: AbstractButton {
-                    required property var modelData
-                    width: ListView.view.width
-                    height: Math.max(54, contentItem.implicitHeight + 12)
-                    hoverEnabled: true
-                    onClicked: pg.open(modelData.run_id)
-                    Accessible.name: modelData.run_id
-                    background: Rectangle { radius: 6; color: pg.selected === modelData.run_id ? theme.c.accBg : (parent.hovered ? theme.c.track : "transparent") }
-                    contentItem: ColumnLayout {
-                        spacing: 2
-                        Clip { text: (modelData.network && modelData.network.name ? modelData.network.name : "Imported from 1.2.0")
-                               color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight; leftPadding: 8 }
-                        Clip { text: (modelData.started ? new Date(modelData.started * 1000).toLocaleString(Qt.locale(), "d MMM yyyy, HH:mm") : modelData.run_id)
-                                     + "  " + (modelData.profile || "") + (modelData.time_of_day ? "  " + modelData.time_of_day : "")
-                               color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text); Layout.fillWidth: true; elide: Text.ElideRight; leftPadding: 8 }
-                    }
-                }
+                delegate: RunItem {}
             }
         }
 
@@ -122,6 +149,14 @@ Item {
             ColumnLayout {
                 width: detail.availableWidth
                 spacing: 16
+                Card {    // narrow windows: which test is shown, and a button to pick another
+                    visible: pg.narrow && pg.runs.length > 0
+                    Layout.fillWidth: true
+                    Heading { eyebrow: "Results"; title: "Tests (" + pg.runs.length + ")"
+                              helpBody: "Every test is kept in Documents\\Resolvent\\runs. Tests imported from Resolvent 1.2.0 are marked and can only be viewed." }
+                    Para { visible: !!pg.current; text: pg.current ? pg.runName(pg.current) + ", " + pg.runWhen(pg.current).replace(/  /g, ", ") : "" }
+                    BtnRow { Btn { text: "Choose another test"; glyph: "\uEA37"; onClicked: picker.open() } }
+                }
                 Card {
                     visible: !pg.summary
                     Layout.fillWidth: true

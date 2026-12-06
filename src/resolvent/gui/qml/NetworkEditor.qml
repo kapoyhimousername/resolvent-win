@@ -88,17 +88,20 @@ Popup {
                     columnSpacing: 16; rowSpacing: 8
                     Repeater {
                         model: [{label: "Starts at", from: true}, {label: "Ends at", from: false}]
-                        delegate: RowLayout {
+                        // Wraps when even one pair does not fit (very large text in a small window).
+                        delegate: Flow {
                             required property var modelData
+                            Layout.fillWidth: true
                             spacing: 8
                             Text { text: modelData.label; color: theme.c.tx2; font.pixelSize: Math.round(12 * theme.text)
-                                   Layout.preferredWidth: Math.ceil(64 * theme.text) }
-                            Btn { text: "-"; Layout.preferredWidth: implicitWidth; tip: "One hour earlier"
+                                   width: Math.ceil(64 * theme.text); height: Math.max(implicitHeight, 32); verticalAlignment: Text.AlignVCenter }
+                            Btn { text: "-"; tip: "One hour earlier"
                                   onClicked: modelData.from ? ed.peakFrom = Math.max(0, ed.peakFrom - 1) : ed.peakTo = Math.max(ed.peakFrom + 1, ed.peakTo - 1) }
                             Text { text: ed.hour(modelData.from ? ed.peakFrom : ed.peakTo); color: theme.c.tx
                                    font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold
-                                   horizontalAlignment: Text.AlignHCenter; Layout.preferredWidth: Math.ceil(80 * theme.text) }
-                            Btn { text: "+"; Layout.preferredWidth: implicitWidth; tip: "One hour later"
+                                   horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                                   width: Math.ceil(80 * theme.text); height: Math.max(implicitHeight, 32) }
+                            Btn { text: "+"; tip: "One hour later"
                                   onClicked: modelData.from ? ed.peakFrom = Math.min(ed.peakTo - 1, ed.peakFrom + 1) : ed.peakTo = Math.min(24, ed.peakTo + 1) }
                         }
                     }

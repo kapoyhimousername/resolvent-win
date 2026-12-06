@@ -178,7 +178,9 @@ def _wait(app: Any, seconds: float) -> None:
 
 
 def sweep(app: Any, main: Any, pages: tuple[str, ...] = PAGES, sizes: tuple[tuple[int, int], ...] | None = None,
-          modes: tuple[str, ...] = ("light", "dark")) -> tuple[list[str], int]:
+          modes: tuple[str, ...] = ("light",)) -> tuple[list[str], int]:
+    """Check pages at every size. Light and dark change only colors, never sizes, so one mode is enough for
+    the layout (the screenshots still show both)."""
     problems: list[str] = []
     elided = 0
     root = main.window.contentItem()

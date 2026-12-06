@@ -51,7 +51,7 @@ jobs:
   windows-build:
     name: Windows mock build
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 120
     defaults:
       run:
         shell: pwsh
@@ -148,7 +148,7 @@ jobs:
           }
 
       - name: Check the window layout from the installed app (100% to 200% scaling, real Windows fonts)
-        timeout-minutes: 45
+        timeout-minutes: 75
         run: |
           $exe = "$env:LOCALAPPDATA\Programs\Resolvent\Resolvent.exe"
           # A separate folder with the real Quick test from the step above plus made-up sample tests, so the

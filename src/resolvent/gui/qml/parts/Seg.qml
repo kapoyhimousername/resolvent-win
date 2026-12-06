@@ -17,6 +17,9 @@ Flow {
         return Math.max(0, w - spacing)
     }
     width: parent && parent.width > 0 ? Math.min(natural, parent.width) : natural
+    // Inside a layout the layout sets the width: fill the row, but never wider than the buttons need.
+    Layout.fillWidth: true
+    Layout.maximumWidth: natural
     Repeater {
         model: seg.items
         delegate: AbstractButton {
