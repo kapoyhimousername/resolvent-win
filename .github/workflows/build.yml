@@ -96,6 +96,9 @@ jobs:
           if ($entry.DisplayName -ne 'Resolvent') { throw "Installed apps name is '$($entry.DisplayName)'" }
           if ($entry.Publisher -ne 'Vince Retutal') { throw "Installed apps publisher is '$($entry.Publisher)'" }
           if ($entry.DisplayVersion -ne '2.0.0') { throw "Installed apps version is '$($entry.DisplayVersion)'" }
+          $size = (Get-ChildItem "$env:LOCALAPPDATA\Programs\Resolvent" -Recurse -File | Measure-Object -Property Length -Sum).Sum
+          $setupSize = (Get-Item $setup.FullName).Length
+          Write-Host ("Installed size: {0:N1} MB. Installer size: {1:N1} MB." -f ($size / 1MB), ($setupSize / 1MB))
           Write-Host "Installed: $exe, shortcut and Installed apps entry are correct."
 
       - name: Run the self-test from the installed app
