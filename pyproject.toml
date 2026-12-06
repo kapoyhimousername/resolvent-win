@@ -1,0 +1,67 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "resolvent"
+version = "2.0.0"
+description = "Resolvent: a DNS resolver benchmark for Windows 11"
+readme = "README.md"
+requires-python = ">=3.13"
+license = { text = "Proprietary" }
+authors = [{ name = "Vince Retutal" }]
+dependencies = [
+    "dnspython>=2.8",
+    "httpx[http2]>=0.28",
+    "aioquic>=1.2",
+    "tomli-w>=1.0",
+    "PySide6-Essentials>=6.8",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.24",
+    "pytest-timeout>=2.3",
+    "hypercorn>=0.17",
+    "cryptography>=43",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "Pillow>=11",
+    "numpy>=2",
+]
+build = [
+    "pyinstaller>=6.11",
+    "pefile>=2024.8.26",
+]
+
+[project.scripts]
+resolvent = "resolvent.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+timeout = 120
+filterwarnings = [
+    "ignore::DeprecationWarning:httpx2.*",
+    "ignore::DeprecationWarning:dns.quic.*",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py313"
+extend-exclude = ["src/resolvent/gui/resources_rc.py", "tools/make_resolvent_ico.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.13"
+platform = "win32"
+ignore_missing_imports = true
+exclude = ["resources_rc\\.py$"]

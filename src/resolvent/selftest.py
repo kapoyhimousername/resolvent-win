@@ -1,0 +1,181 @@
+"""Built-in self-test, run with `Resolvent.exe --self-test --out result.json`.
+
+The Windows mock build runs it after a silent install. It checks that the installed app has the
+right identity, that its icon resources load, that the window opens, and that the engine starts
+and answers. Each check passes, fails, or is skipped when it cannot apply (for example the
+version resource when running from source).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import platform
+import sys
+import time
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+from resolvent import identity, winshell
+
+
+@dataclass
+class Check:
+    name: str
+    status: str  # "pass", "fail", or "skip"
+    detail: str = ""
+
+
+@dataclass
+class Report:
+    app: str = identity.APP_NAME
+    version: str = identity.VERSION
+    frozen: bool = bool(getattr(sys, "frozen", False))
+    executable: str = sys.executable
+    os_platform: str = field(default_factory=platform.platform)
+    python: str = field(default_factory=platform.python_version)
+    started: float = field(default_factory=time.time)
+    checks: list[Check] = field(default_factory=list)
+
+    @property
+    def passed(self) -> bool:
+        return all(c.status != "fail" for c in self.checks)
+
+
+def _run(report: Report, name: str, func: Callable[[], tuple[str, str]]) -> None:
+    try:
+        status, detail = func()
+    except Exception as exc:  # noqa: BLE001 - a self-test reports every failure
+        status, detail = "fail", f"{type(exc).__name__}: {exc}"
+    report.checks.append(Check(name, status, detail))
+
+
+def check_identity() -> tuple[str, str]:
+    import resolvent
+
+    if resolvent.__version__ != identity.VERSION:
+        return "fail", f"package version {resolvent.__version__} differs from {identity.VERSION}"
+    return "pass", f"{identity.APP_NAME} {identity.VERSION}, taskbar ID {identity.AUMID}"
+
+
+def check_taskbar_id() -> tuple[str, str]:
+    if not winshell.IS_WINDOWS:
+        return "skip", "only on Windows"
+    winshell.set_app_user_model_id(identity.AUMID)
+    got = winshell.get_app_user_model_id()
+    if got != identity.AUMID:
+        return "fail", f"Windows reports {got!r}"
+    return "pass", got
+
+
+def check_version_resource() -> tuple[str, str]:
+    if not (winshell.IS_WINDOWS and getattr(sys, "frozen", False)):
+        return "skip", "only in the built exe on Windows"
+    info = winshell.file_version_info(sys.executable)
+    expected = {
+        "CompanyName": identity.PUBLISHER,
+        "ProductName": identity.APP_NAME,
+        "FileDescription": identity.FILE_DESCRIPTION,
+        "LegalCopyright": identity.COPYRIGHT,
+    }
+    wrong = {k: info.get(k) for k, v in expected.items() if info.get(k) != v}
+    if not info.get("ProductVersion", "").startswith(identity.VERSION):
+        wrong["ProductVersion"] = info.get("ProductVersion")
+    if wrong:
+        return "fail", f"wrong or missing fields: {wrong}"
+    return "pass", ", ".join(f"{k}={info[k]}" for k in sorted(info))
+
+
+def check_resources() -> tuple[str, str]:
+    from PySide6.QtGui import QImage
+
+    import resolvent.gui.resources_rc  # noqa: F401
+    from resolvent.gui.app import ICON_SIZES
+
+    bad: list[int | str] = []
+    for size in ICON_SIZES:
+        image = QImage(f":/icons/resolvent-{size}.png")
+        if image.isNull() or image.width() != size or not image.hasAlphaChannel():
+            bad.append(size)
+    banner = QImage(":/brand/about-banner.png")
+    if banner.isNull() or not banner.hasAlphaChannel():
+        bad.append("about-banner")
+    if bad:
+        return "fail", f"resources missing or wrong: {bad}"
+    return "pass", f"{len(ICON_SIZES)} icon sizes and the About banner load from resources"
+
+
+def check_window() -> tuple[str, str]:
+    from resolvent.gui.app import MIN_HEIGHT, MIN_WIDTH, create_application, create_main_window
+
+    app = create_application([sys.argv[0]])
+    window = create_main_window()
+    window.show()
+    app.processEvents()
+    problems = []
+    if window.windowTitle() != identity.APP_NAME:
+        problems.append(f"title is {window.windowTitle()!r}")
+    if window.windowIcon().isNull() or not window.windowIcon().availableSizes():
+        problems.append("window icon is empty")
+    if window.minimumWidth() != MIN_WIDTH or window.minimumHeight() != MIN_HEIGHT:
+        problems.append(f"minimum size is {window.minimumWidth()} x {window.minimumHeight()}")
+    window.resize(MIN_WIDTH - 100, MIN_HEIGHT - 100)
+    app.processEvents()
+    if window.width() < MIN_WIDTH or window.height() < MIN_HEIGHT:
+        problems.append("window shrank below its minimum size")
+    window.close()
+    app.processEvents()
+    if problems:
+        return "fail", "; ".join(problems)
+    return "pass", f"window opened with icon sizes {[s.width() for s in window.windowIcon().availableSizes()]}"
+
+
+def check_engine() -> tuple[str, str]:
+    from resolvent.engine.link import EngineProcess
+
+    engine = EngineProcess()
+    started = time.monotonic()
+    engine.start(timeout=60)
+    try:
+        reply = engine.request({"cmd": "ping"}, timeout=30)
+    finally:
+        code = engine.stop()
+    elapsed = time.monotonic() - started
+    if reply.get("event") != "pong" or reply.get("version") != identity.VERSION:
+        return "fail", f"unexpected reply {reply}"
+    if code != 0:
+        return "fail", f"engine exited with code {code}"
+    return "pass", f"engine answered and stopped cleanly in {elapsed:.1f} s"
+
+
+def _choose_qt_platform() -> None:
+    """Draw off screen when Qt's offscreen plugin is available, otherwise use the normal one."""
+    if os.environ.get("QT_QPA_PLATFORM"):
+        return
+    try:
+        from PySide6.QtCore import QLibraryInfo
+
+        plugins = Path(QLibraryInfo.path(QLibraryInfo.LibraryPath.PluginsPath)) / "platforms"
+        if any("offscreen" in p.name for p in plugins.glob("*")):
+            os.environ["QT_QPA_PLATFORM"] = "offscreen"
+    except Exception:  # noqa: BLE001 - fall back to the default platform plugin
+        pass
+
+
+def run(out: str | None = None) -> int:
+    _choose_qt_platform()
+    report = Report()
+    _run(report, "identity", check_identity)
+    _run(report, "taskbar_id", check_taskbar_id)
+    _run(report, "version_resource", check_version_resource)
+    _run(report, "resources", check_resources)
+    _run(report, "window", check_window)
+    _run(report, "engine", check_engine)
+    data = asdict(report) | {"passed": report.passed, "finished": time.time()}
+    text = json.dumps(data, indent=2)
+    if out:
+        Path(out).write_text(text, encoding="utf-8")
+    elif sys.stdout is not None:
+        print(text)
+    return 0 if report.passed else 1
