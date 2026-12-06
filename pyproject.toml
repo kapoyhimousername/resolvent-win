@@ -11,7 +11,7 @@ requires-python = ">=3.13"
 license = { text = "Proprietary" }
 authors = [{ name = "Vince Retutal" }]
 dependencies = [
-    "dnspython>=2.8",
+    "dnspython[doh,doq]>=2.9",
     "httpx[http2]>=0.28",
     "aioquic>=1.2",
     "tomli-w>=1.0",
