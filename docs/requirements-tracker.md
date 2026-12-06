@@ -6,6 +6,8 @@ Every stage ends by checking this file line by line. A requirement is marked Don
 
 Status values: Planned, In progress, Done.
 
+Last checked: 6 December 2026, after Stage 0 (Windows mock build run 47615881396 passed every step).
+
 ## Scope and platform
 
 | ID | Requirement | Stage | Status |
@@ -39,13 +41,13 @@ Status values: Planned, In progress, Done.
 | ID | Requirement | Stage | Status |
 | --- | --- | --- | --- |
 | R20 | The taskbar icon shows correctly everywhere, in every state, without restarting Explorer or clearing icon caches | 0, 2 | In progress |
-| R21 | Fixed taskbar ID `VinceRetutal.Resolvent`, set before any window exists | 0 | In progress |
-| R22 | Window icon compiled into the app as PNG resources | 0 | In progress |
-| R23 | Author details in the exe's version resource | 0 | In progress |
+| R21 | Fixed taskbar ID `VinceRetutal.Resolvent`, set before any window exists | 0 | Done |
+| R22 | Window icon compiled into the app as PNG resources | 0 | Done |
+| R23 | Author details in the exe's version resource | 0 | Done |
 | R24 | Names follow Microsoft guidance: title bar `Resolvent` or `<report> - Resolvent`, no version in the title, one Start shortcut, FileDescription `Resolvent` | 0, 2 | In progress |
 | R25 | "by Vince Retutal" only in the sidebar footer, the About page, and exported report footers | 2 | Planned |
 | R26 | Version visible in the sidebar footer, the About page, and Installed apps | 2 | Planned |
-| R27 | The minimal `Resolvent.ico` for the exe, installer, shortcuts, and taskbar. The complete .ico is not used | 0 | In progress |
+| R27 | The minimal `Resolvent.ico` for the exe, installer, shortcuts, and taskbar. The complete .ico is not used | 0 | Done |
 | R28 | Brand images used appropriately: minimal PNG in the app, complete PNG on the opening screen and installer, JPEGs where an opaque background is needed | 2 | Planned |
 | R29 | About banner: the complete JPEG cropped around the tile and plate, corners rounded at 21.8% of its width to match the icon | 0, 2 | In progress |
 | R30 | About page shows "Made by Vince Andrei B. Retutal", email, Facebook, and Discord `_vret` | 2 | Planned |
@@ -84,7 +86,7 @@ Status values: Planned, In progress, Done.
 | R53 | Self-signed code signing: `CN=Vince Retutal, L=Cebu, C=PH, E=...`, RSA 4096, SHA-256, 10 years, DigiCert timestamp with Sectigo fallback | 2, 3 | Planned |
 | R54 | Installer option to trust the publisher certificate on any PC | 2 | Planned |
 | R55 | Verbatim, numbered procedures for every step the user performs | 0 to 3 | In progress |
-| R56 | Every build is compiled, installed, self-tested, and uninstalled on a Windows runner before it reaches the user | 0 | In progress |
+| R56 | Every build is compiled, installed, self-tested, and uninstalled on a Windows runner before it reaches the user | 0 | Done |
 | R57 | Public repository `kapoyhimousername/resolvent-win` with a full description and README. Work goes to `dev`, tested releases to `main` | 0 | In progress |
 | R58 | The finished app is committed and pushed to the repository | 3 | Planned |
 | R59 | No invented facts or check results. Every check reported as run was run | All | In progress |
