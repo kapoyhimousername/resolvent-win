@@ -17,23 +17,23 @@ Last checked: 6 December 2026, during Stage 1. The engine's share of each "In pr
 | R03 | Support plain DNS over UDP and TCP, DoT, DoH, DoH3, and DoQ | 1 | Done |
 | R04 | Offer IPv4 only, IPv6 only, or both | 1, 2 | In progress |
 | R05 | Methodology that reflects real-world performance (see R40 to R46) | 1 | In progress |
-| R06 | Compare any runs the user picks | 2 | In progress |
+| R06 | Compare any runs the user picks | 2 | Built, waiting for your check |
 | R07 | Import the 13 Linux runs from Resolvent 1.2.0 read-only, under their own network | 1, 2 | In progress |
 | R08 | A complete user manual | 2 | In progress |
-| R09 | Works when the user changes Windows DNS settings (manual IPs, DoH, DoT). The router's DNS comes from DHCP, not from the PC's own setting | 1 | In progress |
+| R09 | Works when the user changes Windows DNS settings (manual IPs, DoH, DoT). The router's DNS comes from DHCP, not from the PC's own setting | 1 | Built, waiting for your check |
 
 ## Look and feel
 
 | ID | Requirement | Stage | Status |
 | --- | --- | --- | --- |
 | R10 | Modern, sleek glass look (Mica) that matches the approved mockup and does not look like a generic template | 2 | Planned |
-| R11 | Follows the Windows light or dark setting, with an override in Settings | 2 | In progress |
-| R12 | Visual presentation (diagrams, tiles, gauges, range bars) instead of plain text, while keeping full detail | 2 | In progress |
-| R13 | Tooltips on every control and a "?" teaching tip on every card | 2 | In progress |
-| R14 | Buttons that open the matching Windows settings: power, sleep, Windows Update, Wi-Fi, adapter DNS, VPN, Windows Security, Task Manager | 2 | In progress |
-| R15 | All text follows the writing style rules in the plan (complete sentences, no LLM patterns) | 1, 2 | In progress |
-| R16 | No text overflow at any size. Automated layout checks at 100% to 200% scaling and many window widths (the mockup's DoH3 chip fault) | 2 | In progress |
-| R17 | Presentable in every Snap Layout zone and at any size the user drags to. Minimum 480 x 400 (approved 7 December 2026, was 640 x 560), collapsing sidebar, remembered position | 2 | In progress |
+| R11 | Follows the Windows light or dark setting, with an override in Settings | 2 | Built, waiting for your check |
+| R12 | Visual presentation (diagrams, tiles, gauges, range bars) instead of plain text, while keeping full detail | 2 | Built, waiting for your check |
+| R13 | Tooltips on every control and a "?" teaching tip on every card | 2 | Built, waiting for your check |
+| R14 | Buttons that open the matching Windows settings: power, sleep, Windows Update, Wi-Fi, adapter DNS, VPN, Windows Security, Task Manager | 2 | Built, waiting for your check |
+| R15 | All text follows the writing style rules in the plan (complete sentences, no LLM patterns) | 1, 2 | Built, waiting for your check |
+| R16 | No text overflow at any size. Automated layout checks at 100% to 200% scaling and many window widths (the mockup's DoH3 chip fault) | 2 | Built, waiting for your check |
+| R17 | Presentable in every Snap Layout zone and at any size the user drags to. Minimum 480 x 400 (approved 7 December 2026, was 640 x 560), collapsing sidebar, remembered position | 2 | Built, waiting for your check |
 | R18 | Better than the old Ultimate DNS Bench, UDB Enterprise Architect, and Resolvent 1.2.0 combined, with every flaw found in the review fixed | 1, 2 | In progress |
 
 ## Identity, icon, and brand
@@ -44,11 +44,11 @@ Last checked: 6 December 2026, during Stage 1. The engine's share of each "In pr
 | R21 | Fixed taskbar ID `VinceRetutal.Resolvent`, set before any window exists | 0 | Done |
 | R22 | Window icon compiled into the app as PNG resources | 0 | Done |
 | R23 | Author details in the exe's version resource | 0 | Done |
-| R24 | Names follow Microsoft guidance: title bar `Resolvent` or `<report> - Resolvent`, no version in the title, one Start shortcut, FileDescription `Resolvent` | 0, 2 | In progress |
-| R25 | "by Vince Retutal" only in the sidebar footer, the About page, and exported report footers | 2 | In progress |
-| R26 | Version visible in the sidebar footer, the About page, and Installed apps | 2 | In progress |
+| R24 | Names follow Microsoft guidance: title bar `Resolvent` or `<report> - Resolvent`, no version in the title, one Start shortcut, FileDescription `Resolvent` | 0, 2 | Built, waiting for your check |
+| R25 | "by Vince Retutal" only in the sidebar footer, the About page, and exported report footers | 2 | Built, waiting for your check |
+| R26 | Version visible in the sidebar footer, the About page, and Installed apps | 2 | Built, waiting for your check |
 | R27 | The minimal `Resolvent.ico` for the exe, installer, shortcuts, and taskbar. The complete .ico is not used | 0 | Done |
-| R28 | Brand images used appropriately: minimal PNG in the app, complete PNG on the opening screen and installer, JPEGs where an opaque background is needed | 2 | Planned |
+| R28 | Brand images used appropriately: minimal PNG in the app, complete PNG on the opening screen and installer, JPEGs where an opaque background is needed | 2 | Built, waiting for your check |
 | R29 | About banner: the complete JPEG cropped around the tile and plate, corners rounded at 21.8% of its width to match the icon | 0, 2 | In progress |
 | R30 | About page shows "Made by Vince Andrei B. Retutal", email, Facebook, and Discord `_vret` | 2 | In progress |
 
@@ -58,7 +58,7 @@ Last checked: 6 December 2026, during Stage 1. The engine's share of each "In pr
 | --- | --- | --- | --- |
 | R31 | Detect the network at startup behind a blurred loading panel. No hard-coded network profile | 1, 2 | In progress |
 | R32 | Detect network changes while the app is open through Windows change notices, without polling | 1, 2 | In progress |
-| R33 | Saved networks with user-chosen names. The Converge and Flint 2 network is shown with testing turned off | 1, 2 | In progress |
+| R33 | Saved networks with user-chosen names. The Converge and Flint 2 network is shown with testing turned off | 1, 2 | Built, waiting for your check |
 | R34 | Mobile data (hotspot, tethering, built-in modem) detected automatically, with phone device cards and a metered warning | 1, 2 | In progress |
 | R35 | Four safety confirmations before every test, each ticked separately: antivirus web protection (red, first), VPN, ad blockers, DNS apps | 1, 2 | In progress |
 | R36 | A live certificate check locks Continue while interception is found | 1, 2 | In progress |
@@ -139,3 +139,6 @@ Last checked: 6 December 2026, during Stage 1. The engine's share of each "In pr
 - R24, R25: the window title names the test on the Results page. Each test has report.html and summary.txt, both ending with "Made with Resolvent 2.0.0 by Vince Retutal."
 - R28: the installer shows the brand images, as PNG files at the sizes Inno Setup lists for 100% to 250%. The installer needs Inno Setup 6.5 or later.
 - R17, second QA round: buttons, tags and names in lists wrap onto more lines before they shorten anything, so at 100% to 225% text no label is cut in any Snap zone (the layout check found 1234 shortened texts at 225% text before, 0 after). The Compare table puts each name on its own line in a narrow window. "Import 1.2.0 results" moved from the Results toolbar to the Tests card. The layout check now also fails a label that wraps although its control has room, and text that runs out of the sidebar.
+- R33, a scan without the router's MAC: Windows (and Linux) can scan before the MAC is in the neighbour cache. A saved network is then found by the router address together with the same known provider and the same handed-out DNS servers, and only when exactly one saved network fits. The PLDT Deco and the Converge Flint 2 never match each other this way (different providers).
+- Diagnostics: the engine's error output goes to engine.log in the settings folder (the previous start's log is kept as engine.old.log). It used to be discarded.
+- R25: report.html checked in Chrome at desktop and phone widths, light and dark, and in print (A4, two pages for 28 resolvers, header repeated, bars printed).
