@@ -51,14 +51,24 @@ def create_application(argv: Sequence[str] | None = None):  # -> QApplication
 def _keeper_class():
     from PySide6.QtCore import QObject, Slot
 
+    from resolvent.gui import winfx
+
     class GeometryKeeper(QObject):
-        """Lets Main.qml save the window's size and place when it is closed with the title bar's X."""
+        """Window services for Main.qml: saves the size and place when the window is closed with the title
+        bar's X, and shows test progress on the taskbar button."""
         target: Any = None
+        progress = winfx.TaskbarProgress()
 
         @Slot()
         def save(self) -> None:
             if self.target is not None:
                 self.target.save_geometry()
+
+        @Slot(float, str, result=bool)
+        def taskbar(self, value: float, state: str) -> bool:  # noqa: D401
+            if self.target is None:
+                return False
+            return self.progress.set(int(self.target.window.winId()), value if value >= 0 else None, state)
 
     return GeometryKeeper
 

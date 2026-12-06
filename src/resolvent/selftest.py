@@ -122,11 +122,20 @@ def check_window() -> tuple[str, str]:
         problems.append(f"minimum size is {window.minimumWidth()} x {window.minimumHeight()}")
     if window.errors:
         problems.append("QML: " + "; ".join(window.errors[:3]))
+    taskbar = ""
+    if sys.platform == "win32":
+        # Show and clear progress on the taskbar button once, as a test does (ITaskbarList3).
+        hwnd = int(window.window.winId())
+        bar = window._keeper.progress
+        if not (bar.set(hwnd, 0.5, "normal") and bar.set(hwnd, None, "none")):
+            problems.append("taskbar progress did not work")
+        else:
+            taskbar = ", taskbar progress works"
     window.close()
     app.processEvents()
     if problems:
         return "fail", "; ".join(problems)
-    return "pass", f"window opened with icon sizes {[s.width() for s in window.windowIcon().availableSizes()]}"
+    return "pass", f"window opened with icon sizes {[s.width() for s in window.windowIcon().availableSizes()]}{taskbar}"
 
 
 def check_engine() -> tuple[str, str]:

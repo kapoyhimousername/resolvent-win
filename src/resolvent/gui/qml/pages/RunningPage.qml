@@ -36,6 +36,17 @@ ScrollView {
         }
     }
     readonly property real frac: prog && prog.planned > 0 ? Math.min(1, prog.queries / prog.planned) : 0
+    // The same progress on the app's taskbar button: green while running, yellow while stopping, red when
+    // the test failed, and none when it finished or no test runs.
+    function showOnTaskbar() {
+        if (typeof keeper === "undefined") return
+        if (state === "running") keeper.taskbar(prog && prog.phase === "dns" ? frac : -1, prog && prog.phase === "dns" ? "normal" : "indeterminate")
+        else if (state === "stopping") keeper.taskbar(frac, "paused")
+        else if (state === "failed") keeper.taskbar(1, "error")
+        else keeper.taskbar(-1, "none")
+    }
+    onStateChanged: showOnTaskbar()
+    onFracChanged: showOnTaskbar()
     function phaseText() {
         if (!prog) return "Opening connections to the resolvers."
         if (prog.phase === "probes") return "The DNS queries are done. Resolvent is checking how near the answers are."
