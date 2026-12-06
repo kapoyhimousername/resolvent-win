@@ -59,7 +59,6 @@ Resolvent has no account, no telemetry, and no update check. It sends only DNS q
 ## System requirements
 
 - Windows 11 (64-bit)
-- About 250 MB of disk space
 
 ## How every build is tested
 
