@@ -150,8 +150,9 @@ def check_engine() -> tuple[str, str]:
 
 
 def check_engine_protocols() -> tuple[str, str]:
-    """The engine sends one real query over each protocol. UDP, TCP, DoT, and DoH must work. DoH3 and DoQ
-    use UDP ports that some networks block, so their results are reported without failing the check."""
+    """The engine sends one real query over each protocol. The check fails when the app itself is at fault:
+    a crash, a broken answer, or no protocol working at all. A port that this network refuses or drops (for
+    example a router that rejects DoT on purpose, or blocks QUIC) is reported as a network block."""
     from resolvent.engine.link import EngineProcess
 
     if os.environ.get("RESOLVENT_SELFTEST_OFFLINE"):
@@ -162,13 +163,21 @@ def check_engine_protocols() -> tuple[str, str]:
         data = engine.call("probe", timeout=90)
     finally:
         engine.stop()
-    parts = [f"{p}: {'ok ' + str(r['ms']) + ' ms' if r['ok'] else r['error'] or 'no answer'}" for p, r in data.items()]
-    core = [p for p in ("udp", "tcp", "dot", "doh") if not data.get(p, {}).get("ok")]
-    if len(core) == 4:
-        return "fail", "no protocol worked (is this PC online?): " + "; ".join(parts)
-    if core:
-        return "fail", f"{', '.join(core)} failed: " + "; ".join(parts)
-    return "pass", "; ".join(parts)
+    network = {"refused", "timeout", "unreachable", "no-route", "eof", "connect"}
+
+    def show(p: str, r: dict) -> str:
+        if r["ok"]:
+            return f"{p}: ok {r['ms']} ms"
+        why = r["error"] or "no answer"
+        return f"{p}: {why} (blocked by this network)" if why in network else f"{p}: {why} {r.get('detail', '')}".strip()
+
+    parts = "; ".join(show(p, r) for p, r in data.items())
+    if not any(r["ok"] for r in data.values()):
+        return "fail", "no protocol worked (is this PC online?): " + parts
+    broken = [p for p, r in data.items() if not r["ok"] and (r["error"] or "error") not in network]
+    if broken:
+        return "fail", f"{', '.join(broken)} failed in the app: " + parts
+    return "pass", parts
 
 
 def check_config() -> tuple[str, str]:

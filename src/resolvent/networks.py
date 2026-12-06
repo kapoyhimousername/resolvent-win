@@ -30,6 +30,9 @@ from . import paths, transports, winnet
 
 CONVERGE_ASN = "17639"
 FLINT2_GATEWAY = "192.168.254.1"
+# The Flint 2's LAN MAC address, seen as the gateway by every PC on that network (Wi-Fi and cable alike).
+# The PLDT network with the Deco also uses gateway 192.168.254.1, so the address alone cannot tell them apart.
+FLINT2_MACS = {"94:83:c4:d1:46:0f"}
 OPENDNS_V4 = "208.67.222.222"
 OPENDNS_V6 = "2620:119:35::35"
 LOOKUP_VIA = ("1.1.1.1", "8.8.8.8")
@@ -119,7 +122,11 @@ async def asn_of(ip: str, via: str = LOOKUP_VIA[0], names: dict[str, str] | None
         if names is not None and info.asn in names:
             info.as_name = names[info.asn]
             return info
-        name = _first(await _ask(via, f"AS{info.asn}.asn.cymru.com", "TXT"), "TXT")
+        name = ""
+        for server in dict.fromkeys((via, *LOOKUP_VIA)):   # try the other servers when the first one is slow
+            name = _first(await _ask(server, f"AS{info.asn}.asn.cymru.com", "TXT"), "TXT")
+            if name:
+                break
         info.as_name = name.split("|")[-1].strip() if name else ""
         if names is not None:
             names[info.asn] = info.as_name
@@ -178,15 +185,17 @@ def save(net: Network, saved: dict[str, dict[str, Any]] | None = None) -> None:
     os.replace(tmp, p)
 
 
+LOCK_REASON = ("This is the Converge network with the Flint 2 router. Its DNS is tested with the Linux tool on "
+               "the ThinkBook, so testing is turned off here.")
+
+
 def lock_state(snap: winnet.Snapshot, asn: str) -> tuple[bool, str]:
-    if snap.gateway != FLINT2_GATEWAY:
-        return False, ""
-    if asn == CONVERGE_ASN:
-        return True, ("This is the Converge network with the Flint 2 router. Its DNS is tested with the Linux "
-                      "tool on the ThinkBook, so testing is turned off here.")
-    if not asn:
-        return True, ("This looks like the Flint 2 network (gateway 192.168.254.1), and Resolvent could not "
-                      "confirm the internet provider. Testing is turned off to be safe.")
+    """Locked when the gateway is the Flint 2 (by its MAC address), or when the gateway address matches and
+    the internet provider is Converge. Neither the address nor an unknown provider is enough alone."""
+    if snap.gateway_mac.lower() in FLINT2_MACS:
+        return True, LOCK_REASON
+    if snap.gateway == FLINT2_GATEWAY and asn == CONVERGE_ASN:
+        return True, LOCK_REASON
     return False, ""
 
 

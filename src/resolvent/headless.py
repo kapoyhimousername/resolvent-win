@@ -34,9 +34,15 @@ def _writer(log: TextIO | None) -> Any:
 def _describe(ev: dict[str, Any]) -> str | None:
     t = ev.get("type")
     if t == "progress":
+        ping = f"gateway ping {ev['ping_ms']:.0f} ms" if ev.get("ping_ms") is not None else "no gateway ping"
+        if ev.get("phase") == "probes":
+            return f"DNS queries done. Checking how near the answers are: {ev['probes_left']} left, {ping}"
+        if ev.get("phase") == "owners":
+            return f"Looking up network owners: {ev['owners_done']} of {ev['owners_total']}"
         eta = ev.get("eta_s")
-        return (f"{ev['queries']} of about {ev['planned']} queries, {ev['errors']} failed, {ev['rate']}/s, "
-                f"gateway ping {ev.get('ping_ms')} ms" + (f", about {eta // 60} min left" if eta else ""))
+        left = f", about {max(1, round(eta / 60))} min of queries left" if eta else ""
+        return (f"{ev['queries']} of about {ev['planned']} queries, {ev['errors']} failed, {ev['rate']:.1f}/s, "
+                f"{ping}{left}")
     if t == "event":
         return f"{ev['what']}" + (f": {ev['detail']}" if ev.get("detail") else "")
     if t == "unit-down":
@@ -99,7 +105,14 @@ async def run_test(profile: str, resolvers: str, protocols: str, family: str, bu
         e = prepared.plan.estimate
         say(f"About {e['total_s'] // 60} min, {e['queries']} queries, {e['data_mb']} MB of data")
 
+        shown: dict[str, Any] = {"t": 0.0, "phase": ""}
+
         def emit(ev: dict[str, Any]) -> None:
+            if ev.get("type") == "progress":
+                # One progress line every 10 seconds, and one whenever the phase changes.
+                if ev.get("phase") == shown["phase"] and time.monotonic() - shown["t"] < 10:
+                    return
+                shown["t"], shown["phase"] = time.monotonic(), ev.get("phase", "")
             text = _describe(ev)
             if text:
                 say(text)

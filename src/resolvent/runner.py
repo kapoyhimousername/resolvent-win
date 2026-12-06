@@ -41,7 +41,8 @@ MAX_BACKOFFS = 3
 MAX_CONNECT_IPS = 600
 MAX_ASN_IPS = 150
 MAX_HTTP_PAIRS = 150
-DRAIN_LIMIT_S = 150
+DRAIN_LIMIT_S = 45          # answer probes still queued when the DNS queries end get this long
+OWNER_PARALLEL = 8          # owner lookups in flight at once (each waits on a DNS round trip)
 LAG_TICK_S = 0.25
 PROGRESS_EVERY_S = 1.0
 
@@ -112,6 +113,9 @@ class Runner:
         self.dns_done = asyncio.Event()
         self.last_ping: float | None = None
         self._as_names: dict[str, str] = {}      # owner names already looked up, by AS number
+        self.phase = "dns"                        # dns | probes | owners
+        self.owners_total = 0
+        self.owners_done = 0
         self.max_lag_ms = 0.0
         outdir.mkdir(parents=True, exist_ok=True)
         self._raw: TextIO = open(outdir / "raw.jsonl", "w", buffering=1, encoding="utf-8")
@@ -228,8 +232,8 @@ class Runner:
             ms = await transports.tcp_connect_ms(ip, 443, 2.0)
             self._w(self._probes, {"type": "connect", "t": round(t, 3), "ip": ip,
                                    "ms": None if ms is None else round(ms, 3)})
-            if n < 2:
-                await self.connect_q.put((ip, n + 1))
+            if n < 2 and not self.dns_done.is_set():
+                await self.connect_q.put((ip, n + 1))   # a second probe only while the queries still run
 
     async def http_lane(self) -> None:
         if not self.plan.http_hosts:
@@ -250,7 +254,7 @@ class Runner:
                 ms, status, err = await transports.https_ttfb(ip, host, path, 6.0)
                 self._w(self._probes, {"type": "http", "t": round(t, 3), "host": host, "ip": ip, "path": path,
                                        "ms": None if ms is None else round(ms, 3), "status": status, "err": err})
-            if n < 2:
+            if n < 2 and not self.dns_done.is_set():
                 await self.http_q.put((host, ip, n + 1))
 
     def _feed_lanes(self, us: UnitState, task: Task, r: transports.QResult) -> None:
@@ -491,17 +495,24 @@ class Runner:
 
     async def progress_loop(self) -> None:
         last_board = 0.0
+        recent: deque[tuple[float, int]] = deque(maxlen=15)   # the rate over the last 15 seconds
         while not self.stop:
             await asyncio.sleep(PROGRESS_EVERY_S)
             el = time.monotonic() - self.started
             q = self.counts["queries"]
-            rate = q / el if el > 0 else 0.0
+            recent.append((time.monotonic(), q))
+            t_old, q_old = recent[0]
+            rate = (q - q_old) / (time.monotonic() - t_old) if time.monotonic() > t_old else 0.0
             left = sum(len(u.queue) for u in self.units.values())
             rounds_left = max(0, len(self.plan.rounds) - self.round - 1)
+            # The pace cannot beat the total rate limit, so the first seconds (opening connections) do not
+            # produce a wild estimate.
+            pace = min(max(rate, 0.1), self.budget.total_qps) if rate > 0 else self.budget.total_qps
             ev: dict[str, Any] = {
-                "type": "progress", "elapsed_s": round(el, 1), "queries": q, "planned": self.total_planned,
-                "errors": self.counts["errors"], "rate": round(rate, 2), "left_in_round": left,
-                "eta_s": round(left / rate) if rate > 0 else None, "round": self.round + 1,
+                "type": "progress", "phase": self.phase, "elapsed_s": round(el, 1), "queries": q,
+                "planned": self.total_planned, "errors": self.counts["errors"], "rate": round(rate, 2),
+                "left_in_round": left, "eta_s": round(left / pace) if self.phase == "dns" else None,
+                "owners_done": self.owners_done, "owners_total": self.owners_total, "round": self.round + 1,
                 "rounds": len(self.plan.rounds), "rounds_left": rounds_left, "ping_ms": self.last_ping,
                 "probes_left": self.connect_q.qsize() + self.http_q.qsize(),
                 "units_live": sum(1 for u in self.units.values() if not u.disabled),
@@ -524,17 +535,24 @@ class Runner:
         if not ips:
             return
         via = next((d for d in self.network_dns if ":" not in d and not d.startswith("127.")), "1.1.1.1")
+        self.phase, self.owners_total, self.owners_done = "owners", len(ips), 0
         self.event("Looking up network owners", f"{len(ips)} answer addresses (Team Cymru)")
         bucket = Bucket(5.0)
-        for ip in ips:
-            if self.stop:
-                return
-            while not bucket.ready():
-                await asyncio.sleep(bucket.wait_s())
-            bucket.take()
-            info = await networks.asn_of(ip, via, self._as_names)
-            if info.asn:
-                self._w(self._probes, {"type": "asn", "ip": ip, "asn": info.asn, "as_name": info.as_name})
+        sem = asyncio.Semaphore(OWNER_PARALLEL)
+
+        async def one(ip: str) -> None:
+            async with sem:
+                if self.stop:
+                    return
+                while not bucket.ready():
+                    await asyncio.sleep(bucket.wait_s())
+                bucket.take()
+                info = await networks.asn_of(ip, via, self._as_names)
+                self.owners_done += 1
+                if info.asn:
+                    self._w(self._probes, {"type": "asn", "ip": ip, "asn": info.asn, "as_name": info.as_name})
+
+        await asyncio.gather(*(one(ip) for ip in ips))
 
     # ------------------------------------------------------------ main
     def request_stop(self, reason: str = "stopped by you") -> None:
@@ -577,6 +595,7 @@ class Runner:
             self._w(self._probes, {"type": "round", "t": time.time(), "round": rnd})
             await self._dispatch_round()
         self.dns_done.set()
+        self.phase = "probes"
         drain_start = time.monotonic()
         while any(not lane.done() for lane in lanes) and time.monotonic() - drain_start < DRAIN_LIMIT_S \
                 and not self.stop:

@@ -94,6 +94,10 @@ python tools/check_exe.py dist/Resolvent/Resolvent.exe
 
 The installer appears in `installer\output`. Release builds are signed on the author's PC. The signing certificate never enters this repository.
 
+### Checking a build on your PC
+
+[docs/checking-a-build.md](https://github.com/kapoyhimousername/resolvent-win/blob/dev/docs/checking-a-build.md) walks through installing a development build, running its self-test and a Quick test, and what good and bad results look like.
+
 ### Running a test without the window
 
 The installed app can run a test from PowerShell. It runs the same checks as the window first and refuses to start when the network is the locked Converge network or when something decrypts HTTPS.
@@ -118,7 +122,7 @@ The paths below are on the `dev` branch until the first release.
 | `assets` | The app icon, PNG sizes from 16 to 1024 px, and brand images |
 | `installer` | The Inno Setup script |
 | `tools` | Build helpers: resources, version information, exe checks, icon builder |
-| `docs` | The requirements tracker |
+| `docs` | The requirements tracker and the build check procedure |
 
 ## Author
 

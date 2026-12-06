@@ -123,3 +123,19 @@ async def test_interception_check_detects_a_substituted_certificate(fake_resolve
         assert clean.verdict == "clean"
     finally:
         safety._handshake = original  # type: ignore[assignment]
+
+
+def test_lock_needs_the_flint2_mac_or_converge_itself():
+    from resolvent import networks
+
+    def snap(gw, mac):
+        ad = winnet.Adapter(1, "{x}", "Wi-Fi", "w", 71, "wifi", True, "")
+        return winnet.Snapshot(True, ad, [ad], True, False, gateway=gw, gateway_mac=mac)
+
+    flint = "94:83:c4:d1:46:0f"
+    deco = "5c:e9:31:90:27:f9"     # the PLDT Deco network also uses gateway 192.168.254.1
+    assert networks.lock_state(snap("192.168.254.1", flint), "")[0]           # provider lookup failed: still locked
+    assert networks.lock_state(snap("192.168.254.1", deco), "17639")[0]       # Converge provider with that gateway
+    assert not networks.lock_state(snap("192.168.254.1", deco), "")[0]        # Deco, provider unknown: not locked
+    assert not networks.lock_state(snap("192.168.254.1", deco), "10139")[0]   # Deco on PLDT/Smart
+    assert not networks.lock_state(snap("192.168.68.1", deco), "17639")[0]    # Converge elsewhere
