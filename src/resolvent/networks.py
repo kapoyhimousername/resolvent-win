@@ -167,15 +167,31 @@ def network_id(snap: winnet.Snapshot, asn: str) -> str:
 
 def _same_router(saved: dict[str, dict[str, Any]], snap: winnet.Snapshot,
                  asn: str = "") -> tuple[str, dict[str, Any] | None]:
-    """The one saved network with this adapter type and this router's MAC address. Nothing when the MAC is
-    unknown, or when none or more than one match, so two networks are never mixed up."""
+    """The one saved network that is this network, when the id changed because a lookup failed this time or
+    when the network was saved: the router's MAC address can be missing from a scan (Windows had not yet
+    looked it up), and so can the internet provider. Nothing when none or more than one match, so two
+    networks are never mixed up.
+
+    With the MAC known on both sides, the MAC decides (and a known provider must not differ). When either side
+    lacks the MAC, the router's address is not enough (the PLDT Deco and the Converge Flint 2 both use
+    192.168.254.1), so the provider must be known and the same, and the DNS servers the network hands out
+    must be the same when both sides have them."""
     a = snap.adapter
     kind = a.kind if a else ""
-    if not snap.gateway_mac:
-        return "", None     # the router's address alone never identifies a network (shared subnets)
-    hits = [(k, v) for k, v in saved.items() if v.get("adapter") == kind
-            and (not asn or v.get("asn") in ("", None, asn))
-            and str(v.get("gateway_mac", "")).lower() == snap.gateway_mac.lower()]
+    mac = snap.gateway_mac.lower()
+    dns = sorted(snap.network_dns or snap.dns)
+    same_kind = {k: v for k, v in saved.items() if v.get("adapter") == kind}
+    if mac:
+        hits = [(k, v) for k, v in same_kind.items() if str(v.get("gateway_mac", "")).lower() == mac
+                and (not asn or v.get("asn") in ("", None, asn))]
+        if hits:
+            return hits[0] if len(hits) == 1 else ("", None)
+    if not asn:
+        return "", None
+    hits = [(k, v) for k, v in same_kind.items()
+            if (not mac or not v.get("gateway_mac"))
+            and v.get("gateway") == snap.gateway and v.get("asn") == asn
+            and (not v.get("network_dns") or not dns or sorted(v["network_dns"]) == dns)]
     return hits[0] if len(hits) == 1 else ("", None)
 
 
@@ -198,7 +214,8 @@ def save(net: Network, saved: dict[str, dict[str, Any]] | None = None) -> None:
                      "first_seen": old.get("first_seen", time.time()), "last_seen": time.time(),
                      "asn": net.public4.asn or net.public6.asn,
                      "as_name": net.public4.as_name or net.public6.as_name, "gateway": net.gateway,
-                     "gateway_mac": net.gateway_mac, "adapter": net.adapter}
+                     "gateway_mac": net.gateway_mac or old.get("gateway_mac", ""), "adapter": net.adapter,
+                     "network_dns": net.dns or old.get("network_dns", [])}
     p = _store_path()
     p.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=p.parent, prefix=".networks.")

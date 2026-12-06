@@ -239,6 +239,38 @@ def test_a_named_network_is_found_by_its_router_when_the_provider_lookup_fails()
     assert networks._same_router(with_asn, snap("192.168.254.1", deco), "17639")[0] == ""      # another provider
 
 
+def test_a_named_network_is_found_when_the_router_mac_is_missing_from_one_scan():
+    """Windows (and Linux) can scan before the router's MAC address is in the neighbour cache, so a network
+    saved with its MAC can come back without one, and the other way round. It is still the same network
+    when the provider is known and the same, and the handed-out DNS servers match. The shared subnet of the
+    PLDT Deco and the Converge Flint 2 must never make them match each other."""
+    from resolvent import networks
+
+    def snap(mac, dns):
+        ad = winnet.Adapter(1, "{x}", "Wi-Fi", "w", 71, "wifi", True, "")
+        return winnet.Snapshot(True, ad, [ad], True, False, gateway="192.168.254.1", gateway_mac=mac,
+                               dns=dns, network_dns=dns)
+
+    deco, flint = "5c:e9:31:90:27:f9", "94:83:c4:d1:46:0f"
+    adguard, router = ["94.140.14.49", "94.140.14.59"], ["192.168.254.1"]
+    deco_saved = {"gateway": "192.168.254.1", "gateway_mac": deco, "adapter": "wifi", "asn": "9299", "network_dns": adguard}
+    saved = {"aaa": deco_saved}
+    assert networks._same_router(saved, snap("", adguard), "9299")[0] == "aaa"           # MAC missing this time
+    assert networks._same_router(saved, snap("", adguard), "")[0] == ""                  # provider unknown too: no
+    assert networks._same_router(saved, snap("", adguard), "17639")[0] == ""             # Converge, not PLDT
+    assert networks._same_router(saved, snap("", router), "9299")[0] == ""               # other DNS handed out
+    no_mac = {"aaa": dict(deco_saved, gateway_mac="")}
+    assert networks._same_router(no_mac, snap(deco, adguard), "9299")[0] == "aaa"        # MAC missing when saved
+    assert networks._same_router(no_mac, snap(flint, adguard), "17639")[0] == ""         # Flint 2: other provider
+    # with the MAC on both sides, a different MAC is a different router even with the same provider
+    assert networks._same_router(saved, snap(flint, adguard), "9299")[0] == ""
+    # an old save without the DNS list still matches on the provider and the address
+    old = {"aaa": {k: v for k, v in deco_saved.items() if k != "network_dns"}}
+    assert networks._same_router(old, snap("", adguard), "9299")[0] == "aaa"
+    both = {"aaa": deco_saved, "bbb": dict(deco_saved, gateway_mac="aa:bb:cc:dd:ee:ff")}
+    assert networks._same_router(both, snap("", adguard), "9299")[0] == ""               # two candidates: none
+
+
 
 def test_networks_on_the_same_subnet_are_told_apart():
     """The PLDT Deco and the Converge Flint 2 both use 192.168.254.x by the user's choice. Ids and the lock

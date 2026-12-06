@@ -101,11 +101,14 @@ def test_engine_commands_config_estimate_runs_and_watch(tmp_path, monkeypatch):
         assert watch["watching"] is (sys.platform == "win32")
         with pytest.raises(RuntimeError):
             engine.call("summary", run_id="does-not-exist")
-        engine.call("detect", timeout=60)
+        first = engine.call("detect", timeout=60)["network"]
         net = engine.call("network_update", name="Home Wi-Fi", kind="mobile", peak_hours=[18, 24])
         assert (net["name"], net["kind"], net["peak_hours"], net["known"]) == ("Home Wi-Fi", "mobile", [18, 24], True)
         again = engine.call("detect", timeout=60)["network"]
-        assert (again["name"], again["kind"], again["peak_hours"]) == ("Home Wi-Fi", "mobile", [18, 24])
+        # On failure, show what the two scans saw (the router's MAC and the provider decide the id).
+        seen = {k: (first.get(k), again.get(k)) for k in ("id", "gateway", "gateway_mac", "dns", "adapter")}
+        seen["asn"] = ((first.get("public4") or {}).get("asn"), (again.get("public4") or {}).get("asn"))
+        assert (again["name"], again["kind"], again["peak_hours"]) == ("Home Wi-Fi", "mobile", [18, 24]), seen
         for bad in ({"name": ""}, {"kind": "office"}, {"peak_hours": [23, 19]}, {"peak_hours": [0, 25]}):
             with pytest.raises(RuntimeError):
                 engine.call("network_update", **bad)
