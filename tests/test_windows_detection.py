@@ -162,3 +162,13 @@ def test_the_current_network_profile_is_picked():
     assert winnet.pick_profile(subs, ["10.0.0.5"], "192.168.254.1") is None
     only = {"AA": subs["AA"], "CC": {}}
     assert winnet.pick_profile(only, [], "")[0] == "AA"
+
+
+def test_servers_in_use_that_dhcp_did_not_hand_out_count_as_typed_in():
+    """The PLDT Wi-Fi case: DHCP hands out the Deco (192.168.254.1), Windows uses 8.8.4.4 and 1.1.1.1."""
+    from resolvent.winnet import differs_from_dhcp
+
+    assert differs_from_dhcp(["8.8.4.4", "1.1.1.1"], ["192.168.254.1"])
+    assert not differs_from_dhcp(["192.168.254.1"], ["192.168.254.1"])
+    assert not differs_from_dhcp(["192.168.254.1", "fe80::1"], ["192.168.254.1"])   # IPv6 from the router
+    assert not differs_from_dhcp(["8.8.8.8"], [])                                    # nothing to compare with

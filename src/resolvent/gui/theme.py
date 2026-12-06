@@ -1,0 +1,82 @@
+"""Colors and type for the window, taken from the approved mockup.
+
+The window follows the Windows light or dark setting (Settings > Personalization > Colors) unless you pick
+Light or Dark in Resolvent's settings. QML reads `theme.c.<name>` for colors, `theme.dark`, and `theme.mica`.
+CSS rgba() values from the mockup are written here as #AARRGGBB.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
+from PySide6.QtGui import QGuiApplication
+
+
+def _rgba(r: int, g: int, b: int, a: float) -> str:
+    return f"#{round(a * 255):02x}{r:02x}{g:02x}{b:02x}"
+
+
+LIGHT: dict[str, str] = {
+    "canvas": "#dce4ef", "win": "#edf2f9", "card": _rgba(255, 255, 255, .80), "card2": _rgba(255, 255, 255, .52),
+    "solid": "#ffffff", "stroke": _rgba(16, 36, 72, .09), "stroke2": _rgba(16, 36, 72, .17),
+    "tx": "#0d1626", "tx2": "#3a4860", "tx3": "#566479", "acc": "#0a66d1", "accTx": "#ffffff",
+    "accBg": _rgba(10, 102, 209, .10), "cy": "#0b7a96", "cyBg": _rgba(11, 122, 150, .10),
+    "amb": "#9a5b00", "ambBg": _rgba(245, 170, 40, .17), "grn": "#0f7a45", "grnBg": _rgba(30, 170, 105, .13),
+    "red": "#b42318", "redBg": _rgba(220, 50, 40, .09), "redLine": _rgba(180, 35, 24, .35),
+    "track": _rgba(16, 36, 72, .08), "ring": _rgba(10, 102, 209, .13), "glow": _rgba(10, 102, 209, .20),
+    "scrim": _rgba(220, 228, 240, .55), "shadow": _rgba(13, 22, 38, .10),
+}
+DARK: dict[str, str] = {
+    "canvas": "#060a12", "win": "#0b1220", "card": _rgba(25, 37, 61, .62), "card2": _rgba(36, 51, 82, .45),
+    "solid": "#141f33", "stroke": _rgba(150, 185, 255, .11), "stroke2": _rgba(150, 185, 255, .22),
+    "tx": "#e9eff9", "tx2": "#b4c1d7", "tx3": "#8d9cb5", "acc": "#4aa3ff", "accTx": "#04101f",
+    "accBg": _rgba(74, 163, 255, .14), "cy": "#4fd6f2", "cyBg": _rgba(79, 214, 242, .12),
+    "amb": "#f6bd54", "ambBg": _rgba(246, 189, 84, .14), "grn": "#45d99b", "grnBg": _rgba(69, 217, 155, .12),
+    "red": "#ff7f75", "redBg": _rgba(255, 90, 80, .13), "redLine": _rgba(255, 127, 117, .45),
+    "track": _rgba(150, 185, 255, .10), "ring": _rgba(79, 214, 242, .12), "glow": _rgba(79, 214, 242, .28),
+    "scrim": _rgba(4, 8, 16, .55), "shadow": _rgba(0, 0, 0, .35),
+}
+MODES = ("auto", "light", "dark")
+
+
+class Theme(QObject):
+    changed = Signal()
+
+    def __init__(self, mode: str = "auto", parent: QObject | None = None) -> None:
+        super().__init__(parent)
+        self._mode = mode if mode in MODES else "auto"
+        self._mica = False
+        hints = QGuiApplication.styleHints()
+        hints.colorSchemeChanged.connect(lambda *_: self.changed.emit())
+
+    def _system_dark(self) -> bool:
+        return QGuiApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark
+
+    def _get_dark(self) -> bool:
+        return self._mode == "dark" or (self._mode == "auto" and self._system_dark())
+
+    def _get_c(self) -> dict[str, Any]:
+        return dict(DARK if self._get_dark() else LIGHT)
+
+    def _get_mode(self) -> str:
+        return self._mode
+
+    def _get_mica(self) -> bool:
+        return self._mica
+
+    def set_mica(self, on: bool) -> None:
+        if on != self._mica:
+            self._mica = on
+            self.changed.emit()
+
+    @Slot(str)
+    def setMode(self, mode: str) -> None:  # noqa: N802  (QML naming)
+        if mode in MODES and mode != self._mode:
+            self._mode = mode
+            self.changed.emit()
+
+    dark = Property(bool, _get_dark, notify=changed)
+    c = Property("QVariantMap", _get_c, notify=changed)  # type: ignore[arg-type]  # PySide accepts Qt type names
+    mode = Property(str, _get_mode, notify=changed)
+    mica = Property(bool, _get_mica, notify=changed)

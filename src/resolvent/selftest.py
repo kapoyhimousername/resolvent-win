@@ -120,10 +120,8 @@ def check_window() -> tuple[str, str]:
         problems.append("window icon is empty")
     if window.minimumWidth() != MIN_WIDTH or window.minimumHeight() != MIN_HEIGHT:
         problems.append(f"minimum size is {window.minimumWidth()} x {window.minimumHeight()}")
-    window.resize(MIN_WIDTH - 100, MIN_HEIGHT - 100)
-    app.processEvents()
-    if window.width() < MIN_WIDTH or window.height() < MIN_HEIGHT:
-        problems.append("window shrank below its minimum size")
+    if window.errors:
+        problems.append("QML: " + "; ".join(window.errors[:3]))
     window.close()
     app.processEvents()
     if problems:

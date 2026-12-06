@@ -1,0 +1,174 @@
+// Past tests: a list on the left, the chosen test's results on the right (stacked on narrow windows).
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "../parts"
+
+Item {
+    id: pg
+    property var app: null
+    property var runs: []
+    property string selected: ""
+    property var summary: null
+    property string error: ""
+    readonly property bool narrow: width < 860
+
+    function load() {
+        app.call("runs", {}, function (ok, d) {
+            if (!ok) { pg.error = d; return }
+            pg.runs = d.slice().reverse()
+            var want = pg.app.lastRun || (pg.runs.length ? pg.runs[0].run_id : "")
+            if (want && want !== pg.selected) pg.open(want)
+        })
+    }
+    function open(id) {
+        selected = id; summary = null
+        app.call("summary", {run_id: id}, function (ok, d) { if (ok) pg.summary = d; else pg.error = d })
+    }
+    onVisibleChanged: if (visible && app) load()
+
+    readonly property var ranked: summary ? summary.units.filter(function (u) { return u.rank }) : []
+    readonly property var notRanked: summary ? summary.units.filter(function (u) { return !u.rank }) : []
+    readonly property real scaleMax: Math.max.apply(null, ranked.map(function (u) { return u.score_ci[1] || u.score || 0 }).concat([1]))
+
+    GridLayout {
+        anchors.fill: parent
+        anchors.margins: 16
+        columns: pg.narrow ? 1 : 2
+        columnSpacing: 16; rowSpacing: 16
+
+        Card {
+            Layout.preferredWidth: pg.narrow ? -1 : 300
+            Layout.fillWidth: pg.narrow
+            Layout.fillHeight: !pg.narrow
+            Layout.preferredHeight: pg.narrow ? 220 : -1
+            Heading { eyebrow: "Results"; title: "Tests (" + pg.runs.length + ")"
+                      helpBody: "Every test is kept in Documents\\Resolvent\\runs. Tests imported from Resolvent 1.2.0 are marked and can only be viewed." }
+            ListView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.preferredHeight: pg.narrow ? 120 : 400
+                clip: true
+                spacing: 4
+                model: pg.runs
+                delegate: AbstractButton {
+                    required property var modelData
+                    width: ListView.view.width
+                    height: 54
+                    hoverEnabled: true
+                    onClicked: pg.open(modelData.run_id)
+                    Accessible.name: modelData.run_id
+                    background: Rectangle { radius: 6; color: pg.selected === modelData.run_id ? theme.c.accBg : (parent.hovered ? theme.c.track : "transparent") }
+                    contentItem: ColumnLayout {
+                        spacing: 2
+                        Clip { text: (modelData.network && modelData.network.name ? modelData.network.name : "Imported from 1.2.0")
+                               color: theme.c.tx; font.pixelSize: 13; font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight; leftPadding: 8 }
+                        Clip { text: (modelData.started ? new Date(modelData.started * 1000).toLocaleString(Qt.locale(), "d MMM yyyy, HH:mm") : modelData.run_id)
+                                     + "  " + (modelData.profile || "") + (modelData.time_of_day ? "  " + modelData.time_of_day : "")
+                               color: theme.c.tx3; font.pixelSize: 11; Layout.fillWidth: true; elide: Text.ElideRight; leftPadding: 8 }
+                    }
+                }
+            }
+        }
+
+        ScrollView {
+            id: detail
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            contentWidth: availableWidth
+            clip: true
+            ColumnLayout {
+                width: detail.availableWidth
+                spacing: 16
+                Card {
+                    visible: !pg.summary
+                    Layout.fillWidth: true
+                    Para { text: pg.error !== "" ? pg.error : pg.runs.length ? "Loading the results." : "No tests yet. Results appear here after your first test." }
+                }
+                Card {
+                    visible: !!pg.summary
+                    Layout.fillWidth: true
+                    Heading {
+                        eyebrow: pg.summary ? (pg.summary.profile_title || "") + (pg.summary.time_of_day ? ", " + pg.summary.time_of_day : "") : ""
+                        title: pg.summary && pg.summary.network && pg.summary.network.name ? pg.summary.network.name : "Results"
+                        helpTitle: "Reading the score"
+                        helpBody: "The score is the average wait for one everyday lookup, in milliseconds, plus a cost for failed lookups and for answers that point farther away than the best answer. Lower is better. The bar shows the 95% range. Results whose ranges overlap with the best one are tied with it."
+                    }
+                    Repeater { model: pg.summary ? pg.summary.headline : []
+                               delegate: Para { required property var modelData; text: modelData } }
+                    Para { small: true; visible: !!pg.summary && pg.summary.local && pg.summary.local.ping_available === false
+                           text: "Your router did not answer ping, so local slowdowns could not be measured or set aside." }
+                    Para { small: true; visible: !!pg.summary && pg.summary.local && pg.summary.local.ping_available === true
+                           text: pg.summary && pg.summary.local ? "Router ping: usually " + (pg.summary.local.ping_usual_ms || 0).toFixed(0) + " ms, "
+                                 + pg.summary.local.spikes + " slow moments set aside." : "" }
+                    Btn { text: "Open the test folder"; glyph: ""
+                          onClicked: backend.openFolder(pg.runs.filter(function (r) { return r.run_id === pg.selected })[0].path) }
+                }
+                Card {
+                    visible: pg.ranked.length > 0
+                    Layout.fillWidth: true
+                    Heading { eyebrow: "Ranking"; title: "Score per resolver" }
+                    Repeater {
+                        model: pg.ranked
+                        delegate: GridLayout {
+                            required property var modelData
+                            readonly property bool narrow: width < 620
+                            Layout.fillWidth: true
+                            columns: narrow ? 3 : 4
+                            columnSpacing: 10; rowSpacing: 4
+                            Text { text: modelData.rank; color: theme.c.tx3; font.pixelSize: 12; Layout.preferredWidth: 22; horizontalAlignment: Text.AlignRight }
+                            Clip { text: modelData.label; color: theme.c.tx; font.pixelSize: 12; font.weight: modelData.tied_best ? Font.DemiBold : Font.Normal
+                                   Layout.columnSpan: parent.narrow ? 2 : 1
+                                   Layout.fillWidth: parent.narrow
+                                   Layout.preferredWidth: parent.narrow ? -1 : Math.min(340, parent.width * 0.42) }
+                            Item { visible: parent.narrow; Layout.preferredWidth: 22 }
+                            Item {
+                                Layout.fillWidth: true; height: 14
+                                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 2; color: theme.c.track }
+                                Rectangle {   // the 95% range
+                                    anchors.verticalCenter: parent.verticalCenter; height: 8; radius: 4
+                                    color: modelData.tied_best ? theme.c.accBg : theme.c.track
+                                    border.color: modelData.tied_best ? theme.c.acc : theme.c.stroke2
+                                    x: parent.width * (modelData.score_ci[0] || modelData.score) / pg.scaleMax
+                                    width: Math.max(2, parent.width * ((modelData.score_ci[1] || modelData.score) - (modelData.score_ci[0] || modelData.score)) / pg.scaleMax)
+                                }
+                                Rectangle {   // the score
+                                    anchors.verticalCenter: parent.verticalCenter; width: 3; height: 14; radius: 1
+                                    color: modelData.tied_best ? theme.c.acc : theme.c.tx2
+                                    x: parent.width * modelData.score / pg.scaleMax - 1
+                                }
+                            }
+                            Text { text: modelData.score.toFixed(1) + " ms"; color: theme.c.tx; font.pixelSize: 12
+                                   Layout.preferredWidth: 72; horizontalAlignment: Text.AlignRight }
+                        }
+                    }
+                }
+                Card {
+                    visible: pg.notRanked.length > 0
+                    Layout.fillWidth: true
+                    Heading { eyebrow: "Not ranked"; title: "Left out, and why" }
+                    Repeater { model: pg.notRanked
+                               delegate: Para { required property var modelData; small: true; text: modelData.label + ": " + (modelData.why_not || modelData.disabled) } }
+                }
+                Card {
+                    visible: !!pg.summary && pg.summary.devices.length > 0
+                    Layout.fillWidth: true
+                    Heading { eyebrow: "Your devices"; title: "What to set"
+                              helpBody: "Each device card uses only the protocols that device supports. A change is worth making only when the same picks win across four Standard tests: two at peak and two off-peak, on two days." }
+                    Repeater {
+                        model: pg.summary ? pg.summary.devices : []
+                        delegate: ColumnLayout {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            spacing: 4
+                            Text { text: modelData.name; color: theme.c.tx; font.pixelSize: 14; font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                            Para { text: modelData.verdict }
+                            Repeater { model: modelData.lines; delegate: Para { required property var modelData; small: true; text: modelData } }
+                        }
+                    }
+                }
+                Item { Layout.preferredHeight: 8 }
+            }
+        }
+    }
+}

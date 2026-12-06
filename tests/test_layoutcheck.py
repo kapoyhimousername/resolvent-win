@@ -1,0 +1,129 @@
+"""The layout checker must catch the faults it is meant to catch, and pass layouts that are fine.
+
+Each case is a small QML scene. A checker that reports nothing for every scene would pass the real
+window without proving anything, so the faulty scenes here must each produce a problem.
+"""
+
+from __future__ import annotations
+
+import os
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+pytest.importorskip("PySide6.QtQuick")
+
+from PySide6.QtCore import QUrl  # noqa: E402
+from PySide6.QtGui import QColor, QGuiApplication, QImage  # noqa: E402
+from PySide6.QtQuick import QQuickView  # noqa: E402
+
+from resolvent.gui import layoutcheck  # noqa: E402
+
+LONG = "Cloudflare for Families (malware) over DoH3 on port 8443"
+
+
+@pytest.fixture(scope="module")
+def app():
+    return QGuiApplication.instance() or QGuiApplication([])
+
+
+def scene(app, tmp_path, body: str, w: int = 400, h: int = 300):
+    qml = tmp_path / "scene.qml"
+    qml.write_text(f"import QtQuick\nRectangle {{ width: {w}; height: {h}; color: 'white'\n{body}\n}}\n")
+    view = QQuickView()
+    view.setSource(QUrl.fromLocalFile(str(qml)))
+    assert not view.errors(), view.errors()
+    view.resize(w, h)
+    view.show()
+    layoutcheck._wait(app, 0.1)
+    return view, layoutcheck.check(view.rootObject(), "case")
+
+
+def test_cut_off_text_is_caught(app, tmp_path):
+    view, (problems, elided) = scene(app, tmp_path, f"Text {{ width: 120; text: '{LONG}' }}")
+    assert any("cut off" in p for p in problems), problems
+
+
+def test_elided_text_is_counted_not_failed(app, tmp_path):
+    view, (problems, elided) = scene(app, tmp_path, f"Text {{ width: 120; elide: Text.ElideRight; text: '{LONG}' }}")
+    assert problems == [] and elided == 1
+
+
+def test_squeezed_text_is_caught(app, tmp_path):
+    view, (problems, elided) = scene(app, tmp_path, "Text { width: 6; elide: Text.ElideRight; text: 'Stop the test' }")
+    assert any("squeezed" in p for p in problems), problems
+
+
+def test_button_in_a_wrapping_row_keeps_its_text(app, tmp_path):
+    """A button inside a Flow once lost its text (its width depended on itself)."""
+    qml_dir = os.path.join(os.path.dirname(layoutcheck.__file__), "qml")
+    body = ("property var theme: QtObject { property var c: ({acc: 'blue', accTx: 'white', tx: 'black', card: 'white', "
+            "card2: 'white', track: 'grey', stroke2: 'grey'}) }\n"
+            "BtnRow { width: 380\n Btn { text: 'Open the settings folder'; glyph: 'x' }\n Btn { text: 'Stop the test' } }")
+    qml = tmp_path / "scene.qml"
+    qml.write_text(f"import QtQuick\nimport QtQuick.Layouts\nimport 'file://{qml_dir}/parts'\n"
+                   f"Rectangle {{ id: rootItem; width: 400; height: 200; color: 'white'\n{body}\n}}\n")
+    view = QQuickView()
+    view.setSource(QUrl.fromLocalFile(str(qml)))
+    assert not view.errors(), view.errors()
+    view.show()
+    layoutcheck._wait(app, 0.1)
+    widths = {str(i.property("text")): i.width() for i in layoutcheck.walk(view.rootObject()) if i.inherits("QQuickText")}
+    assert widths.get("Open the settings folder", 0) > 100 and widths.get("Stop the test", 0) > 50, widths
+    problems, elided = layoutcheck.check(view.rootObject(), "case")
+    assert problems == [] and elided == 0, (problems, sorted(layoutcheck.ELIDED))
+
+
+def test_wrapped_text_passes(app, tmp_path):
+    view, (problems, elided) = scene(app, tmp_path, f"Text {{ width: 120; wrapMode: Text.Wrap; text: '{LONG}' }}")
+    assert problems == [] and elided == 0
+
+
+def test_text_running_out_of_its_chip_is_caught(app, tmp_path):
+    body = f"Rectangle {{ x: 10; y: 10; width: 80; height: 24; border.width: 1\n Text {{ x: 6; text: '{LONG}'; width: implicitWidth }} }}"
+    view, (problems, elided) = scene(app, tmp_path, body)
+    assert any("out of its box" in p for p in problems), problems
+
+
+def test_text_past_the_window_is_caught(app, tmp_path):
+    view, (problems, elided) = scene(app, tmp_path, "Item { x: 380; width: 200; height: 20\n Text { text: 'Runs past the right edge'; width: implicitWidth } }")
+    assert any("past the window" in p for p in problems), problems
+
+
+def test_text_inside_a_scrolling_area_is_allowed_past_the_window(app, tmp_path):
+    body = "Flickable { anchors.fill: parent; contentHeight: 900\n Text { y: 700; text: 'Further down the page' } }"
+    view, (problems, elided) = scene(app, tmp_path, body)
+    assert problems == []
+
+
+def test_hidden_text_is_ignored(app, tmp_path):
+    view, (problems, elided) = scene(app, tmp_path, f"Text {{ visible: false; width: 50; text: '{LONG}' }}")
+    assert problems == []
+
+
+def test_blurry_upscaled_image_is_caught(app, tmp_path):
+    img = QImage(40, 40, QImage.Format.Format_ARGB32)
+    img.fill(QColor("teal"))
+    path = tmp_path / "small.png"
+    img.save(str(path))
+    body = f"Image {{ width: 200; height: 200; source: '{QUrl.fromLocalFile(str(path)).toString()}'; fillMode: Image.PreserveAspectFit }}"
+    view, (problems, elided) = scene(app, tmp_path, body)
+    assert any("blurry" in p for p in problems), problems
+
+
+def test_downscaled_image_passes(app, tmp_path):
+    img = QImage(400, 400, QImage.Format.Format_ARGB32)
+    img.fill(QColor("teal"))
+    path = tmp_path / "big.png"
+    img.save(str(path))
+    body = f"Image {{ width: 100; height: 100; source: '{QUrl.fromLocalFile(str(path)).toString()}'; fillMode: Image.PreserveAspectFit }}"
+    view, (problems, elided) = scene(app, tmp_path, body)
+    assert problems == [], problems
+
+
+def test_snap_zones_include_the_minimum_and_halves():
+    sizes = layoutcheck.zones(2.0)
+    assert (480, 400) in sizes
+    assert all(w >= 480 and h >= 400 for w, h in sizes)
+    assert (480, 492) in sizes                         # half of 1920 x 1080 at 200%: 480 x (540 - 48)
+    assert any(w == 1280 for w, _ in layoutcheck.zones(1.5))  # 1920 at 150% maximized

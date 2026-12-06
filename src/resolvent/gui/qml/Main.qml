@@ -1,0 +1,138 @@
+// The Resolvent window: sidebar, pages, the opening panel while the network is read, and the safety checks.
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import QtQuick.Effects
+import "parts"
+import "pages"
+
+Window {
+    id: win
+    title: "Resolvent"
+    width: 1280; height: 860
+    minimumWidth: 480; minimumHeight: 400
+    visible: false
+    onClosing: keeper.save()
+    color: theme.mica ? "transparent" : theme.c.canvas
+    // Colors for the built-in controls (tooltips, scroll bars, the busy circle).
+    palette.window: theme.c.solid
+    palette.windowText: theme.c.tx
+    palette.base: theme.c.solid
+    palette.text: theme.c.tx
+    palette.button: theme.c.card2
+    palette.buttonText: theme.c.tx
+    palette.toolTipBase: theme.c.solid
+    palette.toolTipText: theme.c.tx
+    palette.mid: theme.c.stroke2
+    palette.dark: theme.c.tx3
+    palette.highlight: theme.c.acc
+    palette.highlightedText: theme.c.accTx
+
+    // ---- shared state, filled by the engine
+    property var catalog: null        // resolvers, profiles, devices, settings
+    property var detected: null       // snapshot, network, wifi
+    property var safety: null         // report, intercept
+    property string page: "test"
+    property bool running: false
+    property bool busy: !backend.ready || catalog === null || detected === null
+    property var pending: ({})        // request id -> callback
+    readonly property bool compact: width < 900
+
+    function call(cmd, params, cb) {
+        var id = backend.call(cmd, params || {})
+        if (cb) pending[id] = cb
+        return id
+    }
+    Connections {
+        target: backend
+        function onReplied(id, ok, data) {
+            var cb = win.pending[id]
+            if (cb) { delete win.pending[id]; cb(ok, data) }
+        }
+        function onReadyChanged() {
+            if (backend.ready) {
+                win.call("config", {}, function (ok, d) { if (ok) win.catalog = d; else win.fatal = d })
+                win.detect()
+                win.call("watch", {})
+            }
+        }
+        function onEngineFailed(reason) { win.fatal = reason }
+        function onNetworkEvent(d) { win.detected = null; win.detect() }
+    }
+    property string fatal: ""
+    property var runInfo: null        // the reply to "start": run folder, estimate, skipped
+    property var lastRun: ""          // the folder name of the test that finished last
+    function startChecks(profile, choices) { checks.begin(profile, choices) }
+    function runStarted(info) { runInfo = info; running = true; page = "running" }
+    function detect() {
+        win.call("detect", {}, function (ok, d) { if (ok) win.detected = d; else win.fatal = d })
+    }
+
+    // ---- canvas tint over Mica (opaque when Mica is not available)
+    Rectangle { anchors.fill: parent; color: theme.c.canvas; opacity: theme.mica ? 0.72 : 1 }
+
+    Item {
+        id: shell
+        anchors.fill: parent
+        RowLayout {
+            anchors.fill: parent
+            spacing: 0
+            Sidebar {
+                id: side
+                Layout.fillHeight: true
+                Layout.preferredWidth: win.compact ? 64 : 228
+                compact: win.compact
+                page: win.page
+                app: win
+                onNavigate: function (p) { win.page = p }
+            }
+            Rectangle {
+                Layout.fillWidth: true; Layout.fillHeight: true
+                color: theme.c.win
+                opacity: 1
+                radius: 8
+                border.color: theme.c.stroke
+                StackLayout {
+                    anchors.fill: parent
+                    currentIndex: ["test", "running", "results", "settings", "about"].indexOf(win.page)
+                    TestPage { app: win }
+                    RunningPage { app: win }
+                    ResultsPage { app: win }
+                    SettingsPage { app: win }
+                    AboutPage { app: win }
+                }
+            }
+        }
+    }
+
+    // ---- the opening panel: the window behind it is blurred until the network is known
+    MultiEffect {
+        anchors.fill: shell
+        source: shell
+        visible: opening.visible
+        blurEnabled: true; blur: 1.0; blurMax: 48
+    }
+    Rectangle {
+        id: opening
+        anchors.fill: parent
+        visible: win.busy
+        color: theme.c.scrim
+        ColumnLayout {
+            anchors.centerIn: parent
+            width: Math.min(420, parent.width - 48)
+            spacing: 14
+            Image { source: "qrc:/icons/resolvent-96.png"; sourceSize.width: 96; sourceSize.height: 96
+                    Layout.alignment: Qt.AlignHCenter; Accessible.name: "Resolvent" }
+            Text { text: win.fatal !== "" ? "Resolvent could not start" : "Reading your network"
+                   color: theme.c.tx; font.pixelSize: 20; font.weight: Font.DemiBold; Layout.alignment: Qt.AlignHCenter }
+            Para { horizontalAlignment: Text.AlignHCenter; small: true
+                   text: win.fatal !== "" ? win.fatal
+                         : !backend.ready ? "Starting the test engine."
+                         : win.catalog === null ? "Loading your resolver list."
+                         : "Finding the router, the DNS servers, and your internet provider. This takes a few seconds." }
+            BusyIndicator { running: win.fatal === ""; visible: running; Layout.alignment: Qt.AlignHCenter }
+        }
+    }
+
+    SafetyChecks { id: checks; app: win }
+}

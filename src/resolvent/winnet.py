@@ -431,6 +431,13 @@ def _arp_mac(ip: str) -> str:
     return ":".join(f"{b:02x}" for b in mac[: n.value])
 
 
+def differs_from_dhcp(in_use: list[str], dhcp: list[str]) -> bool:
+    """True when Windows uses an IPv4 DNS server that DHCP did not hand out (so it was typed in). IPv6
+    servers are left out of the comparison, because they usually come from router advertisements."""
+    v4 = [s for s in in_use if ":" not in s]
+    return bool(dhcp) and bool(v4) and any(s not in dhcp for s in v4)
+
+
 def _snapshot_windows() -> Snapshot:
     adapters = _adapters_windows()
     by_index = {a.index: a for a in adapters}
@@ -447,6 +454,10 @@ def _snapshot_windows() -> Snapshot:
     gw4 = next((g for g in best.gateways if ":" not in g), "")
     v6 = i6 is not None and any(a.ipv6 for a in adapters if a.index == i6)
     # When DNS servers were typed into Windows, "this network's DNS" is still what the network hands out.
+    # Windows keeps typed-in servers in more than one place (the adapter key on Windows 10, a per-network
+    # subkey on Windows 11, and elsewhere for some settings pages), so a server in use that DHCP did not
+    # hand out also counts as typed in, wherever Windows stored it.
+    best.dns_manual = best.dns_manual or differs_from_dhcp(best.dns, best.dns_dhcp)
     net_dns = list(best.dns_dhcp) if best.dns_manual and best.dns_dhcp else list(best.dns)
     return Snapshot(True, best, adapters, ipv4=i4 is not None and bool(gw4), ipv6=v6, gateway=gw4,
                     gateway_mac=_arp_mac(gw4) if gw4 else "", dns=list(best.dns), network_dns=net_dns,

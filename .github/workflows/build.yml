@@ -40,6 +40,9 @@ jobs:
         run: python -m ruff check src tests tools
       - name: Type check (mypy)
         run: python -m mypy src
+      - name: Check that .gitignore hides only build outputs
+        run: python tools/check_ignored.py
+
       - name: Tests
         env:
           QT_QPA_PLATFORM: offscreen
@@ -73,6 +76,9 @@ jobs:
         run: python -m PyInstaller --noconfirm --clean resolvent.spec
       - name: Check the exe (version resource, icon sizes, subsystem)
         run: python tools/check_exe.py dist/Resolvent/Resolvent.exe
+
+      - name: Check that .gitignore hides only build outputs
+        run: python tools/check_ignored.py
 
       - name: Install Inno Setup
         run: |
@@ -141,6 +147,28 @@ jobs:
             if (-not ($s.units | Where-Object { $_.protocol -eq $need -and $_.eligible })) { throw "No $need result passed the checks" }
           }
 
+      - name: Check the window layout from the installed app (100% to 200% scaling, real Windows fonts)
+        timeout-minutes: 20
+        run: |
+          $exe = "$env:LOCALAPPDATA\Programs\Resolvent\Resolvent.exe"
+          $env:RESOLVENT_HOME = "$PWD\rvhome"
+          $env:RESOLVENT_SHOTS = "$PWD\layout-shots"
+          $failed = @()
+          foreach ($scale in '1','1.25','1.5','2') {
+            $env:QT_SCALE_FACTOR = $scale
+            $out = "$PWD\layout-$scale.json"
+            $p = Start-Process -FilePath $exe -ArgumentList '--layout-check','--out',$out -Wait -PassThru
+            if (-not (Test-Path $out)) { throw "The layout check at scale $scale wrote no report (exit code $($p.ExitCode))" }
+            $r = Get-Content $out | ConvertFrom-Json
+            "Scale ${scale}: ready=$($r.ready) problems=$($r.problems.Count) elided=$($r.elided) qml_errors=$($r.qml_errors.Count)"
+            $r.problems | Select-Object -First 40 | ForEach-Object { "  $_" }
+            $r.qml_errors | ForEach-Object { "  QML: $_" }
+            "  Shortened with an ellipsis: $($r.elided_texts -join ' | ')"
+            if ($p.ExitCode -ne 0) { $failed += $scale }
+          }
+          Remove-Item Env:QT_SCALE_FACTOR
+          if ($failed) { throw "The layout check failed at scale(s) $($failed -join ', ')" }
+
       - name: Uninstall silently and check that nothing is left
         run: |
           $uninstaller = "$env:LOCALAPPDATA\Programs\Resolvent\unins000.exe"
@@ -179,6 +207,16 @@ jobs:
           path: dist/Resolvent/
           if-no-files-found: error
           retention-days: 14
+
+      - name: Upload the layout pictures and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: layout-screenshots
+          path: |
+            layout-shots/
+            layout-*.json
+          if-no-files-found: warn
 
       - name: Upload the installer and logs
         if: always()

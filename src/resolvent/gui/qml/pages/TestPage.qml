@@ -1,0 +1,283 @@
+// The main screen: the network Resolvent found, what to test, and Start.
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "../parts"
+
+ScrollView {
+    id: pg
+    objectName: "testPage"
+    property var app: null
+    readonly property var net: app && app.detected ? app.detected.network : null
+    readonly property var snap: app && app.detected ? app.detected.snapshot : null
+    readonly property var wifi: app && app.detected ? app.detected.wifi : null
+    readonly property var cat: app ? app.catalog : null
+    contentWidth: availableWidth
+    clip: true
+
+    // ---- choices
+    property string profile: cat ? cat.settings.default_profile : "standard"
+    property var protocols: cat ? cat.settings.default_protocols.slice() : ["udp", "doh"]
+    property string family: "ipv4"
+    property var picked: []
+    property var estimates: ({})      // profile -> estimate
+    property var skipped: []
+    onCatChanged: if (cat) {
+        picked = cat.resolvers.filter(function (r) { return r["default"] }).map(function (r) { return r.id })
+        family = cat.settings.default_family
+        refresh()
+    }
+    onNetChanged: if (net && family !== "ipv4" && !net.ipv6) family = "ipv4"
+
+    readonly property string budget: net && net.kind === "mobile" ? "mobile" : "household"
+    function choices() { return {resolvers: picked, protocols: protocols, family: family, budget: budget} }
+    function refresh() { estTimer.restart() }
+    Timer {
+        id: estTimer; interval: 250
+        onTriggered: {
+            if (!pg.cat || !pg.app) return
+            pg.cat.profiles.forEach(function (p) {
+                pg.app.call("estimate", {profile: p.name, choices: pg.choices()}, function (ok, d) {
+                    if (!ok) return
+                    var e = Object.assign({}, pg.estimates); e[p.name] = d.estimate; pg.estimates = e
+                    if (p.name === pg.profile) pg.skipped = d.skipped
+                })
+            })
+        }
+    }
+    function toggle(list, v) {
+        var l = list.slice(); var i = l.indexOf(v)
+        if (i >= 0) l.splice(i, 1); else l.push(v)
+        return l
+    }
+    function minutes(s) { return s >= 3600 ? (s / 3600).toFixed(1) + " hours" : Math.max(1, Math.round(s / 60)) + " min" }
+    readonly property var est: estimates[profile] || null
+    readonly property bool canStart: net && !net.locked && picked.length > 0 && protocols.length > 0
+                                     && est && est.units > 0 && !(app && app.running)
+
+    ColumnLayout {
+        width: Math.min(pg.availableWidth - 48, 1100)
+        x: (pg.availableWidth - width) / 2
+        spacing: 16
+        Item { Layout.preferredHeight: 8 }
+
+        // ---------------------------------------------------------------- the network
+        Card {
+            Layout.fillWidth: true
+            Heading {
+                eyebrow: "Current network"
+                title: pg.net ? pg.net.name : "Reading the network"
+                helpTitle: "How Resolvent recognizes networks"
+                helpBody: "Resolvent reads the network when it starts and whenever Windows reports a change. It recognizes a network by its router and its internet provider, so results from the same network line up across tests."
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 8
+                Tag { visible: !!pg.snap; tone: "acc"; glyph: ""
+                      text: !pg.snap || !pg.snap.adapter ? "" : ({wifi: "Wi-Fi", ethernet: "Cable", mobile: "Mobile data"})[pg.snap.adapter.kind] || pg.snap.adapter.name }
+                Tag { visible: !!pg.net && pg.net.public4.as_name !== ""; tone: "cy"; glyph: ""
+                      text: pg.net ? pg.net.public4.as_name.split(",")[0] : "" }
+                Tag { visible: !!pg.net; tone: pg.net && pg.net.ipv6 ? "ok" : "mute"
+                      text: pg.net && pg.net.ipv6 ? "IPv4 and IPv6" : "IPv4 only" }
+                Tag { visible: !!pg.net && pg.net.cloudflare_site !== ""; tone: "mute"
+                      text: pg.net ? "Nearest Cloudflare site: " + pg.net.cloudflare_site : "" }
+                Tag { visible: !!pg.net && pg.net.kind === "mobile"; tone: "warn"; text: "Mobile data: lighter pace" }
+            }
+            Rectangle {
+                visible: !!pg.net && pg.net.locked
+                Layout.fillWidth: true
+                implicitHeight: lockText.implicitHeight + 24
+                radius: 6; color: theme.c.track; border.color: theme.c.stroke2
+                RowLayout {
+                    anchors.fill: parent; anchors.margins: 12; spacing: 10
+                    Glyph { code: ""; size: 18; color: theme.c.tx2; Layout.alignment: Qt.AlignTop }
+                    Para { id: lockText; text: pg.net ? pg.net.lock_reason : "" }
+                }
+            }
+            BtnRow {
+                Btn { text: "Scan again"; glyph: ""; tip: "Read the network settings again"
+                      onClicked: { pg.app.detected = null; pg.app.detect() } }
+            }
+        }
+
+        // ---------------------------------------------------------------- DNS typed into Windows
+        Card {
+            visible: !!pg.snap && !!pg.snap.adapter && pg.snap.adapter.dns_manual
+            Layout.fillWidth: true
+            border.color: theme.c.ambBg
+            Heading {
+                eyebrow: "DNS on this PC"
+                title: "You typed DNS servers into Windows"
+                helpBody: "Resolvent sends every test query straight to each resolver, so this setting does not change the results. It tests the servers this network hands out as \"This network's DNS\", because those are what your other devices use."
+            }
+            Para { text: pg.snap && pg.snap.adapter ? "Windows uses " + pg.snap.dns.join(", ") + ". "
+                       + (pg.snap.adapter.dns_dhcp.length ? "This network hands out " + pg.snap.adapter.dns_dhcp.join(", ") + ", and those are tested as this network's DNS."
+                                                          : "Resolvent could not read the servers this network hands out, so it tests the ones Windows uses.") : "" }
+            Btn { text: "Open Wi-Fi settings"; glyph: ""; onClicked: backend.openSettings("wifi") }
+        }
+
+        // ---------------------------------------------------------------- Wi-Fi details
+        Card {
+            visible: !!pg.wifi && pg.wifi.present !== undefined && !!pg.snap && !!pg.snap.adapter && pg.snap.adapter.kind === "wifi"
+            Layout.fillWidth: true
+            Heading {
+                eyebrow: "Wi-Fi"
+                title: pg.wifi && pg.wifi.access === "denied" ? "Wi-Fi details are hidden" : "Wi-Fi signal"
+                helpBody: "Windows shares Wi-Fi details only with apps that may use location. The details help explain slow results, and they do not change any score."
+            }
+            Para {
+                visible: !!pg.wifi && pg.wifi.access === "denied"
+                text: "Turn on \"Let desktop apps access your location\" in Windows to see the signal, band, and channel here. Testing works without it."
+            }
+            Btn { visible: !!pg.wifi && pg.wifi.access === "denied"; text: "Open Location settings"; glyph: ""
+                  onClicked: backend.openSettings("location") }
+            Flow {
+                visible: !!pg.wifi && pg.wifi.access === "ok"
+                Layout.fillWidth: true; spacing: 8
+                Tag { visible: !!pg.wifi && pg.wifi.signal_quality !== null; tone: "acc"
+                      text: pg.wifi ? "Signal " + pg.wifi.signal_quality + "%" + (pg.wifi.rssi_dbm !== null ? " (" + pg.wifi.rssi_dbm + " dBm)" : "") : "" }
+                Tag { visible: !!pg.wifi && pg.wifi.band !== ""; tone: "cy"; text: pg.wifi ? pg.wifi.band : "" }
+                Tag { visible: !!pg.wifi && pg.wifi.channel !== null; tone: "mute"; text: pg.wifi ? "Channel " + pg.wifi.channel : "" }
+                Tag { visible: !!pg.wifi && pg.wifi.phy !== ""; tone: "mute"; text: pg.wifi ? pg.wifi.phy : "" }
+            }
+        }
+
+        // ---------------------------------------------------------------- test settings
+        Card {
+            Layout.fillWidth: true
+            Heading {
+                eyebrow: "Test"
+                title: "Test settings"
+                helpTitle: "Choosing a test length"
+                helpBody: "Standard is the length to decide with. Do two Standard tests at peak and two off-peak, on two different days. Quick gives a first impression. Thorough asks every popular name and every address, which narrows the ranges when Standard results are close."
+            }
+            Text { text: "Test length"; color: theme.c.tx; font.pixelSize: 13; font.weight: Font.DemiBold }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 10
+                Repeater {
+                    model: pg.cat ? pg.cat.profiles : []
+                    delegate: AbstractButton {
+                        id: pb
+                        required property var modelData
+                        readonly property bool on: pg.profile === modelData.name
+                        width: Math.max(150, Math.min(240, (pg.availableWidth - 120) / 4))
+                        height: contentItem.implicitHeight + 24
+                        padding: 12
+                        hoverEnabled: true
+                        Accessible.name: modelData.title
+                        ToolTip.visible: hovered; ToolTip.delay: 500; ToolTip.text: modelData.description
+                        onClicked: { pg.profile = modelData.name; pg.refresh() }
+                        background: Rectangle {
+                            radius: 8; color: pb.on ? theme.c.solid : theme.c.card2
+                            border.color: pb.on ? theme.c.acc : theme.c.stroke; border.width: pb.on ? 2 : 1
+                        }
+                        contentItem: ColumnLayout {
+                            spacing: 2
+                            Text { text: pg.estimates[pb.modelData.name] ? "About " + pg.minutes(pg.estimates[pb.modelData.name].total_s) : "Estimating"
+                                   color: theme.c.tx; font.pixelSize: 17; font.weight: Font.Bold; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                            Text { text: pb.modelData.title; color: theme.c.tx; font.pixelSize: 13; font.weight: Font.DemiBold }
+                            Text { text: pb.modelData.rounds > 1 ? pb.modelData.rounds + " rounds, one every " + pb.modelData.round_interval_min + " min"
+                                         : pb.modelData.name === "standard" ? "The length to decide with" : pb.modelData.name === "quick" ? "A first impression" : "Narrows close results"
+                                   color: theme.c.tx2; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                        }
+                    }
+                }
+            }
+            Text { text: "Protocols"; color: theme.c.tx; font.pixelSize: 13; font.weight: Font.DemiBold; Layout.topMargin: 6 }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 8
+                Repeater {
+                    model: [
+                        {id: "udp", name: "UDP", port: "port 53", tip: "Plain DNS, the way most devices ask."},
+                        {id: "tcp", name: "TCP", port: "port 53", tip: "Plain DNS over a TCP connection, used for large answers."},
+                        {id: "dot", name: "DoT", port: "TCP port 853", tip: "DNS over TLS. Android's Private DNS uses it."},
+                        {id: "doh", name: "DoH", port: "TCP port 443", tip: "DNS over HTTPS. Browsers, iPhones, and Windows 11 use it."},
+                        {id: "doh3", name: "DoH3", port: "UDP port 443", tip: "DNS over HTTP/3 (QUIC). Some networks block it."},
+                        {id: "doq", name: "DoQ", port: "UDP port 853", tip: "DNS over QUIC. Some networks block it."}
+                    ]
+                    delegate: CheckChip {
+                        required property var modelData
+                        title: modelData.name; sub: modelData.port; tip: modelData.tip
+                        on: pg.protocols.indexOf(modelData.id) >= 0
+                        onFlip: { pg.protocols = pg.toggle(pg.protocols, modelData.id); pg.refresh() }
+                    }
+                }
+            }
+            Text { text: "Internet protocol"; color: theme.c.tx; font.pixelSize: 13; font.weight: Font.DemiBold; Layout.topMargin: 6 }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 8
+                Repeater {
+                    model: [{id: "ipv4", name: "IPv4 only"}, {id: "ipv6", name: "IPv6 only"}, {id: "both", name: "IPv4 and IPv6"}]
+                    delegate: CheckChip {
+                        required property var modelData
+                        title: modelData.name
+                        sub: modelData.id !== "ipv4" && pg.net && !pg.net.ipv6 ? "This network has no IPv6" : ""
+                        enabled: modelData.id === "ipv4" || (pg.net && pg.net.ipv6)
+                        on: pg.family === modelData.id
+                        onFlip: { pg.family = modelData.id; pg.refresh() }
+                    }
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------- resolvers
+        Card {
+            Layout.fillWidth: true
+            Heading {
+                eyebrow: "Test"
+                title: "Resolvers to test (" + pg.picked.length + ")"
+                helpBody: "Each resolver is tested over every protocol it offers from the ones you picked above. \"This network's DNS\" is the line to beat: it is what your devices use when nothing else is set."
+            }
+            BtnRow {
+                Btn { text: "Select the defaults"; onClicked: { pg.picked = pg.cat.resolvers.filter(function (r) { return r["default"] }).map(function (r) { return r.id }); pg.refresh() } }
+                Btn { text: "Select none"; onClicked: { pg.picked = []; pg.refresh() } }
+            }
+            GridLayout {
+                Layout.fillWidth: true
+                columns: Math.max(1, Math.floor(width / 330))
+                columnSpacing: 8; rowSpacing: 8
+                Repeater {
+                    model: pg.cat ? pg.cat.resolvers : []
+                    delegate: ResolverRow {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        resolver: modelData
+                        on: pg.picked.indexOf(modelData.id) >= 0
+                        onFlip: { pg.picked = pg.toggle(pg.picked, modelData.id); pg.refresh() }
+                    }
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------- start
+        Card {
+            Layout.fillWidth: true
+            GridLayout {
+                Layout.fillWidth: true
+                columns: width < 560 ? 1 : 2
+                columnSpacing: 16; rowSpacing: 12
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    Text { text: pg.est ? "About " + pg.minutes(pg.est.total_s) + ", " + pg.est.queries.toLocaleString(Qt.locale(), "f", 0)
+                                         + " queries to " + pg.est.units + " resolver addresses, about " + pg.est.data_mb + " MB of data"
+                                       : "Choose at least one resolver and one protocol."
+                           color: theme.c.tx; font.pixelSize: 14; font.weight: Font.DemiBold; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                    Para { small: true; visible: pg.skipped.length > 0
+                           text: pg.skipped.length + " resolver and protocol pairs are left out, for example "
+                                 + (pg.skipped.length ? pg.skipped[0].name + " " + pg.skipped[0].protocol.toUpperCase() + ": " + pg.skipped[0].reason : "") + "." }
+                }
+                Btn {
+                    text: "Start the test"; glyph: ""; accent: true
+                    enabled: pg.canStart
+                    tip: pg.net && pg.net.locked ? "Testing is turned off on this network" : "Four safety checks come first"
+                    onClicked: pg.app.startChecks(pg.profile, pg.choices())
+                }
+            }
+        }
+        Item { Layout.preferredHeight: 16 }
+    }
+}

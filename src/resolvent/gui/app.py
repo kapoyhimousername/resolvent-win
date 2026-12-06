@@ -1,20 +1,23 @@
 """Creates the application and the main window.
 
-Stage 0 shows a placeholder window. It already applies the fixed taskbar ID before any window
-exists, loads the icon from compiled resources, and sets the minimum window size, because the
-self-test and the Windows mock build check all three.
+The window is written in QML (resolvent/gui/qml). Python provides three objects to it: `backend` (the engine
+link and helpers), `theme` (colors that follow Windows), and the compiled resources (icons and the banner).
+The taskbar ID is set before any window exists, so the taskbar shows Resolvent's own icon.
 """
 
 from __future__ import annotations
 
 import sys
 from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
 
 from resolvent import identity, winshell
 
-MIN_WIDTH = 640
-MIN_HEIGHT = 560
+MIN_WIDTH = 480    # the narrowest Snap Layout zone at 200% scaling on a 1920 x 1080 screen (half of 960)
+MIN_HEIGHT = 400   # quarter zones and short screens; every page scrolls below this
 ICON_SIZES = (16, 20, 24, 32, 40, 48, 64, 96, 256, 512)
+QML_DIR = Path(__file__).resolve().parent / "qml"
 
 
 def app_icon():  # -> QIcon
@@ -41,26 +44,156 @@ def create_application(argv: Sequence[str] | None = None):  # -> QApplication
     app.setApplicationVersion(identity.VERSION)
     app.setOrganizationName(identity.PUBLISHER)
     app.setWindowIcon(app_icon())
+    _set_style()
     return app
 
 
-def create_main_window():  # -> QMainWindow
-    from PySide6.QtCore import Qt
-    from PySide6.QtWidgets import QLabel, QMainWindow
+def _keeper_class():
+    from PySide6.QtCore import QObject, Slot
 
-    window = QMainWindow()
-    window.setWindowTitle(identity.APP_NAME)
-    window.setWindowIcon(app_icon())
-    window.setMinimumSize(MIN_WIDTH, MIN_HEIGHT)
-    window.resize(1280, 860)
-    label = QLabel(f"{identity.APP_NAME} {identity.VERSION}\nThis is the Stage 0 build.")
-    label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    window.setCentralWidget(label)
-    return window
+    class GeometryKeeper(QObject):
+        """Lets Main.qml save the window's size and place when it is closed with the title bar's X."""
+        target: Any = None
+
+        @Slot()
+        def save(self) -> None:
+            if self.target is not None:
+                self.target.save_geometry()
+
+    return GeometryKeeper
+
+
+def GeometryKeeper(parent):  # noqa: N802 - built lazily so importing this module needs no Qt
+    return _keeper_class()(parent)
+
+
+class MainWindow:
+    """Holds the QML engine, the window, and the objects QML uses, so none of them is garbage collected."""
+
+    def __init__(self, start_engine: bool = True) -> None:
+        from PySide6.QtCore import QUrl
+        from PySide6.QtQml import QQmlApplicationEngine
+        from PySide6.QtQuick import QQuickWindow
+
+        from resolvent.gui import bridge, winfx
+        from resolvent.gui.theme import Theme
+
+        QQuickWindow.setDefaultAlphaBuffer(True)   # lets the Mica backdrop show through
+        ui = bridge.load_ui()
+        self.theme = Theme(ui.get("theme", "auto"))
+        self.backend = bridge.Backend()
+        self.engine = QQmlApplicationEngine()
+        self.errors: list[str] = []
+        self.engine.warnings.connect(lambda ws: self.errors.extend(w.toString() for w in ws))
+        # The engine owns the theme and the bridge, so they live until the window's items are gone (otherwise
+        # Python may free them first at exit and every binding to theme.c fails while the window closes).
+        self.theme.setParent(self.engine)
+        self.backend.setParent(self.engine)
+        ctx = self.engine.rootContext()
+        ctx.setContextProperty("backend", self.backend)
+        ctx.setContextProperty("theme", self.theme)
+        self._keeper = GeometryKeeper(self.engine)
+        ctx.setContextProperty("keeper", self._keeper)
+        self.engine.load(QUrl.fromLocalFile(str(QML_DIR / "Main.qml")))
+        roots = self.engine.rootObjects()
+        if not roots:
+            raise RuntimeError("the window could not be built: " + "; ".join(self.errors[:5]))
+        window: Any = roots[0]
+        self.window = window
+        self.window.setIcon(app_icon())
+        self._restore_geometry(ui)
+        # Closing with the title bar's X: Main.qml calls keeper.save() while the window is still on screen.
+        self._keeper.target = self
+        theme: Any = self.theme
+        self.theme.set_mica(winfx.apply(self.window, bool(theme.dark)))
+        self.theme.changed.connect(lambda: winfx.set_dark_title_bar(self.window, bool(theme.dark)))
+        if start_engine:
+            self.backend.start()
+
+    def _restore_geometry(self, ui: dict) -> None:
+        """Open at the size and place of last time, if that place is still on a connected screen (a laptop
+        unplugged from its monitor must not open the window off screen). Maximized stays maximized."""
+        from PySide6.QtCore import QRect
+        from PySide6.QtGui import QGuiApplication
+
+        w = max(MIN_WIDTH, int(ui.get("width", 1280)))
+        h = max(MIN_HEIGHT, int(ui.get("height", 860)))
+        self.window.resize(w, h)
+        x, y = ui.get("x"), ui.get("y")
+        if isinstance(x, int) and isinstance(y, int):
+            title_bar = QRect(x + 40, y, max(1, w - 80), 32)   # enough of the title bar to grab the window
+            if any(sc.availableGeometry().intersects(title_bar) for sc in QGuiApplication.screens()):
+                self.window.setPosition(x, y)
+        self.maximized = bool(ui.get("maximized", False))
+
+    # The self-test and the tests talk to the window through these.
+    def show(self) -> None:
+        if getattr(self, "maximized", False):
+            self.window.showMaximized()
+        else:
+            self.window.show()
+
+    def save_geometry(self) -> None:
+        """Remember the size and place for next time. When maximized (or snapped by Windows), the normal
+        size is kept as it was, so un-maximizing next time gives back the earlier size."""
+        from PySide6.QtGui import QWindow
+
+        from resolvent.gui import bridge
+
+        vis = self.window.visibility()
+        if vis == QWindow.Visibility.Hidden:
+            return
+        if vis == QWindow.Visibility.Maximized:
+            bridge.save_ui({"maximized": True})
+        else:
+            bridge.save_ui({"width": self.window.width(), "height": self.window.height(),
+                            "x": self.window.x(), "y": self.window.y(), "maximized": False})
+
+    def close(self) -> None:
+        self.save_geometry()
+        self.window.close()
+        self.backend.stop()
+        self.backend.stop()
+
+    def windowTitle(self) -> str:  # noqa: N802
+        return str(self.window.title())
+
+    def windowIcon(self):  # noqa: N802
+        return self.window.icon()
+
+    def minimumWidth(self) -> int:  # noqa: N802
+        return int(self.window.minimumWidth())
+
+    def minimumHeight(self) -> int:  # noqa: N802
+        return int(self.window.minimumHeight())
+
+    def resize(self, w: int, h: int) -> None:
+        self.window.resize(w, h)
+
+    def width(self) -> int:
+        return int(self.window.width())
+
+    def height(self) -> int:
+        return int(self.window.height())
+
+
+def create_main_window(start_engine: bool = False) -> MainWindow:
+    return MainWindow(start_engine=start_engine)
+
+
+def _set_style() -> None:
+    """One fixed style on every PC. The Windows default (Fluent) follows the Windows light or dark setting by
+    itself, so it would ignore the theme chosen in Settings. Every control here is drawn by the app's own
+    parts, and the few built-in ones (tooltips, scroll bars) take their colors from the theme."""
+    from PySide6.QtQuickControls2 import QQuickStyle
+
+    if QQuickStyle.name() != "Basic":
+        QQuickStyle.setStyle("Basic")
 
 
 def run_gui(argv: Sequence[str] | None = None) -> int:
     app = create_application(argv)
-    window = create_main_window()
+    window = MainWindow(start_engine=True)
     window.show()
+    app.aboutToQuit.connect(window.close)
     return int(app.exec())

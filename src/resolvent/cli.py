@@ -22,6 +22,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--self-test", action="store_true", help="run the built-in self-test")
     parser.add_argument("--out", help="file for --self-test or --version output")
     parser.add_argument("--test", action="store_true", help="run a test without the window")
+    parser.add_argument("--layout-check", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--profile", default="quick", help="quick, standard, thorough, or overnight")
     parser.add_argument("--resolvers", default="default",
                         help="'default', 'all', or resolver ids separated by commas")
@@ -42,6 +43,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         from resolvent.engine.main import run as run_engine
 
         return run_engine(args.link)
+    if args.layout_check:
+        from resolvent.gui.layoutcheck import run as run_layout
+
+        return run_layout(args.out)
     if args.test:
         from resolvent.headless import main as run_headless
 
