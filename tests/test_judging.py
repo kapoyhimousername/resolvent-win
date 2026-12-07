@@ -147,3 +147,22 @@ def test_protocol_names_in_device_advice_are_written_the_usual_way():
     assert recommend._protocol_list({"doh", "udp"}) == "UDP and DoH"
     assert recommend._protocol_list({"doh3", "dot", "udp"}) == "UDP, DoT, and DoH3"
     assert recommend._protocol_list(set()) == ""
+
+
+def test_decide_lists_resolvers_by_how_often_they_tied_with_the_best(tmp_path, monkeypatch):
+    """The Decide view titles the list "how often each resolver was tied with the best" and shows the first
+    12, so the list must run from most ties to fewest (it once ran by mean score: 3, 3, 1, 2, 1, 2 of 5)."""
+    import json as _json
+
+    from resolvent import decide
+    from resolvent.gui import sampledata
+
+    monkeypatch.setenv("RESOLVENT_HOME", str(tmp_path))
+    made = sampledata.write()
+    sums = [_json.loads((tmp_path / "reports" / "runs" / r / "summary.json").read_text(encoding="utf-8")) for r in made]
+    tally = decide.decision(sums)[0]["tally"]
+    ties = [t["tied"] for t in tally]
+    assert ties == sorted(ties, reverse=True), ties
+    for a, b in zip(tally, tally[1:], strict=False):
+        if a["tied"] == b["tied"] and a["mean_score"] is not None and b["mean_score"] is not None:
+            assert a["mean_score"] <= b["mean_score"]

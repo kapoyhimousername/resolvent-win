@@ -105,7 +105,7 @@ ScrollView {
                          var kind = ({wifi: "Wi-Fi", ethernet: "Cable", mobile: "Mobile data"})[a.kind] || ""
                          return kind && kind !== a.name ? kind + " (" + a.name + ")" : a.name })(pg.snap.adapter),
                      tip: "The connection Windows uses to reach the internet"},
-                    {glyph: "\uE968", title: "Router", sub: pg.snap.gateway + (pg.snap.gateway_mac ? "\n" + pg.snap.gateway_mac.toUpperCase() : ""),
+                    {glyph: "\uE968", title: pg.snap.hotspot || "Router", sub: pg.snap.gateway + (pg.snap.gateway_mac ? "\n" + pg.snap.gateway_mac.toUpperCase() : ""),
                      tip: "Resolvent tells routers apart by their hardware (MAC) address, so two networks that use the same addresses are never mixed up"},
                     {glyph: "\uE774", title: "Internet provider", sub: pg.net.public4.as_name ? pg.net.public4.as_name.split(",")[0] : "Not known",
                      tip: "Found by asking Team Cymru which network your public address belongs to"},

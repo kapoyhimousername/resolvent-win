@@ -110,26 +110,28 @@ def write(count: int = 6) -> list[str]:
     return made
 
 
-def _adapter(kind: str, name: str, dns: list[str], dhcp: list[str], manual: bool) -> dict[str, Any]:
+def _adapter(kind: str, name: str, dns: list[str], dhcp: list[str], manual: bool,
+             gateway: str = "192.168.254.1") -> dict[str, Any]:
     return {"index": 7, "guid": "{SAMPLE}", "name": name, "description": name, "if_type": 71 if kind == "wifi" else 6,
-            "kind": kind, "up": True, "mac": "", "ipv4": ["192.168.254.131"], "ipv6": [], "dns": dns,
-            "gateways": ["192.168.254.1"], "dhcp": True, "dns_manual": manual, "dns_dhcp": dhcp,
+            "kind": kind, "up": True, "mac": "", "ipv4": [gateway.rsplit(".", 1)[0] + ".131"], "ipv6": [], "dns": dns,
+            "gateways": [gateway], "dhcp": True, "dns_manual": manual, "dns_dhcp": dhcp,
             "dns_encrypted": [], "dns_profile": "", "metric": 25, "speed_mbps": 1200}
 
 
 def _detected(kind: str, name: str, as_name: str, *, dns: list[str], dhcp: list[str], manual: bool = False,
-              locked: bool = False, net_kind: str = "home", wifi_access: str = "ok") -> dict[str, Any]:
-    ad = _adapter(kind, "Wi-Fi" if kind == "wifi" else "Ethernet", dns, dhcp, manual)
+              locked: bool = False, net_kind: str = "home", wifi_access: str = "ok",
+              gateway: str = "192.168.254.1", hotspot: str = "") -> dict[str, Any]:
+    ad = _adapter(kind, "Wi-Fi" if kind == "wifi" else "Ethernet", dns, dhcp, manual, gateway)
     return {
         "snapshot": {"ok": True, "adapter": ad, "adapters": [ad], "ipv4": True, "ipv6": False,
-                     "gateway": "192.168.254.1", "gateway_mac": "", "dns": dns, "network_dns": dhcp or dns,
-                     "hotspot": "", "note": ""},
+                     "gateway": gateway, "gateway_mac": "", "dns": dns, "network_dns": dhcp or dns,
+                     "hotspot": hotspot, "note": ""},
         "network": {"id": "sample-" + name.lower().replace(" ", "-"), "name": name, "kind": net_kind,
-                    "adapter": kind, "gateway": "192.168.254.1", "gateway_mac": "", "dns": dns, "ipv4": True,
+                    "adapter": kind, "gateway": gateway, "gateway_mac": "", "dns": dns, "ipv4": True,
                     "ipv6": False, "public4": {"ip": "", "asn": "9299", "as_name": as_name, "country": "PH"},
                     "public6": {"ip": "", "asn": "", "as_name": "", "country": ""}, "locked": locked,
                     "lock_reason": "This is the Converge and Flint 2 network, where testing is turned off." if locked else "",
-                    "known": True, "peak_hours": [19, 23], "hotspot": "", "windows_name": "",
+                    "known": True, "peak_hours": [19, 23], "hotspot": hotspot, "windows_name": "",
                     "cloudflare_site": "MNL"},
         "wifi": {"present": kind == "wifi", "access": wifi_access, "interface": "Wi-Fi",
                  "ssid": "PLDTHOMEFIBR_Deco_5G_with_a_rather_long_name" if wifi_access == "ok" else "",
@@ -150,7 +152,8 @@ def networks() -> list[tuple[str, dict[str, Any]]]:
         ("wifi-no-location", _detected("wifi", "PLDT Deco (sample)", pldt, dns=["94.140.14.49", "94.140.14.59"],
                                        dhcp=["94.140.14.49", "94.140.14.59"], wifi_access="denied")),
         ("mobile", _detected("wifi", "iPhone hotspot (sample)", "GLOBE-TELECOM-AS Globe Telecoms, PH",
-                             dns=["172.20.10.1"], dhcp=["172.20.10.1"], net_kind="mobile")),
+                             dns=["172.20.10.1"], dhcp=["172.20.10.1"], net_kind="mobile",
+                             gateway="172.20.10.1", hotspot="iPhone hotspot")),
         ("locked", _detected("ethernet", "Converge and Flint 2 (sample)",
                              "CONVERGE-AS Converge ICT Solutions Inc., PH", dns=["192.168.254.1"],
                              dhcp=["192.168.254.1"], locked=True)),

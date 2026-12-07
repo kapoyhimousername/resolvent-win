@@ -92,7 +92,11 @@ Window {
 
     Item {
         id: shell
+        objectName: "shell"
         anchors.fill: parent
+        // While the opening panel covers the window, the page behind it takes no clicks, hover (tooltips),
+        // or Tab: the panel is only drawn on top and does not stop input by itself.
+        enabled: !opening.visible
         RowLayout {
             anchors.fill: parent
             spacing: 0

@@ -318,6 +318,15 @@ def shoot(app: Any, main: Any, folder: str, name: str, pages: tuple[str, ...] | 
                 _wait(app, 0.4)
                 # Start each picture at the top of the page, with no control focused, so the keyboard walk
                 # or an earlier picture does not leave the page scrolled or a focus ring drawn.
+                # Move the mouse pointer to the screen's far corner, away from the controls, so no tooltip
+                # (shown on hover) covers the picture. On the CI runner it otherwise rests over the window.
+                screen = main.window.screen()
+                if screen is not None:
+                    from PySide6.QtGui import QCursor
+
+                    corner = screen.geometry().bottomRight()
+                    QCursor.setPos(screen, corner.x() - 1, corner.y() - 1)
+                    _wait(app, 0.1)
                 focused = main.window.activeFocusItem()
                 if focused is not None and focused is not main.window.contentItem():
                     focused.setFocus(False)
@@ -365,6 +374,9 @@ def run(out_path: str | None = None, wait_s: float = 60.0) -> int:
             _wait(app, 0.1)
             p0, _ = check(main.window.contentItem(), f"opening panel{' (error)' if fatal else ''} {w}x{h}")
             problems0 += p0
+            behind = find(main, "shell")
+            if behind is not None and behind.property("enabled"):
+                problems0.append("opening panel: the page behind it still takes clicks, hover, and Tab")
         if shots:
             shoot(app, main, shots, "opening-error" if fatal else "opening", None)
     main.window.setProperty("fatal", "")

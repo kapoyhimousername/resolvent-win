@@ -95,7 +95,7 @@ ScrollView {
             }
             Para { visible: pg.detail !== ""; text: pg.state === "failed" ? pg.detail : "The test ended early: " + pg.detail + ". The results cover what was measured." }
             BtnRow {
-                Btn { visible: pg.state === "running"; text: "Stop the test"; glyph: "\uE71A"; tip: "End the test now. The results cover what was measured."
+                Btn { visible: pg.state === "running"; text: "Stop the test"; glyph: "\uE711"; tip: "End the test now. The results cover what was measured."
                       onClicked: { pg.state = "stopping"; pg.app.call("stop", {}) } }
                 Btn { visible: pg.state === "finished"; text: "Open the results"; glyph: "\uE9D9"; accent: true; tip: "See the ranking and what to set on each device"
                       onClicked: pg.app.page = "results" }

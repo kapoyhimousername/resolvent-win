@@ -172,5 +172,7 @@ def decision(summaries: list[dict[str, Any]]) -> list[dict[str, Any]]:
             verdict = "No resolver was tied with the best in three of every four runs. Keep what you use now."
         out.append({"network_id": nid, "network": name, "runs": n, "peak": len(peak), "off_peak": len(off),
                     "days": len(days), "ready": ready, "verdict": verdict, "picks": [p["uid"] for p in picks],
-                    "tally": sorted(tally.values(), key=lambda t: t["mean_score"] or 1e9)})
+                    # Shown as "how often each resolver was tied with the best", so most often first, then the
+                    # lower mean score. The window shows the first 12.
+                    "tally": sorted(tally.values(), key=lambda t: (-t["tied"], t["mean_score"] or 1e9))})
     return out
