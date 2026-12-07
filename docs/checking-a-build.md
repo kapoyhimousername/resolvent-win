@@ -96,8 +96,8 @@ Do these on each PC you will use Resolvent on. Each step says what a good result
 3. Tick and continue through checks 2 to 4. Good: each Continue stays off until you tick its box.
 4. While the test runs, switch to another window. Good: Resolvent's taskbar button shows a green progress bar, and it flashes when the test ends.
 5. Turn **Encrypted web scan** on again.
-6. Click **Open the results**. Good: a ranking with bars, and device cards. Try **Same company** on a device card. Click **Open the report**. Good: the report opens in your browser, with "Made with Resolvent 2.0.0 by Vince Retutal" at the bottom. The window title names the test.
-7. Click **Compare**, pick two tests, and **Decide**. Good: a table with one column per test, and three tiles counting your tests.
+6. Click **Open the results**. Good: a ranking with bars, and device cards. Try **Same company** on a device card. Click **Open the report**. Good: the report opens in your browser, with "Made with Resolvent 2.0.0 by Vince Retutal" at the bottom. Press Ctrl+P in the browser. Good: the ranking starts on the first page, no row is split between pages, and the bars show in the preview. The window title names the test.
+7. Click **Compare**, pick two tests, and **Decide**. Good: a table with one column per test, and three tiles counting your tests. In Decide, the list of how often each resolver tied with the best runs from the most ties to the fewest.
 
 ### 4.6 Settings and import
 
