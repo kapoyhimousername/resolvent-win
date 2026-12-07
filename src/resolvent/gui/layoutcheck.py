@@ -105,7 +105,8 @@ def check(root: QQuickItem, label: str = "") -> tuple[list[str], int]:
     win_w, win_h = root.width(), root.height()
     dpr = root.window().devicePixelRatio() if root.window() else 1.0
     for item in walk(root):
-        if item.inherits("QQuickImage") and _visible(item) and item.width() > 0:
+        # The Mica picture is a blurred wallpaper, enlarged and larger than the window on purpose.
+        if item.inherits("QQuickImage") and _visible(item) and item.width() > 0 and item.objectName() != "micaPicture":
             native = item.implicitWidth()
             painted = float(item.property("paintedWidth") or item.width())
             src = str(item.property("source").toString() if hasattr(item.property("source"), "toString") else item.property("source"))

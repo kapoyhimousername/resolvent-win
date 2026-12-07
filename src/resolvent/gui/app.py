@@ -7,7 +7,6 @@ The taskbar ID is set before any window exists, so the taskbar shows Resolvent's
 
 from __future__ import annotations
 
-import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -100,13 +99,12 @@ class MainWindow:
     def __init__(self, start_engine: bool = True) -> None:
         from PySide6.QtCore import QUrl
         from PySide6.QtQml import QQmlApplicationEngine
-        from PySide6.QtQuick import QQuickWindow
 
+        from resolvent import paths
         from resolvent.gui import bridge, winfx
+        from resolvent.gui.backdrop import Backdrop
         from resolvent.gui.theme import Theme
 
-        # Lets the Mica backdrop show through. RESOLVENT_ALPHA=0 is for the desktop screenshot tests only.
-        QQuickWindow.setDefaultAlphaBuffer(os.environ.get("RESOLVENT_ALPHA", "1") != "0")
         ui = bridge.load_ui()
         self.theme = Theme(ui.get("theme", "auto"))
         self.backend = bridge.Backend()
@@ -120,6 +118,8 @@ class MainWindow:
         ctx = self.engine.rootContext()
         ctx.setContextProperty("backend", self.backend)
         ctx.setContextProperty("theme", self.theme)
+        self.backdrop = Backdrop(paths.settings_dir() / "cache", self.engine)
+        ctx.setContextProperty("backdrop", self.backdrop)
         self._keeper = GeometryKeeper(self.engine)
         ctx.setContextProperty("keeper", self._keeper)
         self.engine.load(QUrl.fromLocalFile(str(QML_DIR / "Main.qml")))
@@ -135,11 +135,14 @@ class MainWindow:
         theme: Any = self.theme
         self.theme.set_mica(winfx.apply(self.window, bool(theme.dark)))
         self.theme.changed.connect(lambda: winfx.set_dark_title_bar(self.window, bool(theme.dark)))
-        # Follow changes to the text size and to transparency effects made in Settings while the window is
-        # open. Windows wakes a background thread, and the signal carries the change to the window's thread.
+        self._watch_backdrop()
+        # Follow changes to the text size, transparency effects, and the wallpaper made in Settings while the
+        # window is open. Windows wakes a background thread, and the signal carries the change to the
+        # window's thread.
         self._settings_relay = _relay_class()(self.engine)
         self._settings_relay.changed.connect(self._windows_setting_changed)
-        winfx.watch_user_keys([winfx.ACCESSIBILITY_KEY, winfx.PERSONALIZE_KEY], self._settings_relay.changed.emit)
+        winfx.watch_user_keys([winfx.ACCESSIBILITY_KEY, winfx.PERSONALIZE_KEY, winfx.DESKTOP_KEY, winfx.COLORS_KEY],
+                              self._settings_relay.changed.emit)
         if start_engine:
             self.backend.start()
 
@@ -165,8 +168,63 @@ class MainWindow:
         theme: Any = self.theme
         if key == winfx.ACCESSIBILITY_KEY:
             self.theme.reload_text()
+        elif key in (winfx.DESKTOP_KEY, winfx.COLORS_KEY):
+            self.backdrop.refresh()
         else:
             self.theme.set_mica(winfx.apply(self.window, bool(theme.dark)))
+
+    def _watch_backdrop(self) -> None:
+        """Build the Mica picture, rebuild it when screens change, and keep the title bar's color in step
+        with the tint below it as the window moves (Battery Saver is checked again each time the window
+        becomes active)."""
+        from PySide6.QtCore import QTimer
+        from PySide6.QtGui import QGuiApplication
+
+        from resolvent.gui import winfx
+
+        app = QGuiApplication.instance()
+        for sig in (app.screenAdded, app.screenRemoved):  # type: ignore[union-attr]
+            sig.connect(lambda *_: self.backdrop.refresh())
+        for sc in QGuiApplication.screens():
+            sc.geometryChanged.connect(lambda *_: self.backdrop.refresh())
+        self._caption_timer = QTimer(self.engine)
+        self._caption_timer.setSingleShot(True)
+        self._caption_timer.setInterval(80)
+        self._caption_timer.timeout.connect(self._update_caption)
+        w = self.window
+        for sig in (w.xChanged, w.yChanged, w.widthChanged, self.theme.changed, self.backdrop.changed):
+            sig.connect(lambda *_: self._caption_timer.start())
+
+        def activated() -> None:
+            if w.isActive():
+                theme: Any = self.theme
+                self.theme.set_mica(winfx.apply(w, bool(theme.dark)))
+            self._caption_timer.start()
+
+        w.activeChanged.connect(activated)
+        self.backdrop.refresh()
+
+    def _update_caption(self) -> None:
+        """The title bar gets the color the Mica tint has right below it, so the two read as one surface.
+        With Mica off, inactive, or not built yet, the title bar goes back to Windows' color."""
+        from PySide6.QtCore import QRect
+        from PySide6.QtGui import QColor
+
+        from resolvent.gui import backdrop, winfx
+
+        theme: Any = self.theme
+        w = self.window
+        if not (theme.mica and w.isActive() and self.backdrop.source):
+            winfx.set_caption_color(w, None)
+            return
+        under = backdrop.average(self.backdrop.image, self.backdrop._desk, QRect(w.x(), w.y() - 32, w.width(), 32))
+        if under is None:
+            winfx.set_caption_color(w, None)
+            return
+        tint, a = QColor(theme.c["canvas"]), float(theme.micaOverlay)
+        mix = [round(t * a + u * (1 - a)) for t, u in ((tint.red(), under.red()), (tint.green(), under.green()),
+                                                        (tint.blue(), under.blue()))]
+        winfx.set_caption_color(w, (mix[0], mix[1], mix[2]))
 
     # The self-test and the tests talk to the window through these.
     def show(self) -> None:

@@ -31,7 +31,7 @@ Window {
             }
         }
     }
-    color: theme.mica ? "transparent" : theme.c.canvas
+    color: theme.c.canvas
     // Colors for the built-in controls (tooltips, scroll bars, the busy circle).
     palette.window: theme.c.solid
     palette.windowText: theme.c.tx
@@ -88,7 +88,24 @@ Window {
     }
 
     // ---- canvas tint over Mica (opaque when Mica is not available)
-    Rectangle { anchors.fill: parent; color: theme.c.canvas; opacity: theme.mica ? theme.micaOverlay : 1 }
+    // ---- Mica: the blurred wallpaper at this window's place on the desktop, under the theme's tint. It
+    // moves against the window as the window moves, and turns into the plain color when the window is
+    // inactive, when transparency effects are off, or when Battery Saver is on (as Microsoft's Mica does).
+    readonly property bool micaShown: theme.mica && backdrop.source !== "" && win.active
+    Image {
+        objectName: "micaPicture"
+        source: backdrop.source
+        cache: false; asynchronous: true; smooth: true; mipmap: false
+        fillMode: Image.Stretch
+        x: backdrop.desk.x - win.x; y: backdrop.desk.y - win.y
+        width: backdrop.desk.width; height: backdrop.desk.height
+        visible: theme.mica && backdrop.source !== ""
+    }
+    Rectangle {
+        anchors.fill: parent; color: theme.c.canvas
+        opacity: win.micaShown ? theme.micaOverlay : 1
+        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    }
 
     Item {
         id: shell

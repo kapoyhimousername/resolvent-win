@@ -78,12 +78,9 @@ class Theme(QObject):
         return self._mica
 
     def _get_mica_overlay(self) -> float:
-        # How much of the app's own background covers Mica (0 shows Mica fully). RESOLVENT_MICA_OVERLAY is for
-        # the desktop screenshot tests only, which compare settings side by side.
-        try:
-            return min(1.0, max(0.0, float(os.environ.get("RESOLVENT_MICA_OVERLAY", "0.72"))))
-        except ValueError:
-            return 0.72
+        # How strongly the theme's color tints the blurred wallpaper: enough that only the wallpaper's
+        # colors come through and text stays crisp on it.
+        return 0.8 if self._get_dark() else 0.6
 
     def set_mica(self, on: bool) -> None:
         if on != self._mica:
@@ -100,14 +97,13 @@ class Theme(QObject):
     c = Property("QVariantMap", _get_c, notify=changed)  # type: ignore[arg-type]  # PySide accepts Qt type names
     mode = Property(str, _get_mode, notify=changed)
     mica = Property(bool, _get_mica, notify=changed)
-    micaOverlay = Property(float, _get_mica_overlay, constant=True)  # noqa: N815  (QML naming)
+    micaOverlay = Property(float, _get_mica_overlay, notify=changed)  # noqa: N815  (QML naming)
     text = Property(float, _get_text, notify=changed)   # Windows "Text size" (Accessibility), 1.0 to 2.25
 
 
 def text_scale() -> float:
     """The "Text size" slider in Settings > Accessibility (100% to 225%), which Windows apps apply to text on
     top of the display scaling. RESOLVENT_TEXT_SCALE overrides it (used by the layout checks)."""
-    import os
 
     env = os.environ.get("RESOLVENT_TEXT_SCALE", "")
     if env:

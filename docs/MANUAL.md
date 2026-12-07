@@ -27,7 +27,7 @@ This takes a few seconds. If the panel says "Resolvent could not start", the mes
 
 **Location access.** Since Windows 11 24H2, Windows shares Wi-Fi details (signal, channel, band) only with apps that may use your location. The first time Resolvent reads them, Windows may ask. Allowing it is optional: the details help explain slow results, but they never change a score. If you said no, the Wi-Fi card on the Test page has an **Open Location settings** button. There, turn on **Let desktop apps access your location**.
 
-Resolvent follows the Windows light or dark mode, the display scaling, and the text size from Settings > Accessibility > Text size. With transparency effects on (Settings > Personalization > Colors), the window uses the Mica background.
+Resolvent follows the Windows light or dark mode, the display scaling, and the text size from Settings > Accessibility > Text size. With transparency effects on (Settings > Personalization > Colors), the window background is Mica: a soft tint taken from your desktop wallpaper, which shifts as you move the window. Like Windows' own Mica, it shows the wallpaper's colors, not its shapes, and it turns into a plain color while another window is active, while transparency effects are off, and while Battery Saver is on.
 
 ## 3. The Test page
 

@@ -76,7 +76,7 @@ def load_master(path: Path) -> Image.Image:
     im = im.convert("RGBA")
     a = np.asarray(im)[:, :, 3]
     if a.min() == 255:
-        print("WARNING: the master has no transparent pixels. The corners will show its background colour.")
+        print("WARNING: the master has no transparent pixels. The corners will show its background color.")
     return im
 
 
@@ -96,8 +96,8 @@ def content_box(im: Image.Image):
     return left, top, left + side, top + side
 
 
-def bleed_colour(im: Image.Image) -> Image.Image:
-    """Fill fully transparent pixels with nearby colour so sharpening never pulls dark fringes in."""
+def bleed_color(im: Image.Image) -> Image.Image:
+    """Fill fully transparent pixels with nearby color so sharpening never pulls dark fringes in."""
     arr = np.asarray(im).astype(np.float32)
     rgb, a = arr[:, :, :3], arr[:, :, 3:4] / 255.0
     pm = Image.fromarray(np.clip(rgb * a, 0, 255).astype(np.uint8), "RGB").filter(ImageFilter.GaussianBlur(2))
@@ -122,7 +122,7 @@ def render_size(master: Image.Image, box, size: int) -> Image.Image:
     im = canvas
 
     if radius > 0 or contrast != 1.0 or saturation != 1.0:
-        im = bleed_colour(im)
+        im = bleed_color(im)
         r, g, b, a = im.split()
         rgb = Image.merge("RGB", (r, g, b))
         if contrast != 1.0:

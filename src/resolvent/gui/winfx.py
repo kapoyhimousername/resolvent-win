@@ -1,28 +1,29 @@
-"""Windows 11 window effects through DWM: the Mica backdrop and a title bar that matches light or dark.
+"""Windows 11 window effects through DWM: a title bar that matches light or dark, and what the Mica
+material needs to know (transparency effects, Battery Saver, the wallpaper).
 
-apply(window, dark) returns True when Windows accepted Mica. The window then draws a see-through canvas so the
-backdrop shows. On older Windows, or when Windows refuses, the window keeps an opaque canvas.
+The window is always opaque. Resolvent paints Mica itself from the wallpaper (gui/backdrop.py): Windows'
+own backdrop needs a see-through window, and with Qt Quick that left a stale box after maximizing and
+showed white instead of the wallpaper's tint on some systems. apply() returns whether Mica should show.
 """
 
 from __future__ import annotations
 
 import ctypes
-import os
 import sys
 from typing import Any
 
 DWMWA_USE_IMMERSIVE_DARK_MODE = 20
+DWMWA_CAPTION_COLOR = 35
 DWMWA_SYSTEMBACKDROP_TYPE = 38
-DWMSBT_NONE = 1         # no backdrop
-DWMSBT_MAINWINDOW = 2   # Mica
+DWMSBT_NONE = 1           # no system backdrop
+DWMWA_COLOR_DEFAULT = 0xFFFFFFFF
+SPI_GETDESKWALLPAPER = 0x0073
+DESKTOP_KEY = r"Control Panel\Desktop"           # Wallpaper, WallpaperStyle, TileWallpaper
+COLORS_KEY = r"Control Panel\Colors"             # Background: the color when there is no picture
 
 
-class MARGINS(ctypes.Structure):
-    _fields_ = [("left", ctypes.c_int), ("right", ctypes.c_int), ("top", ctypes.c_int), ("bottom", ctypes.c_int)]
-
-
-def _set(hwnd: int, attr: int, value: int) -> bool:
-    v = ctypes.c_int(value)
+def _set(hwnd: int, attr: int, value: int, unsigned: bool = False) -> bool:
+    v = ctypes.c_uint(value) if unsigned else ctypes.c_int(value)
     dwm = ctypes.WinDLL("dwmapi")
     return dwm.DwmSetWindowAttribute(ctypes.c_void_p(hwnd), attr, ctypes.byref(v), ctypes.sizeof(v)) == 0
 
@@ -36,36 +37,86 @@ def set_dark_title_bar(window: Any, dark: bool) -> None:
         pass
 
 
-def transparency_on() -> bool:
-    """Settings > Personalization > Colors > Transparency effects. With it off, Windows draws Mica as a flat
-    gray of its own, so the window uses its own opaque background instead."""
+def set_caption_color(window: Any, rgb: tuple[int, int, int] | None) -> None:
+    """The title bar's color, so it continues the Mica tint below it. None gives it back to Windows."""
+    if sys.platform != "win32":
+        return
+    try:
+        value = DWMWA_COLOR_DEFAULT if rgb is None else (rgb[0] | (rgb[1] << 8) | (rgb[2] << 16))
+        _set(int(window.winId()), DWMWA_CAPTION_COLOR, value, unsigned=True)
+    except OSError:
+        pass
+
+
+def _user_value(key: str, name: str, default: Any) -> Any:
     try:
         import winreg
 
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
-                            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
-            value, _ = winreg.QueryValueEx(k, "EnableTransparency")
-        return bool(value)
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as k:
+            return winreg.QueryValueEx(k, name)[0]
     except (ImportError, OSError):
-        return True     # the Windows default
+        return default
+
+
+def transparency_on() -> bool:
+    """Settings > Personalization > Colors > Transparency effects."""
+    return bool(_user_value(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "EnableTransparency", 1))
+
+
+class _PowerStatus(ctypes.Structure):
+    _fields_ = [("ACLineStatus", ctypes.c_ubyte), ("BatteryFlag", ctypes.c_ubyte),
+                ("BatteryLifePercent", ctypes.c_ubyte), ("SystemStatusFlag", ctypes.c_ubyte),
+                ("BatteryLifeTime", ctypes.c_ulong), ("BatteryFullLifeTime", ctypes.c_ulong)]
+
+
+def battery_saver_on() -> bool:
+    """Battery Saver (Energy Saver) is on: Microsoft shows Mica as a solid color then."""
+    if sys.platform != "win32":
+        return False
+    try:
+        st = _PowerStatus()
+        if ctypes.WinDLL("kernel32").GetSystemPowerStatus(ctypes.byref(st)):
+            return bool(st.SystemStatusFlag & 1)
+    except OSError:
+        pass
+    return False
+
+
+def wallpaper() -> dict[str, Any]:
+    """The desktop picture and how it is placed (WallpaperStyle: 10 Fill, 6 Fit, 2 Stretch, 0 Center or Tile,
+    22 Span), and the background color shown where there is no picture."""
+    path = ""
+    if sys.platform == "win32":
+        try:
+            buf = ctypes.create_unicode_buffer(1024)
+            if ctypes.WinDLL("user32").SystemParametersInfoW(SPI_GETDESKWALLPAPER, len(buf), buf, 0):
+                path = buf.value
+        except OSError:
+            pass
+    try:
+        style = int(_user_value(DESKTOP_KEY, "WallpaperStyle", "10"))
+    except ValueError:
+        style = 10
+    tile = str(_user_value(DESKTOP_KEY, "TileWallpaper", "0")) == "1"
+    try:
+        color = tuple(int(x) for x in str(_user_value(COLORS_KEY, "Background", "0 0 0")).split()[:3])
+    except ValueError:
+        color = (0, 0, 0)
+    return {"path": path, "style": style, "tile": tile, "color": color if len(color) == 3 else (0, 0, 0)}
 
 
 def apply(window: Any, dark: bool) -> bool:
+    """Match the title bar to the theme, make sure no system backdrop is set (an earlier build set one), and
+    say whether the Mica material should show: transparency effects on and Battery Saver off."""
     if sys.platform != "win32":
         return False
     try:
         hwnd = int(window.winId())
         set_dark_title_bar(window, dark)
-        if not transparency_on():
-            _set(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_NONE)   # undo Mica if it was on before
-            return False
-        if os.environ.get("RESOLVENT_EXTEND_FRAME", "1") != "0":   # "0" is for the desktop screenshot tests only
-            dwm = ctypes.WinDLL("dwmapi")
-            m = MARGINS(-1, -1, -1, -1)
-            dwm.DwmExtendFrameIntoClientArea(ctypes.c_void_p(hwnd), ctypes.byref(m))
-        return _set(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_MAINWINDOW)
+        _set(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_NONE)
     except OSError:
         return False
+    return transparency_on() and not battery_saver_on()
 
 
 # ---------------------------------------------------------------- taskbar progress (ITaskbarList3)

@@ -86,8 +86,9 @@ Do these on each PC you will use Resolvent on. Each step says what a good result
 1. Snap the window to each Snap layout zone (hover over the maximize button), including a quarter of the screen. Good: nothing is cut off or overlaps, and every page scrolls when it needs to.
 2. Drag the window to its smallest size. Good: it stops at a small size, and the sidebar shows icons only.
 3. Settings > Accessibility > Text size: move it to 150% and click Apply, with Resolvent open. Good: Resolvent's text grows within a second, with nothing cut off. Move it back afterwards.
-4. Settings > Personalization > Colors: switch Transparency effects off and on, with Resolvent open. Good: with it on, the window background has the soft Mica tint of your wallpaper; with it off, it is a solid color.
-5. In Resolvent's Settings, try Automatic, Light, and Dark. Good: the whole window and the title bar follow.
+4. Settings > Personalization > Colors: switch Transparency effects off and on, with Resolvent open. Good: with it on, the window background (the sidebar and the space around the cards) has a soft tint of your wallpaper's colors, the title bar has the same tint, and both shift a little as you drag the window across the wallpaper. Click another window: the tint turns into a plain color until you click Resolvent again. With transparency off, the background is a plain color.
+5. With transparency effects on, maximize the window, restore it, and maximize it again. Good: no box or strip of another shade anywhere, including in the sidebar.
+6. In Resolvent's Settings, try Automatic, Light, and Dark. Good: the whole window and the title bar follow.
 
 ### 4.5 A test through the window (about 6 minutes, PLDT Wi-Fi)
 

@@ -5,8 +5,9 @@ backdrop, transparency, and what maximizing does), which the app's own render ca
 
 Sets a bright test wallpaper and dark mode with transparency effects on, opens Resolvent at a normal
 size, then takes a picture of the whole screen: normal, maximized, restored, with transparency turned
-off and on again while the app is open, and in light mode. It also records what DWM reports for the
-window. Pictures and desktop_shots.json go to OUT_DIR. Windows only.
+off and on again while the app is open, moved over other wallpaper colors, inactive (another window in
+front), and in light mode. It also records what DWM reports for the window. Pictures and
+desktop_shots.json go to OUT_DIR. Windows only.
 """
 from __future__ import annotations
 
@@ -87,74 +88,6 @@ def dwm_state(hwnd: int) -> dict[str, object]:
             "zoomed": bool(user32.IsZoomed(hwnd))}
 
 
-def see_through(before: Image.Image, after: Image.Image, frame: list[int]) -> float:
-    """The share of a column 30 px inside the window's right edge, below the title bar, that looks the same as
-    the screen did before the app opened: what shows through where the app should have drawn."""
-    left, top, right, bottom = frame
-    x = right - 30
-    same = total = 0
-    for y in range(top + 60, bottom - 10, 4):
-        a, b = before.getpixel((x, y)), after.getpixel((x, y))
-        total += 1
-        same += sum(abs(int(i) - int(j)) for i, j in zip(a[:3], b[:3], strict=False)) < 12
-    return round(same / total, 3) if total else 0.0
-
-
-# (name, Qt drawing engine, the app's background over Mica, extend the frame, alpha, Windows transparency)
-VARIANTS = [("d3d11", "d3d11", "0.72", "1", "1", 1),
-            ("opaque", "d3d11", "0.72", "0", "0", 0),
-            ("alpha-transparency-off", "d3d11", "0.72", "1", "1", 0),
-            ("d3d12", "d3d12", "0.72", "1", "1", 1),
-            ("opengl", "opengl", "0.72", "1", "1", 1)]
-
-
-def variants(exe: Path, out: Path) -> dict[str, object]:
-    """Each Qt drawing engine with and without the app's own background over Mica: normal size, maximized,
-    restored. The window is moved and resized from outside, as a person does."""
-    import os
-
-    results: dict[str, object] = {}
-    for label, backend, overlay, extend, alpha, transparency in VARIANTS:
-        name = f"v-{label}"
-        set_user_key("EnableTransparency", transparency)
-        time.sleep(1.5)
-        env = dict(os.environ, QSG_RHI_BACKEND=backend, RESOLVENT_MICA_OVERLAY=overlay,
-                   RESOLVENT_EXTEND_FRAME=extend, RESOLVENT_ALPHA=alpha)
-        before = ImageGrab.grab(all_screens=True)
-        proc = subprocess.Popen([str(exe)], env=env)
-        entry: dict[str, object] = {}
-        try:
-            hwnd = find_window(proc.pid)
-            time.sleep(12)
-            user32.ShowWindow(hwnd, SW_RESTORE)
-            user32.SetWindowPos(hwnd, 0, 60, 40, 820, 600, 0x0004)
-            time.sleep(2.5)
-            shot = ImageGrab.grab(all_screens=True)
-            shot.save(out / f"{name}-1-normal.png")
-            state = dwm_state(hwnd)
-            entry["normal"] = dict(state, see_through=see_through(before, shot, state["frame"]))  # type: ignore[arg-type]
-            user32.ShowWindow(hwnd, SW_MAXIMIZE)
-            time.sleep(2.5)
-            ImageGrab.grab(all_screens=True).save(out / f"{name}-2-maximized.png")
-            user32.ShowWindow(hwnd, SW_RESTORE)
-            time.sleep(2.5)
-            shot = ImageGrab.grab(all_screens=True)
-            shot.save(out / f"{name}-3-restored.png")
-            state = dwm_state(hwnd)
-            entry["restored"] = dict(state, see_through=see_through(before, shot, state["frame"]))  # type: ignore[arg-type]
-            user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
-            proc.wait(timeout=30)
-        except BaseException as e:  # noqa: BLE001 - one variant failing must not stop the others
-            entry["error"] = f"{type(e).__name__}: {e}"
-        finally:
-            if proc.poll() is None:
-                proc.kill()
-            time.sleep(2)
-        results[name] = entry
-    set_user_key("EnableTransparency", 1)
-    return results
-
-
 def main() -> int:
     exe, out = Path(sys.argv[1]), Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
@@ -189,14 +122,19 @@ def main() -> int:
         user32.ShowWindow(hwnd, SW_MAXIMIZE)
         shot("6-maximized-again")
         user32.ShowWindow(hwnd, SW_RESTORE)
+        user32.SetWindowPos(hwnd, 0, 300, 100, 700, 560, 0x0004)    # over other wallpaper colors
+        shot("7-moved")
+        notepad = subprocess.Popen(["notepad.exe"])
+        shot("8-inactive", 3)
+        shots["8-inactive"]["foreground_is_resolvent"] = user32.GetForegroundWindow() == hwnd  # type: ignore[index]
+        notepad.kill()
+        user32.SetForegroundWindow(hwnd)
         set_user_key("AppsUseLightTheme", 1)
-        shot("7-light", 4)
+        shot("9-light", 4)
         report["shots"] = shots
         user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
         proc.wait(timeout=30)
         set_user_key("AppsUseLightTheme", 0)
-        time.sleep(2)
-        report["variants"] = variants(exe, out)
     finally:
         if proc.poll() is None:
             proc.kill()
