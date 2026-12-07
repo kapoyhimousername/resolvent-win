@@ -292,6 +292,7 @@ class Engine:
                     out.append({"run_id": r.name, "path": str(r), "error": f"{type(e).__name__}: {e}"})
                     continue
                 out.append({"run_id": s["run_id"], "path": str(r), "profile": s.get("profile"),
+                            "profile_title": s.get("profile_title") or str(s.get("profile") or "").title(),
                             "started": s.get("started"), "time_of_day": s.get("time_of_day"),
                             "network": s.get("network"), "imported": bool(s.get("imported")),
                             "headline": (s.get("headline") or [""])[0], "stop_reason": s.get("stop_reason")})

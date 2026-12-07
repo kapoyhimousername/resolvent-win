@@ -66,7 +66,7 @@ ScrollView {
                         required property var modelData
                         title: cv.label(modelData)
                         sub: (modelData.network && modelData.network.name ? modelData.network.name : "Imported from 1.2.0")
-                             + (modelData.profile ? ", " + modelData.profile : "")
+                             + (modelData.profile_title || modelData.profile ? ", " + (modelData.profile_title || modelData.profile) : "")
                         on: cv.picked.indexOf(modelData.run_id) >= 0
                         tip: modelData.headline || ""
                         onFlip: cv.toggle(modelData.run_id)

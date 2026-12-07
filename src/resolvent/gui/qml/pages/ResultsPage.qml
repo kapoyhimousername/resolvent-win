@@ -61,8 +61,10 @@ Item {
     function runName(r) { return r.network && r.network.name ? r.network.name : "Imported from 1.2.0" }
     function runWhen(r) {
         return (r.started ? new Date(r.started * 1000).toLocaleString(Qt.locale(), "d MMM yyyy, HH:mm") : r.run_id)
-               + "  " + (r.profile || "") + (r.time_of_day ? "  " + r.time_of_day : "")
+               + (r.profile_title || r.profile ? ", " + (r.profile_title || r.profile) : "")
+               + (r.time_of_day ? ", " + r.time_of_day : "")
     }
+
     readonly property var current: runs.filter(function (r) { return r.run_id === selected })[0] || null
     // The window title names the test on screen, for example "PLDT Deco, 3 Dec 20:15 - Resolvent".
     Binding {
@@ -170,7 +172,7 @@ Item {
                     Layout.fillWidth: true
                     Heading { eyebrow: "Results"; title: "Tests (" + pg.runs.length + ")"
                               helpBody: "Every test is kept in Documents\\Resolvent\\runs. Tests imported from Resolvent 1.2.0 are marked and can only be viewed." }
-                    Para { visible: !!pg.current; text: pg.current ? pg.runName(pg.current) + ", " + pg.runWhen(pg.current).replace(/  /g, ", ") : "" }
+                    Para { visible: !!pg.current; text: pg.current ? pg.runName(pg.current) + ", " + pg.runWhen(pg.current) : "" }
                     BtnRow { Btn { text: "Choose another test"; glyph: "\uEA37"; tip: "Show the list of your tests"; onClicked: picker.open() }
                              ImportBtn {} }
                 }
