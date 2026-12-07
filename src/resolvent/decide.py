@@ -45,16 +45,26 @@ def is_imported(run: Path) -> bool:
 
 
 def load_summary(run: Path, cfg: Config | None = None) -> dict[str, Any]:
-    """The run's summary.json, rebuilt first when an older version of Resolvent wrote it."""
+    """The run's summary.json, rebuilt first when an older version of Resolvent wrote it, or when the scoring
+    settings or the device list changed since it was judged (then it is judged by the current ones)."""
     s = run / "summary.json"
-    stale = True
+    stale, rejudge = True, False
+    scoring = analyze.scoring_of(cfg.analysis) if cfg else None
     if s.exists():
         try:
-            stale = json.loads(s.read_text(encoding="utf-8")).get("analyzed_by") != __version__
+            old = json.loads(s.read_text(encoding="utf-8"))
+            stale = old.get("analyzed_by") != __version__
+            rejudge = (not stale and cfg is not None and (run / "raw.jsonl").exists()
+                       and old.get("judged_with") != report.judged_with(scoring or {}, cfg))
         except (OSError, json.JSONDecodeError):
             stale = True
     if stale:
-        report.write_all(run, analyze.analyze(run), cfg)
+        report.write_all(run, analyze.analyze(run, scoring), cfg)
+    elif rejudge:
+        try:
+            report.write_all(run, analyze.analyze(run, scoring), cfg)
+        except Exception as e:  # noqa: BLE001 - the test still shows, judged by the settings it was saved with
+            print(f"{run.name} could not be judged again: {type(e).__name__}: {e}", file=sys.stderr)
     data: dict[str, Any] = json.loads(s.read_text(encoding="utf-8"))
     if is_imported(run):
         data["imported"] = json.loads((run / "imported.json").read_text(encoding="utf-8"))

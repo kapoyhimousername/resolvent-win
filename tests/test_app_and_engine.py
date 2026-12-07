@@ -192,3 +192,73 @@ def test_every_sample_test_builds_both_reports(tmp_path, monkeypatch):
         from html import escape
         assert "Made with Resolvent" in page and escape(data["units"][0]["label"]) in page
         assert "Made with Resolvent" in report.text_summary(data)
+
+
+def test_settings_pages_save_what_is_allowed_and_refuse_the_rest(tmp_path, monkeypatch):
+    """Speed limits (down freely, up by 20% at most), the Custom length, scoring, lists of names, websites
+    and devices: each saves through the engine, and a bad value is refused with nothing written."""
+    monkeypatch.setenv("RESOLVENT_HOME", str(tmp_path))
+    engine = EngineProcess()
+    engine.start(timeout=60)
+    try:
+        st = engine.call("settings_get")
+        home = st["limits"]["household"]
+        assert home["ranges"]["total_qps"]["max"] == 12.0 and home["ranges"]["per_unit_qps"]["max"] == 2.4
+        assert st["limits"]["mobile"]["ranges"]["total_qps"]["max"] == 6.0
+        low = dict(home["values"], total_qps=0.5, per_unit_qps=0.1)
+        st = engine.call("limits_save", budget="household", values=low)
+        assert st["limits"]["household"]["values"]["total_qps"] == 0.5 and st["limits"]["household"]["changed"]
+        for bad in (dict(low, total_qps=12.5), dict(low, total_qps=0.4), dict(low, per_unit_qps=0.6)):
+            with pytest.raises(RuntimeError):
+                engine.call("limits_save", budget="household", values=bad)
+        assert engine.call("settings_get")["limits"]["household"]["values"]["total_qps"] == 0.5
+        st = engine.call("limits_save", budget="household", reset=True)
+        assert st["limits"]["household"]["values"]["total_qps"] == 10.0 and not st["limits"]["household"]["changed"]
+
+        custom = dict(st["custom_template"], sample_names=40, repeats=10, uncached=6, rounds=3, round_interval_min=30)
+        st = engine.call("custom_save", profile=custom)
+        assert st["custom_saved"] and st["custom"]["rounds"] == 3
+        assert "custom" in [p["name"] for p in engine.call("config")["profiles"]]
+        with pytest.raises(RuntimeError):
+            engine.call("custom_save", profile=dict(custom, rounds=99))
+        with pytest.raises(RuntimeError):
+            engine.call("custom_save", profile=dict(custom, domain_sets=["no-such-list"]))
+        assert not engine.call("custom_save", remove=True)["custom_saved"]
+
+        st = engine.call("analysis_save", analysis=dict(st["analysis"], popular_weight=0.7, min_samples=30))
+        assert st["analysis"]["popular_weight"] == 0.7 and st["analysis"]["min_samples"] == 30
+        with pytest.raises(RuntimeError):
+            engine.call("analysis_save", analysis=dict(st["analysis"], reliability_floor=0.5))
+        assert engine.call("analysis_save", reset=True)["analysis"] == st["analysis_defaults"]
+
+        new = {"id": "my-sites", "description": "Sites I use", "names": ["https://Example.org/path", "example.org."]}
+        st = engine.call("set_save", set=new, new=True)
+        mine = next(s for s in st["sets"] if s["id"] == "my-sites")
+        assert mine["names"] == ["example.org"] and mine["source"] == "yours"
+        with pytest.raises(RuntimeError, match="Line 2"):
+            engine.call("set_save", set=dict(new, names=["ok.example", "not a name!"]))
+        with pytest.raises(RuntimeError):
+            engine.call("set_save", set=dict(new, id="global"), new=True)
+        gl = next(s for s in st["sets"] if s["id"] == "global")
+        st = engine.call("set_save", set=dict(gl, names=gl["names"][:5]))
+        assert next(s for s in st["sets"] if s["id"] == "global")["source"] == "changed"
+        st = engine.call("set_remove", id="global")
+        assert next(s for s in st["sets"] if s["id"] == "global")["source"] == "built in"
+
+        t = st["targets"]
+        with pytest.raises(RuntimeError):
+            engine.call("targets_save", http=t["http"] + [{"url": "http://plain.example/"}], uncached_zone=t["uncached_zone"])
+        st = engine.call("targets_save", http=t["http"][:2], uncached_zone=t["uncached_zone"][:3])
+        assert st["targets_changed"] and len(st["targets"]["http"]) == 2
+        assert not engine.call("targets_save", reset=True)["targets_changed"]
+
+        devs = st["devices"]
+        spec = next(x["spec"] for x in st["specs"] if x["spec"].startswith("cloudflare@") and x["protocol"] == "udp")
+        devs[1] = dict(devs[1], current=[spec])
+        st = engine.call("devices_save", devices=devs)
+        assert st["devices"][1]["current"] == [spec] and st["devices_changed"]
+        with pytest.raises(RuntimeError):
+            engine.call("devices_save", devices=[dict(devs[1], current=["nobody@192.0.2.9/udp"])])
+        assert not engine.call("devices_save", reset=True)["devices_changed"]
+    finally:
+        assert engine.stop() == 0

@@ -198,7 +198,7 @@ def build(cfg: Config, prof: Profile, choices: Choices, *, network_dns: list[str
                     skipped.append(Skipped(r.id, r.name, ep.protocol,
                                            f"the network hands out only servers that are tested under their own names: {twins}"))
                     continue
-            if not ips and ep.protocol in ENCRYPTED:
+            if not ips and ep.host:     # given by name: looked up through the bootstrap DoH servers
                 ips = bootstrap.get(ep.host, [])
                 if not ips:
                     skipped.append(Skipped(r.id, r.name, ep.protocol,

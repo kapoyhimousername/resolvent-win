@@ -367,8 +367,8 @@ def parse(raw: dict[str, dict]) -> Config:
             port = _opt(e, "port", int, 0, w2)
             if not 0 <= port <= 65535:
                 raise ConfigError(f"{w2}: port must be 0 to 65535")
-            if pr not in ENCRYPTED and not ips and kind != "network":
-                raise ConfigError(f"{w2}: plain protocol '{pr}' needs at least one IP")
+            if pr not in ENCRYPTED and not ips and not host and kind != "network":
+                raise ConfigError(f"{w2}: plain protocol '{pr}' needs at least one IP or a host name to look up")
             path = _opt(e, "path", str, "/dns-query", w2)
             if pr in ("doh", "doh3") and not path.startswith("/"):
                 raise ConfigError(f"{w2}: path must start with '/'")
@@ -436,10 +436,37 @@ def _merge_by_id(base: list[dict], over: list[dict]) -> list[dict]:
     return out
 
 
+def _check_user_limits(defaults: dict, user: dict) -> None:
+    """Your speed limits and your Custom test length, checked against the rules in settingsrules (the same
+    ones the window shows), so a hand-edited settings file cannot raise a limit past 20% above the approved
+    default either."""
+    from . import settingsrules
+
+    for name, over in (user.get("budget") or {}).items():
+        base = (defaults.get("budget") or {}).get(name)
+        if base is None:
+            raise ConfigError(f"your resolvent.toml: there is no built-in [budget.{name}] to change")
+        merged = dict(base, **over)
+        problems = settingsrules.check_limits(merged, base)
+        if problems:
+            raise ConfigError(f"your resolvent.toml [budget.{name}]: {problems[0]['error']}")
+    custom = (user.get("profile") or {}).get("custom")
+    if custom is not None:
+        if "custom" in (defaults.get("profile") or {}):
+            raise ConfigError("the built-in profiles cannot have one called custom")
+        problems = settingsrules.check_custom(custom, set(), check_sets=False)
+        if problems:
+            raise ConfigError(f"your resolvent.toml [profile.custom]: {problems[0]['field']}: {problems[0]['error']}")
+    for name in (user.get("profile") or {}):
+        if name != "custom":
+            raise ConfigError(f"your resolvent.toml: only the Custom length can be set, not [profile.{name}]")
+
+
 def layer(defaults: dict[str, dict], user: dict[str, dict]) -> dict[str, dict]:
     """Lay the user's files over the defaults (see the module text for the rules)."""
     raw = copy.deepcopy(defaults)
     if "resolvent.toml" in user:
+        _check_user_limits(defaults["resolvent.toml"], user["resolvent.toml"])
         raw["resolvent.toml"] = _deep_merge(raw["resolvent.toml"], user["resolvent.toml"])
     if "resolvers.toml" in user:
         u = user["resolvers.toml"]

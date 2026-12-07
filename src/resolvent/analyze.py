@@ -19,6 +19,7 @@ import json
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from .stats import bootstrap_ci, mean, median, percentile, wilson, wmean
 
@@ -58,6 +59,9 @@ class UnitResult:
     tc: int = 0
     failure_kinds: Counter = field(default_factory=Counter)
     popular: list[float] = field(default_factory=list)
+    popular_after: list[bool] = field(default_factory=list)   # per popular sample: another address of the
+    #   same operator had asked the same name earlier in this test (its cache may have been warmed for it)
+    sibling_adjust_ms: float | None = None         # added to those samples when the operator shares one cache
     cached: list[float] = field(default_factory=list)
     uncached: list[float] = field(default_factory=list)
     fresh: list[float] = field(default_factory=list)
@@ -117,6 +121,8 @@ class Analysis:
     race_answer: dict = field(default_factory=dict)  # qname -> {uid: connect ms of the first answer IP}
     failure_cost_ms: float = 1000.0
     local: dict = field(default_factory=dict)       # gateway ping baseline, spikes, app lag, other traffic
+    operator_cache: list = field(default_factory=list)  # per operator with several addresses: the shared-cache check
+    scoring: dict = field(default_factory=dict)     # the scoring settings this analysis used
 
 
 def _load_jsonl(p: Path) -> list[dict]:
@@ -178,11 +184,27 @@ def local_conditions(probes: list[dict], an: dict, result: dict) -> dict:
             "traffic_median_in_mbps": (median([x["in_bps"] for x in traffic]) or 0) / 1e6}
 
 
-def analyze(run_dir: Path) -> Analysis:
+SCORING_KEYS = ("popular_weight", "uncached_weight", "reliability_floor", "failure_cost_ms", "min_samples")
+
+
+def scoring_of(analysis: dict[str, Any]) -> dict[str, Any]:
+    """The settings that decide scores and rankings, from [analysis]. A test is judged again whenever these
+    change, so every test is ranked by the same rules."""
+    out = {k: analysis[k] for k in SCORING_KEYS if k in analysis}
+    out.setdefault("failure_cost_ms", 1000.0)
+    return out
+
+
+def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
+    """Analyze one test. With scoring, judge it by those settings instead of the ones saved with the test."""
     meta = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
     raw = _load_jsonl(run_dir / "raw.jsonl")
     probes = _load_jsonl(run_dir / "probes.jsonl")
-    an = meta["analysis"]
+    an = dict(meta["analysis"])
+    if scoring:
+        an.update(scoring_of(scoring))
+        if "uncached_weight" not in scoring:
+            an["uncached_weight"] = round(1.0 - float(an["popular_weight"]), 6)
     wp, wu = an["popular_weight"], an["uncached_weight"]
     fail_ms = float(an.get("failure_cost_ms", 1000.0))
     floor, min_samples = an["reliability_floor"], an["min_samples"]
@@ -211,6 +233,16 @@ def analyze(run_dir: Path) -> Analysis:
     def in_spike(t: float, ms: float | None) -> bool:
         end = t + (ms or 0) / 1000.0
         return any(a <= end and t <= b for a, b in spikes)
+
+    # ---- which address of each operator asked each name first (for the shared-cache check)
+    def op_key(u: UnitResult) -> str:
+        return "" if u.kind in ("router", "network") else (u.operator or u.resolver_id).strip().lower()
+
+    first_asker: dict[tuple[str, str, str], str] = {}
+    for r in sorted((r for r in raw if r["kind"] == "popular" and r["unit"] in units), key=lambda r: r["t"]):
+        ok_ = op_key(units[r["unit"]])
+        if ok_:
+            first_asker.setdefault((ok_, r["q"], r.get("qt", "A")), r["unit"])
 
     # ---- domain existence (from unfiltered, non-router units)
     exist_votes: dict[str, Counter] = defaultdict(Counter)
@@ -362,6 +394,8 @@ def analyze(run_dir: Path) -> Analysis:
         if kind == "popular":
             by_qt[u.uid][qt].append(ms)
             u.popular.append(ms)
+            ok_ = op_key(u)
+            u.popular_after.append(bool(ok_) and first_asker.get((ok_, r["q"], qt), u.uid) != u.uid)
             per_domain_ms[r["q"]][u.uid].append(ms)
             race_pop[r["q"]].setdefault(u.uid, ms)
             if r.get("ans") and qt in ("A", "AAAA") and (r["q"], u.uid) not in first_ip:
@@ -427,6 +461,34 @@ def analyze(run_dir: Path) -> Analysis:
             best = min(s, key=lambda x: x[0])
             unit_http[uid].append(best[0])
             http_rows.append((host, uid, ip, best[0], best[1]))
+
+    # ---- shared caches: an operator's addresses and protocols may answer from one cache, so a lookup asked
+    # after another of its addresses had asked the same name can be faster than it would be on its own. That
+    # flatters an operator tested at several addresses against one tested at one. Measured in every test:
+    # when its lookups asked first are slower than those asked after, beyond the 95% range and by more
+    # than 1 ms, the later lookups get the difference added back, so every operator is judged cold-for-cold.
+    operator_cache = []
+    groups: dict[str, list[UnitResult]] = defaultdict(list)
+    for u in units.values():
+        if op_key(u):
+            groups[op_key(u)].append(u)
+    for key, members in sorted(groups.items()):
+        if len(members) < 2:
+            continue
+        cold = [ms for u in members for ms, after in zip(u.popular, u.popular_after, strict=False) if not after]
+        warm = [ms for u in members for ms, after in zip(u.popular, u.popular_after, strict=False) if after]
+        entry = {"operator": members[0].operator or key, "units": [u.uid for u in members],
+                 "first": len(cold), "after": len(warm), "effect_ms": None, "ci": [None, None], "adjusted": False}
+        if len(cold) >= 20 and len(warm) >= 20:
+            effect = median(cold) - median(warm)  # type: ignore[operator]
+            lo, hi = bootstrap_ci(lambda a, b: median(a) - median(b), [cold, warm])
+            entry.update(effect_ms=round(effect, 2), ci=[lo, hi])
+            if lo is not None and lo > 0 and effect > 1.0:
+                entry["adjusted"] = True
+                for u in members:
+                    u.popular = [ms + effect if after else ms for ms, after in zip(u.popular, u.popular_after, strict=False)]
+                    u.sibling_adjust_ms = round(effect, 2)
+        operator_cache.append(entry)
 
     # ---- per unit summary
     for u in units.values():
@@ -539,4 +601,4 @@ def analyze(run_dir: Path) -> Analysis:
                     (wp, wu), per_domain, answer_rows, http_rows, events, probe_counts, sorted(unstable),
                     {q: dict(m) for q, m in race_pop.items()},
                     {z: {k: list(v) for k, v in m.items()} for z, m in race_unc.items()}, race_answer, fail_ms,
-                    local)
+                    local, operator_cache, scoring_of(an))

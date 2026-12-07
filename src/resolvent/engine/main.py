@@ -25,7 +25,18 @@ from pathlib import Path
 from typing import Any
 
 from resolvent import config as rconfig
-from resolvent import decide, identity, networks, plan, safety, session, wifi, winnet
+from resolvent import (
+    decide,
+    identity,
+    networks,
+    plan,
+    safety,
+    servercheck,
+    session,
+    settingsrules,
+    wifi,
+    winnet,
+)
 from resolvent.engine.link import Conn, connect_from_engine, send
 
 SETTLE_S = 1.5
@@ -202,6 +213,222 @@ class Engine:
                          "default": True, "names": names})
         ds["set"] = sets
         return await self.blocking(self._save_user, user)
+
+    # ---- settings pages: speed limits, the Custom length, scoring, lists of names, websites, devices
+    def _settings(self) -> dict[str, Any]:
+        defaults, user = rconfig.load_raw()
+        cfg = self.config()
+        dmain, umain = defaults["resolvent.toml"], user.get("resolvent.toml", {})
+        limits = {}
+        for name in ("household", "mobile"):
+            approved = dmain["budget"][name]
+            current = dict(approved, **(umain.get("budget", {}).get(name, {})))
+            limits[name] = {"values": {f: current[f] for f in settingsrules.LIMIT_FIELDS},
+                            "ranges": settingsrules.limit_ranges(approved),
+                            "changed": bool(umain.get("budget", {}).get(name))}
+        std = dmain["profile"]["standard"]
+        template = {k: std[k] for k in settingsrules.CUSTOM_RANGES}
+        template.update(title="Custom", description="Your own test length. It can be compared with other tests, "
+                        "but Decide does not count it.", domain_sets=[], answer_quality=True, http_probes=True,
+                        http_light_only=False, ip_policy={})
+        custom = umain.get("profile", {}).get("custom")
+        dsets = {x["id"] for x in defaults["domains.toml"].get("set", [])}
+        usets = {x["id"] for x in user.get("domains.toml", {}).get("set", [])}
+        sets = [{"id": x.id, "description": x.description, "steered": x.steered, "default": x.default,
+                 "names": x.names + x.added,
+                 "source": "changed" if x.id in dsets and x.id in usets else "yours" if x.id in usets else "built in"}
+                for x in cfg.domain_sets.values()]
+        specs = [{"spec": f"{r.id}@{ip}/{e.protocol}", "label": f"{r.name}, {ip}, {plan.PROTO_LABEL[e.protocol]}",
+                  "protocol": e.protocol}
+                 for r in cfg.resolvers + cfg.hidden for e in r.endpoints for ip in e.ips]
+        return {"limits": limits, "custom": custom, "custom_template": template, "custom_saved": custom is not None,
+                "custom_ranges": {k: list(v) for k, v in settingsrules.CUSTOM_RANGES.items()},
+                "analysis": {k: cfg.analysis[k] for k in settingsrules.ANALYSIS_RANGES},
+                "analysis_defaults": {k: dmain["analysis"][k] for k in settingsrules.ANALYSIS_RANGES},
+                "analysis_ranges": {k: list(v) for k, v in settingsrules.ANALYSIS_RANGES.items()},
+                "sets": sets, "targets": {"http": [dict(h) for h in defaults["targets.toml"].get("http", [])]
+                                          if "targets.toml" not in user else user["targets.toml"].get("http", []),
+                                          "uncached_zone": (user.get("targets.toml") or defaults["targets.toml"])
+                                          .get("uncached_zone", [])},
+                "targets_changed": "targets.toml" in user,
+                "devices": [dataclasses.asdict(d) for d in cfg.devices],
+                "devices_changed": "device" in umain, "specs": specs,
+                "filtering": list(settingsrules.FILTERING), "protocols": list(rconfig.PROTOCOLS)}
+
+    @staticmethod
+    def _raise(problems: list[dict[str, str]]) -> None:
+        if problems:
+            raise ValueError(" ".join(p["error"] for p in problems))
+
+    async def cmd_settings_get(self, msg: dict[str, Any]) -> Any:
+        return await self.blocking(self._settings)
+
+    async def _save_then_settings(self, user: dict[str, dict]) -> dict[str, Any]:
+        await self.blocking(self._save_user, user)
+        return await self.blocking(self._settings)
+
+    async def cmd_limits_save(self, msg: dict[str, Any]) -> Any:
+        """Speed limits for home or mobile data. Lower freely, higher by at most 20% over the approved values.
+        reset=True goes back to the approved values."""
+        name = msg["budget"]
+        if name not in ("household", "mobile"):
+            raise ValueError("Speed limits are for home or mobile data.")
+        defaults, _ = rconfig.load_raw()
+        approved = defaults["resolvent.toml"]["budget"][name]
+        user = self._user()
+        main = user.setdefault("resolvent.toml", {})
+        budgets = main.setdefault("budget", {})
+        if msg.get("reset"):
+            budgets.pop(name, None)
+        else:
+            values = {f: float(msg["values"][f]) for f in settingsrules.LIMIT_FIELDS}
+            self._raise(settingsrules.check_limits(values, approved))
+            budgets[name] = {f: v for f, v in values.items() if v != approved[f]}
+            if not budgets[name]:
+                budgets.pop(name)
+        if not budgets:
+            main.pop("budget", None)
+        return await self._save_then_settings(user)
+
+    async def cmd_custom_save(self, msg: dict[str, Any]) -> Any:
+        """The Custom test length. remove=True deletes it."""
+        user = self._user()
+        main = user.setdefault("resolvent.toml", {})
+        profiles = main.setdefault("profile", {})
+        if msg.get("remove"):
+            profiles.pop("custom", None)
+        else:
+            p = dict(msg["profile"])
+            for f in settingsrules.CUSTOM_RANGES:
+                if isinstance(p.get(f), float) and p[f] == int(p[f]) and f != "round_interval_min":
+                    p[f] = int(p[f])
+            p["round_interval_min"] = float(p.get("round_interval_min") or 0) if int(p.get("rounds", 1)) > 1 else 0.0
+            self._raise(settingsrules.check_custom(p, set(self.config().domain_sets)))
+            keep = ("title", "description", "domain_sets", "answer_quality", "http_probes", "http_light_only",
+                    "ip_policy", *settingsrules.CUSTOM_RANGES)
+            p = {k: p[k] for k in keep if k in p}
+            p["title"], p["description"] = "Custom", str(p.get("description") or "Your own test length.")[:200]
+            profiles["custom"] = p
+        if not profiles:
+            main.pop("profile", None)
+        return await self._save_then_settings(user)
+
+    async def cmd_analysis_save(self, msg: dict[str, Any]) -> Any:
+        """Scoring settings. Every test is judged again by them the next time it is opened."""
+        defaults, _ = rconfig.load_raw()
+        user = self._user()
+        main = user.setdefault("resolvent.toml", {})
+        if msg.get("reset"):
+            main.pop("analysis", None)
+        else:
+            a = dict(msg["analysis"])
+            self._raise(settingsrules.check_analysis(a))
+            pw = round(float(a["popular_weight"]), 3)
+            values = {"popular_weight": pw, "uncached_weight": round(1.0 - pw, 3),
+                      "reliability_floor": round(float(a["reliability_floor"]), 4),
+                      "failure_cost_ms": round(float(a["failure_cost_ms"]), 1), "min_samples": int(a["min_samples"])}
+            base = defaults["resolvent.toml"]["analysis"]
+            over = {k: v for k, v in values.items() if v != base.get(k)}
+            main.setdefault("analysis", {}).update(over)
+            for k in values:
+                if k not in over:
+                    main["analysis"].pop(k, None)
+            if not main["analysis"]:
+                main.pop("analysis")
+        return await self._save_then_settings(user)
+
+    async def cmd_set_save(self, msg: dict[str, Any]) -> Any:
+        """Add or change a list of names. A built-in list that is changed is kept as your copy over it."""
+        s = dict(msg["set"])
+        cfg = self.config()
+        defaults, _ = rconfig.load_raw()
+        built_in = {x["id"] for x in defaults["domains.toml"].get("set", [])}
+        sid = str(s.get("id", "")).strip()
+        is_new = bool(msg.get("new"))
+        taken = set(cfg.domain_sets) if is_new else set()
+        self._raise(settingsrules.check_set(s, taken))
+        checked = settingsrules.check_names([str(x) for x in s.get("names", [])])
+        if checked["errors"]:
+            bad = next(x for x in checked["lines"] if x["error"])
+            raise ValueError(f"Line {bad['line']}: {bad['error']}" if bad["line"] else bad["error"])
+        if not checked["names"]:
+            raise ValueError("A list needs at least one name.")
+        user = self._user()
+        ds = user.setdefault("domains.toml", {})
+        entry = {"id": sid, "description": str(s["description"]).strip()[:200], "steered": bool(s.get("steered", True)),
+                 "default": bool(s.get("default", True)), "names": checked["names"]}
+        if sid not in built_in and not is_new and sid not in {x.get("id") for x in ds.get("set", [])}:
+            raise ValueError(f"No list is called {sid}.")
+        ds["set"] = [x for x in ds.get("set", []) if x.get("id") != sid] + [entry]
+        return await self._save_then_settings(user)
+
+    async def cmd_set_remove(self, msg: dict[str, Any]) -> Any:
+        """Remove your list, or put a built-in list back as it came. A list the Custom length uses cannot go."""
+        sid = msg["id"]
+        user = self._user()
+        defaults, _ = rconfig.load_raw()
+        built_in = {x["id"] for x in defaults["domains.toml"].get("set", [])}
+        custom = user.get("resolvent.toml", {}).get("profile", {}).get("custom") or {}
+        if sid not in built_in and sid in custom.get("domain_sets", []):
+            raise ValueError("The Custom length uses this list. Take it out of the Custom length first.")
+        ds = user.setdefault("domains.toml", {})
+        ds["set"] = [x for x in ds.get("set", []) if x.get("id") != sid]
+        return await self._save_then_settings(user)
+
+    async def cmd_targets_save(self, msg: dict[str, Any]) -> Any:
+        """Websites timed over HTTPS and the zones used for names no cache holds. reset=True restores both."""
+        user = self._user()
+        if msg.get("reset"):
+            user.pop("targets.toml", None)
+            await self.blocking(self._remove_user_file, "targets.toml")
+        else:
+            t = {"http": [{"url": str(h["url"]).strip(), "light": bool(h.get("light", False))} for h in msg["http"]],
+                 "uncached_zone": [{"zone": str(z["zone"]).strip().rstrip(".").lower(),
+                                    "operator": str(z.get("operator") or z["zone"]).strip()[:60],
+                                    "expect": z.get("expect", "nxdomain")} for z in msg["uncached_zone"]]}
+            self._raise(settingsrules.check_targets(t))
+            user["targets.toml"] = t
+        return await self._save_then_settings(user)
+
+    async def cmd_devices_save(self, msg: dict[str, Any]) -> Any:
+        """The whole device list (devices the verdicts are written for). reset=True restores the built-in one."""
+        user = self._user()
+        main = user.setdefault("resolvent.toml", {})
+        if msg.get("reset"):
+            main.pop("device", None)
+        else:
+            specs = {x["spec"] for x in (await self.blocking(self._settings))["specs"]}
+            out, ids = [], set()
+            for d in msg["devices"]:
+                d = dict(d)
+                self._raise(settingsrules.check_device(d, specs))
+                did = str(d.get("id") or "").strip() or "device"
+                base, n = did, 2
+                while did in ids:
+                    did, n = f"{base}-{n}", n + 1
+                ids.add(did)
+                out.append({"id": did, "name": str(d["name"]).strip()[:60], "protocols": list(d["protocols"]),
+                            "slots": int(d["slots"]), "min_operators": int(d["min_operators"]),
+                            "current": list(d.get("current") or []), "filtering": list(d["filtering"]),
+                            "selection": d.get("selection", "failover")})
+            if not out:
+                raise ValueError("Keep at least one device, or the verdicts have nothing to be written for.")
+            main["device"] = out
+        if not main:
+            user.pop("resolvent.toml")
+            await self.blocking(self._remove_user_file, "resolvent.toml")
+        return await self._save_then_settings(user)
+
+    def _remove_user_file(self, fname: str) -> None:
+        from resolvent import paths
+
+        target = paths.settings_dir() / fname
+        if target.exists():
+            target.unlink()
+
+    async def cmd_server_check(self, msg: dict[str, Any]) -> Any:
+        """Ask the server written in the resolver editor over each of the six protocols."""
+        return await servercheck.check(self.config(), str(msg.get("text", "")), str(msg.get("family", "ipv4")))
 
     async def cmd_detect(self, msg: dict[str, Any]) -> Any:
         self.snapshot = await self.blocking(winnet.snapshot)

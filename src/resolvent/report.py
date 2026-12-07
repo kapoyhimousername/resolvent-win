@@ -4,6 +4,7 @@ report.html (one page to open in a browser, print, or send)."""
 from __future__ import annotations
 
 import csv
+import dataclasses
 import json
 from datetime import datetime
 from pathlib import Path
@@ -43,7 +44,19 @@ def unit_dict(u: UnitResult) -> dict[str, Any]:
         "https_ttfb": _r(u.https_ttfb), "https_sites": u.https_sites, "as_top": u.as_top,
         "backoff_pauses": u.backoff_pauses, "timeline": [[m, _r(v)] for m, v in u.timeline],
         "rounds": [[r, _r(v)] for r, v in u.rounds], "n_popular": len(u.popular), "n_uncached": len(u.uncached),
+        "n_popular_first": sum(1 for a in u.popular_after if not a), "sibling_adjust_ms": _r(u.sibling_adjust_ms),
     }
+
+
+def judged_with(scoring: dict[str, Any], cfg: Config | None) -> str:
+    """A short fingerprint of what a test was judged by: the scoring settings and the device list (its
+    'keep' verdicts depend on each device's current servers). When it differs from the current settings,
+    the test is judged again."""
+    import hashlib
+
+    devices = [dataclasses.asdict(d) for d in cfg.devices] if cfg else []
+    text = json.dumps({"scoring": scoring, "devices": devices}, sort_keys=True, default=str)
+    return hashlib.sha1(text.encode()).hexdigest()[:16]
 
 
 def build_summary(run_dir: Path, a: Analysis, cfg: Config | None) -> dict[str, Any]:
@@ -56,7 +69,10 @@ def build_summary(run_dir: Path, a: Analysis, cfg: Config | None) -> dict[str, A
         "analyzed_by": __version__, "format": meta.get("format", 1), "run_id": run_dir.name,
         "started": res.get("started"), "finished": res.get("finished"), "stop_reason": res.get("stop_reason", ""),
         "profile": meta.get("profile"), "profile_title": meta.get("profile_title", meta.get("profile")),
-        "time_of_day": meta.get("time_of_day", ""), "network": {k: net.get(k) for k in ("id", "name", "kind")},
+        "time_of_day": meta.get("time_of_day", ""),
+        "network": dict({k: net.get(k) for k in ("id", "name", "kind", "ssid")}, provider=net.get("provider") or {}),
+        "previous_on_network": meta.get("previous_on_network"), "operator_cache": a.operator_cache,
+        "scoring": a.scoring, "judged_with": judged_with(a.scoring, cfg),
         "mode": meta.get("mode", "windows"), "choices": meta.get("choices", {}),
         "weights": list(a.weights), "failure_cost_ms": a.failure_cost_ms, "domain_counts": a.domain_counts,
         "dead_domains": a.dead_domains, "unstable_domains": a.unstable_domains,

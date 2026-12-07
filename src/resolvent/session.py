@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__, analyze, paths, plan, report, transports, winnet
-from .config import ENCRYPTED, Config
+from .config import Config
 from .networks import Network
 from .runner import Runner, host_info
 
@@ -118,7 +118,7 @@ async def prepare(cfg: Config, profile: str, choices: plan.Choices, net: Network
     notes: list[str] = []
     picked = set(choices.resolvers)
     need = sorted({e.host for r in cfg.resolvers if r.id in picked for e in r.endpoints
-                   if e.protocol in choices.protocols and e.protocol in ENCRYPTED and not e.ips})
+                   if e.protocol in choices.protocols and e.host and not e.ips})
     boot, bnotes = await bootstrap_hosts(cfg, need, choices.family)
     notes += bnotes
     pre, blocked = await preflight(choices.protocols, choices.family)
@@ -150,6 +150,7 @@ async def prepare(cfg: Config, profile: str, choices: plan.Choices, net: Network
         "profile_title": prof.title, "choices": dataclasses.asdict(choices),
         "time_of_day": "peak" if peak[0] <= hour < peak[1] else "off-peak", "peak_hours": list(peak),
         "network": net.to_dict() if net else None, "snapshot": snap.to_dict(), "safety": safety or {},
+        "previous_on_network": previous_test(net.id, now) if net else None,
         "checks": {"preflight": pre, "blocked": blocked, "redirected": redirected, "redirect_detail": rdetail,
                    "bootstrap": boot, "notes": notes},
         "host": host_info(), "analysis": cfg.analysis, "budget": dataclasses.asdict(cfg.budgets[choices.budget]),
@@ -159,6 +160,37 @@ async def prepare(cfg: Config, profile: str, choices: plan.Choices, net: Network
                  "domain_sets": plan.default_sets(cfg, prof, choices)},
     }
     return Prepared(pl, meta, notes)
+
+
+WARM_HOURS = 6.0   # a router's cache can still hold the names of a test that ended this recently
+
+
+def previous_test(network_id: str, before: float | None = None) -> dict[str, Any] | None:
+    """The last test on this network that ended before `before` (now), and how long before. The network's own
+    DNS (usually the router) may still have that test's names in its cache, which makes it look faster
+    than it is for the household. Compare marks such tests."""
+    if not network_id:
+        return None
+    before = before or time.time()
+    best: dict[str, Any] | None = None
+    try:
+        folders = [d for d in runs_dir().iterdir() if d.is_dir() and d.name.endswith("-" + network_id)]
+    except OSError:
+        return None
+    for d in folders:
+        try:
+            meta = json.loads((d / "run.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if (meta.get("network") or {}).get("id") != network_id:
+            continue
+        finished = (meta.get("result") or {}).get("finished")
+        if isinstance(finished, (int, float)) and finished < before and (best is None or finished > best["finished"]):
+            best = {"run_id": d.name, "finished": finished}
+    if best:
+        best["gap_minutes"] = round((before - best["finished"]) / 60.0, 1)
+        best["warm"] = best["gap_minutes"] < WARM_HOURS * 60
+    return best
 
 
 def new_run_dir(profile: str, net: Network | None) -> Path:
