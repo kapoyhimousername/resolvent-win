@@ -87,6 +87,65 @@ def dwm_state(hwnd: int) -> dict[str, object]:
             "zoomed": bool(user32.IsZoomed(hwnd))}
 
 
+def see_through(before: Image.Image, after: Image.Image, frame: list[int]) -> float:
+    """The share of a column 30 px inside the window's right edge, below the title bar, that looks the same as
+    the screen did before the app opened: what shows through where the app should have drawn."""
+    left, top, right, bottom = frame
+    x = right - 30
+    same = total = 0
+    for y in range(top + 60, bottom - 10, 4):
+        a, b = before.getpixel((x, y)), after.getpixel((x, y))
+        total += 1
+        same += sum(abs(int(i) - int(j)) for i, j in zip(a[:3], b[:3], strict=False)) < 12
+    return round(same / total, 3) if total else 0.0
+
+
+VARIANTS = [("d3d11", "0.72"), ("d3d11", "0"), ("d3d12", "0.72"), ("d3d12", "0"), ("opengl", "0.72"), ("opengl", "0")]
+
+
+def variants(exe: Path, out: Path) -> dict[str, object]:
+    """Each Qt drawing engine with and without the app's own background over Mica: normal size, maximized,
+    restored. The window is moved and resized from outside, as a person does."""
+    import os
+
+    results: dict[str, object] = {}
+    for backend, overlay in VARIANTS:
+        name = f"v-{backend}-overlay{overlay}"
+        env = dict(os.environ, QSG_RHI_BACKEND=backend, RESOLVENT_MICA_OVERLAY=overlay)
+        before = ImageGrab.grab(all_screens=True)
+        proc = subprocess.Popen([str(exe)], env=env)
+        entry: dict[str, object] = {}
+        try:
+            hwnd = find_window(proc.pid)
+            time.sleep(12)
+            user32.ShowWindow(hwnd, SW_RESTORE)
+            user32.SetWindowPos(hwnd, 0, 60, 40, 820, 600, 0x0004)
+            time.sleep(2.5)
+            shot = ImageGrab.grab(all_screens=True)
+            shot.save(out / f"{name}-1-normal.png")
+            state = dwm_state(hwnd)
+            entry["normal"] = dict(state, see_through=see_through(before, shot, state["frame"]))  # type: ignore[arg-type]
+            user32.ShowWindow(hwnd, SW_MAXIMIZE)
+            time.sleep(2.5)
+            ImageGrab.grab(all_screens=True).save(out / f"{name}-2-maximized.png")
+            user32.ShowWindow(hwnd, SW_RESTORE)
+            time.sleep(2.5)
+            shot = ImageGrab.grab(all_screens=True)
+            shot.save(out / f"{name}-3-restored.png")
+            state = dwm_state(hwnd)
+            entry["restored"] = dict(state, see_through=see_through(before, shot, state["frame"]))  # type: ignore[arg-type]
+            user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
+            proc.wait(timeout=30)
+        except BaseException as e:  # noqa: BLE001 - one variant failing must not stop the others
+            entry["error"] = f"{type(e).__name__}: {e}"
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+            time.sleep(2)
+        results[name] = entry
+    return results
+
+
 def main() -> int:
     exe, out = Path(sys.argv[1]), Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
@@ -126,6 +185,9 @@ def main() -> int:
         report["shots"] = shots
         user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
         proc.wait(timeout=30)
+        set_user_key("AppsUseLightTheme", 0)
+        time.sleep(2)
+        report["variants"] = variants(exe, out)
     finally:
         if proc.poll() is None:
             proc.kill()

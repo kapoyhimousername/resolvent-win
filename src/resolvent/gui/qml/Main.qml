@@ -88,7 +88,7 @@ Window {
     }
 
     // ---- canvas tint over Mica (opaque when Mica is not available)
-    Rectangle { anchors.fill: parent; color: theme.c.canvas; opacity: theme.mica ? 0.72 : 1 }
+    Rectangle { anchors.fill: parent; color: theme.c.canvas; opacity: theme.mica ? theme.micaOverlay : 1 }
 
     Item {
         id: shell

@@ -7,6 +7,7 @@ CSS rgba() values from the mockup are written here as #AARRGGBB.
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
@@ -76,6 +77,14 @@ class Theme(QObject):
     def _get_mica(self) -> bool:
         return self._mica
 
+    def _get_mica_overlay(self) -> float:
+        # How much of the app's own background covers Mica (0 shows Mica fully). RESOLVENT_MICA_OVERLAY is for
+        # the desktop screenshot tests only, which compare settings side by side.
+        try:
+            return min(1.0, max(0.0, float(os.environ.get("RESOLVENT_MICA_OVERLAY", "0.72"))))
+        except ValueError:
+            return 0.72
+
     def set_mica(self, on: bool) -> None:
         if on != self._mica:
             self._mica = on
@@ -91,6 +100,7 @@ class Theme(QObject):
     c = Property("QVariantMap", _get_c, notify=changed)  # type: ignore[arg-type]  # PySide accepts Qt type names
     mode = Property(str, _get_mode, notify=changed)
     mica = Property(bool, _get_mica, notify=changed)
+    micaOverlay = Property(float, _get_mica_overlay, constant=True)  # noqa: N815  (QML naming)
     text = Property(float, _get_text, notify=changed)   # Windows "Text size" (Accessibility), 1.0 to 2.25
 
 
