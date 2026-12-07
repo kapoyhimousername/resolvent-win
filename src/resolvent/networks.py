@@ -26,9 +26,8 @@ from typing import Any
 import dns.message
 import dns.rdatatype
 
-from . import paths, transports, winnet
+from . import paths, providers, transports, winnet
 
-CONVERGE_ASN = "17639"
 FLINT2_GATEWAY = "192.168.254.1"
 # The Flint 2's LAN MAC address, seen as the gateway by every PC on that network (Wi-Fi and cable alike).
 # The PLDT network with the Deco also uses gateway 192.168.254.1, so the address alone cannot tell them apart.
@@ -66,6 +65,8 @@ class Network:
     hotspot: str = ""
     windows_name: str = ""
     cloudflare_site: str = ""       # which Cloudflare site answers 1.1.1.1 here (IATA code)
+    provider: dict[str, str] = field(default_factory=dict)   # the provider family (providers.Provider)
+    ssid: str = ""                  # the Wi-Fi network's name, when Windows lets Resolvent read it
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -179,59 +180,77 @@ async def cloudflare_site() -> str:
 
 
 def network_id(snap: winnet.Snapshot, asn: str) -> str:
-    """A stable id for this network. The router's MAC address tells routers apart even when two networks use
-    the same addresses (the PLDT Deco and the Converge Flint 2 both use 192.168.254.x). Only when Windows
-    could not read the MAC does the id fall back to the router's address together with the DNS servers the
-    network hands out and the internet provider, never the address alone. Ids saved by earlier builds, which
-    added the provider to the MAC, are still found through the MAC (see _same_router)."""
+    """A stable id for this network.
+
+    The router's MAC address decides when Windows can read it. It tells routers apart even when two networks
+    use the same addresses (the PLDT Deco and the Converge Flint 2 both use 192.168.254.x), and it does not
+    change when the provider moves the home's public address between its own networks.
+
+    Without the MAC, the id uses the router's address, the DNS servers the network hands out, and the
+    provider's family (providers.py), never the exact network number: a PLDT line is PLDT whether it shows up
+    as AS9299 or as Smart Broadband's AS10139 that day."""
     a = snap.adapter
     if snap.gateway_mac:
-        # The MAC alone: one provider can move a home's public address between its own networks (PLDT,
-        # Smart Broadband and Smart Bro all show up on the PLDT Deco), and that is still the same network.
         basis = "|".join([a.kind if a else "", "mac:" + snap.gateway_mac.lower()])
     else:
         router = "ip:" + snap.gateway + "|dns:" + ",".join(sorted(snap.network_dns or snap.dns))
-        basis = "|".join([a.kind if a else "", router, asn])
+        basis = "|".join([a.kind if a else "", router, providers.of(asn).key])
     return hashlib.sha1(basis.encode()).hexdigest()[:12]
 
 
 def _same_router(saved: dict[str, dict[str, Any]], snap: winnet.Snapshot,
-                 asn: str = "") -> tuple[str, dict[str, Any] | None]:
-    """The one saved network that is this network, when the id changed because a lookup failed this time or
-    when the network was saved: the router's MAC address can be missing from a scan (Windows had not yet
-    looked it up), and so can the internet provider. Nothing when none or more than one match, so two
-    networks are never mixed up.
+                 asn: str = "", ssid: str = "") -> tuple[str, dict[str, Any] | None]:
+    """The one network seen before that is this network, when the id alone does not find it. Nothing when none
+    or more than one fits, so two networks are never mixed up.
 
-    With the MAC known on both sides, the MAC decides, whatever the provider is called this time. When either side
-    lacks the MAC, the router's address is not enough (the PLDT Deco and the Converge Flint 2 both use
-    192.168.254.1): the providers must be the same when both are known (and the handed-out DNS servers when
-    both sides have them). When a provider is unknown, only matching handed-out DNS servers that are not
-    the router itself identify the network."""
+    In order:
+    1. The router's MAC address, when both sides have it. The provider does not matter here.
+    2. The Wi-Fi name, when both sides have it and the router's address is the same, for a router whose MAC
+       changed (a phone hotspot can use a new MAC each time). The providers must then be known and of one
+       family, so a neighbour's network with the same name and the same default address is not taken for it.
+    3. Without a MAC on one side: the router's address, the handed-out DNS servers when both sides have them,
+       and the provider's family when both are known. With a provider unknown (its lookup failed), only
+       handed-out DNS servers that are not the router itself (a carrier's servers, AdGuard, and so on) can
+       identify the network.
+    A known Wi-Fi name that differs always rules a candidate out. The router's address alone never matches:
+    the PLDT Deco and the Converge Flint 2 both use 192.168.254.1."""
     a = snap.adapter
     kind = a.kind if a else ""
     mac = snap.gateway_mac.lower()
     dns = sorted(snap.network_dns or snap.dns)
+    family = providers.of(asn).key
     same_kind = {k: v for k, v in saved.items() if v.get("adapter") == kind}
+
+    def ssid_ok(v: dict[str, Any]) -> bool:
+        return not (ssid and v.get("ssid") and v["ssid"] != ssid)
+
+    def one(hits: list[tuple[str, dict[str, Any]]]) -> tuple[str, dict[str, Any] | None] | None:
+        if len(hits) == 1:
+            return hits[0]
+        return ("", None) if hits else None
+
     if mac:
-        hits = [(k, v) for k, v in same_kind.items() if str(v.get("gateway_mac", "")).lower() == mac]
-        if hits:
-            return hits[0] if len(hits) == 1 else ("", None)
-    # The handed-out DNS servers say something about the network only when they are not the router itself
-    # or a stub on this PC (127.0.0.53 on Linux): a mobile carrier's servers, a router set to hand out
-    # AdGuard, and so on.
+        found = one([(k, v) for k, v in same_kind.items() if str(v.get("gateway_mac", "")).lower() == mac])
+        if found is not None:
+            return found
+    if ssid:
+        found = one([(k, v) for k, v in same_kind.items()
+                     if v.get("ssid") == ssid and v.get("gateway") == snap.gateway and family
+                     and providers.of(str(v.get("asn", ""))).key == family])
+        if found is not None:
+            return found
     telling = bool(dns) and all(ip != snap.gateway and not ip.startswith("127.") and ip != "::1" for ip in dns)
 
     def fits(v: dict[str, Any]) -> bool:
-        if (mac and v.get("gateway_mac")) or v.get("gateway") != snap.gateway:
+        if (mac and v.get("gateway_mac")) or v.get("gateway") != snap.gateway or not ssid_ok(v):
             return False
         saved_dns = sorted(v.get("network_dns") or [])
-        if asn and v.get("asn"):            # both providers known: they must agree
-            return v["asn"] == asn and (not saved_dns or not dns or saved_dns == dns)
-        # one provider unknown (its lookup failed): only telling DNS servers that match identify it
+        saved_family = providers.of(str(v.get("asn", ""))).key
+        if family and saved_family:          # both providers known: one family
+            return saved_family == family and (not saved_dns or not dns or saved_dns == dns)
         return telling and saved_dns == dns
 
-    hits = [(k, v) for k, v in same_kind.items() if fits(v)]
-    return hits[0] if len(hits) == 1 else ("", None)
+    return one([(k, v) for k, v in same_kind.items() if fits(v)]) or ("", None)
 
 
 def _store_path() -> Path:
@@ -246,13 +265,18 @@ def load_saved() -> dict[str, dict[str, Any]]:
         return {}
 
 
-def save(net: Network, saved: dict[str, dict[str, Any]] | None = None) -> None:
+def save(net: Network, saved: dict[str, dict[str, Any]] | None = None, named: bool = True) -> None:
+    """Remember this network. Every network is remembered when it is first seen (named=False), so its tests
+    line up later even before you name it, and the name it got then stays. Naming it sets named=True."""
     saved = load_saved() if saved is None else saved
     old = saved.get(net.id, {})
-    saved[net.id] = {"name": net.name, "kind": net.kind, "peak_hours": net.peak_hours,
+    saved[net.id] = {"name": net.name, "named": bool(old.get("named")) or named, "kind": net.kind,
+                     "peak_hours": net.peak_hours, "ssid": net.ssid or old.get("ssid", ""),
+                     "provider": (net.provider or {}).get("key", "") or old.get("provider", ""),
                      "first_seen": old.get("first_seen", time.time()), "last_seen": time.time(),
-                     "asn": net.public4.asn or net.public6.asn,
-                     "as_name": net.public4.as_name or net.public6.as_name, "gateway": net.gateway,
+                     "asn": net.public4.asn or net.public6.asn or old.get("asn", ""),
+                     "as_name": net.public4.as_name or net.public6.as_name or old.get("as_name", ""),
+                     "gateway": net.gateway,
                      "gateway_mac": net.gateway_mac or old.get("gateway_mac", ""), "adapter": net.adapter,
                      "network_dns": net.dns or old.get("network_dns", [])}
     p = _store_path()
@@ -274,14 +298,14 @@ UNSURE_REASON = ("This network uses the same router address as the Converge and 
 
 def lock_state(snap: winnet.Snapshot, asn: str) -> tuple[bool, str]:
     """Locked when the gateway is the Flint 2 (by its MAC address), or when the gateway address matches and
-    the internet provider is Converge. Neither the address nor an unknown provider is enough alone to lock.
+    the internet provider is Converge (any of Converge's own networks). Neither the address nor an unknown provider is enough alone to lock.
 
     The address alone is not enough to unlock either: when the router's MAC address and the provider are both
     unknown and the address is the Flint 2's, Resolvent cannot tell the networks apart, so it stays locked."""
     mac = snap.gateway_mac.lower()
     if mac in FLINT2_MACS:
         return True, LOCK_REASON
-    if snap.gateway == FLINT2_GATEWAY and asn == CONVERGE_ASN:
+    if snap.gateway == FLINT2_GATEWAY and providers.of(asn).key == "converge":
         return True, LOCK_REASON
     if snap.gateway == FLINT2_GATEWAY and not mac and not asn:
         return True, UNSURE_REASON
@@ -289,7 +313,7 @@ def lock_state(snap: winnet.Snapshot, asn: str) -> tuple[bool, str]:
 
 
 def default_name(snap: winnet.Snapshot, pub: PublicInfo, windows_name: str) -> str:
-    owner = pub.as_name.split(",")[0].strip() if pub.as_name else ""
+    owner = providers.of(pub.asn, pub.as_name).label
     if snap.hotspot:
         return f"{snap.hotspot}{' on ' + owner if owner else ''}"
     if windows_name and owner:
@@ -313,20 +337,29 @@ async def identify(snap: winnet.Snapshot | None = None, peak_default: list[int] 
     nid = network_id(snap, asn)
     names = winnet.network_names()
     win_name = names.get(snap.gateway_mac, "") if snap.gateway_mac else ""
+    ssid = ""
+    if snap.adapter and snap.adapter.kind == "wifi":
+        try:
+            from . import wifi
+
+            ssid = wifi.info().ssid
+        except Exception:  # noqa: BLE001 - the name only helps; without location access it is empty
+            ssid = ""
     locked, why = lock_state(snap, asn)
     a = snap.adapter
     kind = "mobile" if (snap.hotspot or (a and a.kind == "mobile")) else "home"
     net = Network(nid, default_name(snap, pub4 if pub4.asn else pub6, win_name), kind, a.kind if a else "",
                   snap.gateway, snap.gateway_mac, list(snap.network_dns or snap.dns), snap.ipv4, snap.ipv6, pub4, pub6, locked, why,
                   peak_hours=list(peak_default or [19, 23]), hotspot=snap.hotspot, windows_name=win_name,
-                  cloudflare_site=site)
+                  cloudflare_site=site, provider=providers.of(asn, (pub4 if pub4.asn else pub6).as_name).to_dict(),
+                  ssid=ssid)
     all_saved = load_saved()
     saved = all_saved.get(nid)
     if saved is None:
         # The provider lookup failed this time or when the network was saved (it needs the internet), so the
         # ids differ (or it was saved by an earlier build, whose ids included the provider). Find the saved
         # network on the same router instead, so a network you named keeps its name and its id.
-        old_id, saved = _same_router(all_saved, snap, asn)
+        old_id, saved = _same_router(all_saved, snap, asn, ssid)
         net.id = old_id or net.id
     if saved:
         net.known = True
@@ -335,4 +368,8 @@ async def identify(snap: winnet.Snapshot | None = None, peak_default: list[int] 
         ph = saved.get("peak_hours")
         if isinstance(ph, list) and len(ph) == 2:
             net.peak_hours = [int(ph[0]), int(ph[1])]
+    try:
+        save(net, all_saved, named=False)   # first seen, or what this scan learned (the MAC, the Wi-Fi name)
+    except OSError:
+        pass
     return net

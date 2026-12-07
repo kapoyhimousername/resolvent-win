@@ -107,8 +107,8 @@ ScrollView {
                      tip: "The connection Windows uses to reach the internet"},
                     {glyph: "\uE968", title: pg.snap.hotspot || "Router", sub: pg.snap.gateway + (pg.snap.gateway_mac ? "\n" + pg.snap.gateway_mac.toUpperCase() : ""),
                      tip: "Resolvent tells routers apart by their hardware (MAC) address, so two networks that use the same addresses are never mixed up"},
-                    {glyph: "\uE774", title: "Internet provider", sub: pg.net.public4.as_name ? pg.net.public4.as_name.split(",")[0] : "Not known",
-                     tip: "Found by asking Team Cymru which network your public address belongs to"},
+                    {glyph: "\uE774", title: "Internet provider", sub: pg.net.provider && pg.net.provider.shown ? pg.net.provider.shown : "Not known",
+                     tip: "Found by asking Team Cymru which network your public address belongs to. Providers move a home's public address between their own networks (PLDT also uses Smart Broadband's, for example), so Resolvent counts them all as one provider and the same network."},
                     {glyph: "\uE8F1", title: "This network's DNS", sub: (pg.snap.network_dns || []).join(", ") || "Not handed out",
                      tip: "The DNS servers this network hands out by DHCP. They are tested as \"This network's DNS\"."}]
             }

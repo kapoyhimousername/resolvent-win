@@ -322,3 +322,88 @@ def test_the_provider_is_the_same_whatever_order_the_records_come_in():
     assert networks.pick_origin(["17639 | 120.28.0.0/17 | PH | apnic | 2009-01-01"]) == ("17639", "PH")
     assert networks.pick_origin([]) == ("", "")
     assert networks.pick_origin(["NA | 10.0.0.0/8 | | |"]) == ("", "")
+
+
+def test_providers_are_families_so_a_line_keeps_one_provider_across_its_networks():
+    """Philippine lines on DHCP and carrier-grade NAT get public addresses from several of their provider's
+    own networks. A PLDT line is PLDT whether it shows up as AS9299 or as Smart Broadband's AS10139."""
+    from resolvent import providers
+
+    assert providers.same("9299", "10139") and providers.same("AS4775", "132199") and providers.same("17639", "56207")
+    assert not providers.same("9299", "17639") and not providers.same("9299", "") and not providers.same("", "")
+    assert providers.of("23944").label == "Sky" and providers.of("139831").label == "DITO"
+    p = providers.of("10139", "SMARTBRO-PH-AP - Smart Broadband, Inc., PH")
+    assert (p.key, p.label, p.shown()) == ("pldt", "PLDT", "PLDT (AS10139, Smart Broadband, Inc.)")
+    other = providers.of("8075", "MICROSOFT-CORP-MSN-AS-BLOCK - Microsoft Corporation, US")
+    assert (other.key, other.label, other.shown()) == ("asn:8075", "Microsoft Corporation", "Microsoft Corporation (AS8075)")
+    assert providers.owner_name("PLDT-AS-AP Philippine Long Distance Telephone Company, PH") == "Philippine Long Distance Telephone Company"
+    assert providers.owner_name("GOOGLE, US") == "GOOGLE"
+
+
+def test_without_a_router_mac_the_id_follows_the_provider_family_not_the_network_number():
+    from resolvent import networks
+
+    ad = winnet.Adapter(1, "{x}", "Cellular", "c", 243, "mobile", True, "")
+    snap = winnet.Snapshot(True, ad, [ad], True, False, gateway="10.64.64.64", gateway_mac="",
+                           dns=["112.198.115.36"], network_dns=["112.198.115.36"])
+    assert networks.network_id(snap, "9299") == networks.network_id(snap, "10139")      # PLDT both days
+    assert networks.network_id(snap, "4775") == networks.network_id(snap, "132199")     # Globe both days
+    assert networks.network_id(snap, "9299") != networks.network_id(snap, "4775")       # PLDT is not Globe
+
+
+def test_the_flint2_network_locks_on_any_of_converges_networks():
+    from resolvent import networks
+
+    ad = winnet.Adapter(1, "{x}", "Wi-Fi", "w", 71, "wifi", True, "")
+    snap = winnet.Snapshot(True, ad, [ad], True, False, gateway="192.168.254.1", gateway_mac="")
+    assert networks.lock_state(snap, "17639")[0] and networks.lock_state(snap, "56207")[0]
+    assert not networks.lock_state(snap, "10139")[0]          # the PLDT Deco, through Smart Broadband
+
+
+def test_the_wifi_name_finds_a_router_whose_mac_changed_but_never_a_neighbours_network():
+    """A phone hotspot can use a new MAC each time. Its Wi-Fi name, the router's address and the provider's
+    family still say it is the same network. A different Wi-Fi name always rules a network out."""
+    from resolvent import networks
+
+    def snap(mac):
+        ad = winnet.Adapter(1, "{x}", "Wi-Fi", "w", 71, "wifi", True, "")
+        return winnet.Snapshot(True, ad, [ad], True, False, gateway="172.20.10.1", gateway_mac=mac,
+                               dns=["172.20.10.1"], network_dns=["172.20.10.1"])
+
+    saved = {"hot": {"gateway": "172.20.10.1", "gateway_mac": "aa:aa:aa:aa:aa:01", "adapter": "wifi", "asn": "132199",
+                     "ssid": "Vince's iPhone", "network_dns": ["172.20.10.1"]}}
+    assert networks._same_router(saved, snap("aa:aa:aa:aa:aa:02"), "4775", "Vince's iPhone")[0] == "hot"
+    assert networks._same_router(saved, snap("aa:aa:aa:aa:aa:02"), "9299", "Vince's iPhone")[0] == ""   # other provider
+    assert networks._same_router(saved, snap("aa:aa:aa:aa:aa:02"), "", "Vince's iPhone")[0] == ""      # provider unknown
+    assert networks._same_router(saved, snap(""), "4775", "Someone else")[0] == ""                    # other Wi-Fi name
+
+
+def test_every_network_is_remembered_when_first_seen_so_unnamed_networks_line_up_too(tmp_path, monkeypatch):
+    """A network you never named still keeps one id across tests: it is remembered the first time, with the
+    name it got then, and found again when this scan lacks the MAC or the provider is shown differently."""
+    import asyncio
+
+    from resolvent import networks
+
+    monkeypatch.setenv("RESOLVENT_HOME", str(tmp_path))
+    ad = winnet.Adapter(1, "{x}", "Wi-Fi", "w", 71, "wifi", True, "")
+    first = winnet.Snapshot(True, ad, [ad], True, False, gateway="192.168.1.1", gateway_mac="5c:e9:31:90:27:f9",
+                            dns=["192.168.1.1"], network_dns=["192.168.1.1"])
+    later = winnet.Snapshot(True, ad, [ad], True, False, gateway="192.168.1.1", gateway_mac="",
+                            dns=["192.168.1.1"], network_dns=["192.168.1.1"])
+    infos = iter([networks.PublicInfo("1.2.3.4", "9299", "IPG-AS-AP - Philippine Long Distance Telephone Co., PH", "PH"),
+                  networks.PublicInfo("1.2.3.5", "10139", "SMARTBRO-PH-AP - Smart Broadband, Inc., PH", "PH")])
+
+    async def fake_public(v6=False):
+        return next(infos) if not v6 else networks.PublicInfo()
+
+    async def no_site():
+        return ""
+
+    monkeypatch.setattr(networks, "public_info", fake_public)
+    monkeypatch.setattr(networks, "cloudflare_site", no_site)
+    monkeypatch.setattr(networks.winnet, "network_names", lambda: {})
+    a = asyncio.run(networks.identify(first))
+    b = asyncio.run(networks.identify(later))
+    assert a.id == b.id and a.name == b.name == "PLDT" and b.provider["label"] == "PLDT"
+    assert networks.load_saved()[a.id]["named"] is False
