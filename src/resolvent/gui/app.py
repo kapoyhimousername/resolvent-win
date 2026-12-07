@@ -7,6 +7,7 @@ The taskbar ID is set before any window exists, so the taskbar shows Resolvent's
 
 from __future__ import annotations
 
+import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -104,7 +105,8 @@ class MainWindow:
         from resolvent.gui import bridge, winfx
         from resolvent.gui.theme import Theme
 
-        QQuickWindow.setDefaultAlphaBuffer(True)   # lets the Mica backdrop show through
+        # Lets the Mica backdrop show through. RESOLVENT_ALPHA=0 is for the desktop screenshot tests only.
+        QQuickWindow.setDefaultAlphaBuffer(os.environ.get("RESOLVENT_ALPHA", "1") != "0")
         ui = bridge.load_ui()
         self.theme = Theme(ui.get("theme", "auto"))
         self.backend = bridge.Backend()

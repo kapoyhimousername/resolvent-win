@@ -100,7 +100,11 @@ def see_through(before: Image.Image, after: Image.Image, frame: list[int]) -> fl
     return round(same / total, 3) if total else 0.0
 
 
-VARIANTS = [("d3d11", "0.72"), ("d3d11", "0"), ("d3d12", "0.72"), ("d3d12", "0"), ("opengl", "0.72"), ("opengl", "0")]
+# (name, Qt drawing engine, the app's background over Mica, extend the frame, alpha)
+VARIANTS = [("d3d11", "d3d11", "0.72", "1", "1"), ("d3d11-overlay0", "d3d11", "0", "1", "1"),
+            ("d3d11-noextend", "d3d11", "0", "0", "1"), ("d3d11-noalpha", "d3d11", "0.72", "1", "0"),
+            ("d3d12-overlay0", "d3d12", "0", "1", "1"), ("opengl-overlay0", "opengl", "0", "1", "1"),
+            ("opengl-noextend", "opengl", "0", "0", "1")]
 
 
 def variants(exe: Path, out: Path) -> dict[str, object]:
@@ -109,9 +113,10 @@ def variants(exe: Path, out: Path) -> dict[str, object]:
     import os
 
     results: dict[str, object] = {}
-    for backend, overlay in VARIANTS:
-        name = f"v-{backend}-overlay{overlay}"
-        env = dict(os.environ, QSG_RHI_BACKEND=backend, RESOLVENT_MICA_OVERLAY=overlay)
+    for label, backend, overlay, extend, alpha in VARIANTS:
+        name = f"v-{label}"
+        env = dict(os.environ, QSG_RHI_BACKEND=backend, RESOLVENT_MICA_OVERLAY=overlay,
+                   RESOLVENT_EXTEND_FRAME=extend, RESOLVENT_ALPHA=alpha)
         before = ImageGrab.grab(all_screens=True)
         proc = subprocess.Popen([str(exe)], env=env)
         entry: dict[str, object] = {}

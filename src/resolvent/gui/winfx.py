@@ -7,6 +7,7 @@ backdrop shows. On older Windows, or when Windows refuses, the window keeps an o
 from __future__ import annotations
 
 import ctypes
+import os
 import sys
 from typing import Any
 
@@ -58,9 +59,10 @@ def apply(window: Any, dark: bool) -> bool:
         if not transparency_on():
             _set(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_NONE)   # undo Mica if it was on before
             return False
-        dwm = ctypes.WinDLL("dwmapi")
-        m = MARGINS(-1, -1, -1, -1)
-        dwm.DwmExtendFrameIntoClientArea(ctypes.c_void_p(hwnd), ctypes.byref(m))
+        if os.environ.get("RESOLVENT_EXTEND_FRAME", "1") != "0":   # "0" is for the desktop screenshot tests only
+            dwm = ctypes.WinDLL("dwmapi")
+            m = MARGINS(-1, -1, -1, -1)
+            dwm.DwmExtendFrameIntoClientArea(ctypes.c_void_p(hwnd), ctypes.byref(m))
         return _set(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_MAINWINDOW)
     except OSError:
         return False
