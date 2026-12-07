@@ -182,13 +182,16 @@ def network_id(snap: winnet.Snapshot, asn: str) -> str:
     """A stable id for this network. The router's MAC address tells routers apart even when two networks use
     the same addresses (the PLDT Deco and the Converge Flint 2 both use 192.168.254.x). Only when Windows
     could not read the MAC does the id fall back to the router's address together with the DNS servers the
-    network hands out and the internet provider, never the address alone."""
+    network hands out and the internet provider, never the address alone. Ids saved by earlier builds, which
+    added the provider to the MAC, are still found through the MAC (see _same_router)."""
     a = snap.adapter
     if snap.gateway_mac:
-        router = "mac:" + snap.gateway_mac.lower()
+        # The MAC alone: one provider can move a home's public address between its own networks (PLDT,
+        # Smart Broadband and Smart Bro all show up on the PLDT Deco), and that is still the same network.
+        basis = "|".join([a.kind if a else "", "mac:" + snap.gateway_mac.lower()])
     else:
         router = "ip:" + snap.gateway + "|dns:" + ",".join(sorted(snap.network_dns or snap.dns))
-    basis = "|".join([a.kind if a else "", router, asn])
+        basis = "|".join([a.kind if a else "", router, asn])
     return hashlib.sha1(basis.encode()).hexdigest()[:12]
 
 
@@ -199,7 +202,7 @@ def _same_router(saved: dict[str, dict[str, Any]], snap: winnet.Snapshot,
     looked it up), and so can the internet provider. Nothing when none or more than one match, so two
     networks are never mixed up.
 
-    With the MAC known on both sides, the MAC decides (and a known provider must not differ). When either side
+    With the MAC known on both sides, the MAC decides, whatever the provider is called this time. When either side
     lacks the MAC, the router's address is not enough (the PLDT Deco and the Converge Flint 2 both use
     192.168.254.1): the providers must be the same when both are known (and the handed-out DNS servers when
     both sides have them). When a provider is unknown, only matching handed-out DNS servers that are not
@@ -210,8 +213,7 @@ def _same_router(saved: dict[str, dict[str, Any]], snap: winnet.Snapshot,
     dns = sorted(snap.network_dns or snap.dns)
     same_kind = {k: v for k, v in saved.items() if v.get("adapter") == kind}
     if mac:
-        hits = [(k, v) for k, v in same_kind.items() if str(v.get("gateway_mac", "")).lower() == mac
-                and (not asn or v.get("asn") in ("", None, asn))]
+        hits = [(k, v) for k, v in same_kind.items() if str(v.get("gateway_mac", "")).lower() == mac]
         if hits:
             return hits[0] if len(hits) == 1 else ("", None)
     # The handed-out DNS servers say something about the network only when they are not the router itself
@@ -322,9 +324,8 @@ async def identify(snap: winnet.Snapshot | None = None, peak_default: list[int] 
     saved = all_saved.get(nid)
     if saved is None:
         # The provider lookup failed this time or when the network was saved (it needs the internet), so the
-        # ids differ. Find the saved network on the same router instead, so a network you named keeps its
-        # name and its id. With the provider known now, only an entry saved without a provider, or with this
-        # same provider, can match.
+        # ids differ (or it was saved by an earlier build, whose ids included the provider). Find the saved
+        # network on the same router instead, so a network you named keeps its name and its id.
         old_id, saved = _same_router(all_saved, snap, asn)
         net.id = old_id or net.id
     if saved:

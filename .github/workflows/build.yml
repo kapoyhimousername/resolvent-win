@@ -158,6 +158,14 @@ jobs:
           Get-Content $out
           if ($p.ExitCode -ne 0) { throw "The UI test failed with exit code $($p.ExitCode)" }
 
+      - name: Desktop screenshots of the installed app (Mica, transparency, maximize)
+        timeout-minutes: 5
+        continue-on-error: true
+        run: |
+          $exe = "$env:LOCALAPPDATA\Programs\Resolvent\Resolvent.exe"
+          $env:RESOLVENT_HOME = "$PWD\rvhome"
+          python tools/desktop_shots.py $exe "$PWD\desktop-shots"
+
       - name: Check the window layout from the installed app (100% to 200% scaling, real Windows fonts)
         timeout-minutes: 75
         run: |
@@ -237,6 +245,7 @@ jobs:
             layout-shots/
             layout-*.json
             uitest.json
+            desktop-shots/
           if-no-files-found: warn
 
       - name: Upload the installer and logs

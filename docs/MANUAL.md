@@ -259,6 +259,13 @@ Resolvent has no account, no telemetry, and no update check. Besides the DNS que
 - Before a test: a TLS handshake with 1.1.1.1, 8.8.8.8, and 9.9.9.9 to check that nothing decrypts HTTPS, and DoH lookups through Cloudflare or Google for the addresses of encrypted resolvers that are listed by name.
 - During a test: one ping a second to your router, HTTPS connections to the addresses that resolvers return (to see which answer is nearest), and Team Cymru lookups for the owners of those addresses.
 
+## 12. Planned for later releases
+
+These are not in 2.0.0. Each is described, with what has to be settled first, in `docs/future-releases.md` in the repository:
+
+- Testing on the Converge and Flint 2 network (testing is turned off there in 2.0.0).
+- One installer for Windows and Linux, where choosing Linux asks for the OpenWrt password to decide which Linux version to install.
+
 ## About
 
 Resolvent is made by Vince Andrei B. Retutal. Email: varetutalisawesome@gmail.com. Discord: `_vret`. Copyright © 2026 Vince Retutal.

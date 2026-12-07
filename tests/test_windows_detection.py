@@ -232,11 +232,16 @@ def test_a_named_network_is_found_by_its_router_when_the_provider_lookup_fails()
     assert networks._same_router(saved, snap("192.168.254.1", ""))[0] == ""             # no MAC: never by address
     two = dict(saved, ccc=dict(saved["aaa"], name="Copy"))
     assert networks._same_router(two, snap("192.168.254.1", deco))[0] == ""             # ambiguous: never mix up
-    # Provider known now: only an entry saved while the provider was unknown can match.
+    # With the MAC on both sides, the MAC decides whatever the provider is called this time: PLDT moves a
+    # home's public address between its own networks (PLDT 9299, Smart Broadband 10139).
     assert networks._same_router(saved, snap("192.168.254.1", deco), "9299")[0] == "aaa"
     with_asn = {"aaa": dict(saved["aaa"], asn="9299")}
-    assert networks._same_router(with_asn, snap("192.168.254.1", deco), "9299")[0] == "aaa"     # same provider again
-    assert networks._same_router(with_asn, snap("192.168.254.1", deco), "17639")[0] == ""      # another provider
+    assert networks._same_router(with_asn, snap("192.168.254.1", deco), "9299")[0] == "aaa"
+    assert networks._same_router(with_asn, snap("192.168.254.1", deco), "10139")[0] == "aaa"
+    # The id no longer changes with the provider when the MAC is known, and still does without a MAC.
+    assert networks.network_id(snap("192.168.254.1", deco), "9299") == networks.network_id(snap("192.168.254.1", deco), "10139")
+    assert networks.network_id(snap("192.168.254.1", ""), "9299") != networks.network_id(snap("192.168.254.1", ""), "17639")
+    assert networks.network_id(snap("192.168.254.1", deco), "9299") != networks.network_id(snap("192.168.254.1", flint), "9299")
 
 
 def test_a_named_network_is_found_when_the_router_mac_is_missing_from_one_scan():
