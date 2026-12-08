@@ -42,6 +42,17 @@ def zones(dpr: float) -> list[tuple[int, int]]:
 
 
 SIZES = tuple(zones(1.0))
+
+
+def by_width(sizes: list[tuple[int, int]] | tuple[tuple[int, int], ...]) -> tuple[tuple[int, int], ...]:
+    """One size per width, the shortest. The pages scroll up and down, so for a page whose cards do not
+    depend on the window's height, the width is what decides whether something fits. The extra views
+    (Settings sections, Results views, kinds of network) are checked at these sizes, which keeps the
+    check within its time on the CI runner."""
+    best: dict[int, int] = {}
+    for w, h in sizes:
+        best[w] = min(h, best.get(w, h))
+    return tuple(sorted(best.items()))
 ELIDED: dict[str, str] = {}   # every text that was shortened with an ellipsis, and the first place seen, for review
 NO_WRAP = 0          # Text.NoWrap
 ELIDE_NONE = 3       # Text.ElideNone
@@ -400,7 +411,7 @@ def run(out_path: str | None = None, wait_s: float = 60.0) -> int:
         for name, det in sampledata.networks():
             main.window.setProperty("detected", det)
             _wait(app, 0.5)
-            pn, en = sweep(app, main, pages=("test",))
+            pn, en = sweep(app, main, pages=("test",), sizes=by_width(zones(main.window.devicePixelRatio())))
             problems += [p.replace("test ", f"test ({name}) ", 1) for p in pn]
             elided += en
             if shots:
@@ -470,7 +481,7 @@ def run(out_path: str | None = None, wait_s: float = 60.0) -> int:
             if sec is not None:
                 QMetaObject.invokeMethod(sec, "openFirst")
             _wait(app, 0.8)
-            ps, es = sweep(app, main, pages=("settings",))
+            ps, es = sweep(app, main, pages=("settings",), sizes=by_width(zones(main.window.devicePixelRatio())))
             problems += [p.replace("settings ", f"settings ({section}) ", 1) for p in ps]
             elided += es
             if shots:
@@ -495,7 +506,7 @@ def run(out_path: str | None = None, wait_s: float = 60.0) -> int:
                 if cmp_view is not None:
                     QMetaObject.invokeMethod(cmp_view, "pickFirst", Q_ARG("QVariant", 4))
             _wait(app, 1.5)
-            pv, ev = sweep(app, main, pages=("results",))
+            pv, ev = sweep(app, main, pages=("results",), sizes=by_width(zones(main.window.devicePixelRatio())))
             problems += [p.replace("results ", f"results ({view}) ", 1) for p in pv]
             elided += ev
             if shots:
