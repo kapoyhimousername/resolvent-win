@@ -31,6 +31,9 @@ ColumnLayout {
         font.pixelSize: Math.round(13 * theme.text); color: theme.c.tx; placeholderTextColor: theme.c.tx3
         selectByMouse: true
         property bool bad: false
+        // A long address shows from its start (https://...) until you click into it.
+        onTextChanged: if (!activeFocus) cursorPosition = 0
+        Component.onCompleted: cursorPosition = 0
         background: Rectangle { radius: 4; color: theme.c.card2; border.color: parent.bad ? theme.c.red : parent.activeFocus ? theme.c.acc : theme.c.stroke2
                                 border.width: parent.bad || parent.activeFocus ? 2 : 1 }
     }

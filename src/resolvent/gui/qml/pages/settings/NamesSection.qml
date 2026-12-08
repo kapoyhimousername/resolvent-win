@@ -64,6 +64,7 @@ ColumnLayout {
             Accessible.name: "What the list is for"
             background: Rectangle { radius: 4; color: theme.c.card2; border.color: parent.activeFocus ? theme.c.acc : theme.c.stroke2 }
             onTextEdited: sec.form = Object.assign({}, sec.form, {description: text})
+            onTextChanged: if (!activeFocus) cursorPosition = 0
         }
         Flow {
             Layout.fillWidth: true; spacing: 8

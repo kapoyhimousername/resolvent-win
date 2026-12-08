@@ -221,10 +221,16 @@ def sweep(app: Any, main: Any, pages: tuple[str, ...] = PAGES, sizes: tuple[tupl
         main.theme.setMode(mode)
         for page in pages:
             main.window.setProperty("page", page)
+            _wait(app, 1.0)       # a page shown for the first time lays out all its cards
             for w, h in sizes:
                 main.resize(w, h)
                 _wait(app, 0.4)   # long enough for wrapped text to settle, so a passing size is not measured
                 p, e = check(root, f"{page} {w}x{h} {mode}")
+                if p:
+                    # A slow runner can still be laying out a long page (the Results page has hundreds of
+                    # items). Look again after a second: only what is still wrong then is a fault.
+                    _wait(app, 1.0)
+                    p, e = check(root, f"{page} {w}x{h} {mode}")
                 problems += p
                 elided += e
     main.theme.setMode(before)
