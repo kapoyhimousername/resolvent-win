@@ -262,3 +262,26 @@ def test_settings_pages_save_what_is_allowed_and_refuse_the_rest(tmp_path, monke
         assert not engine.call("devices_save", reset=True)["devices_changed"]
     finally:
         assert engine.stop() == 0
+
+
+def test_the_resolver_editor_lines_save_and_open_again_unchanged(tmp_path, monkeypatch):
+    """What the editor sends (its lines turned into endpoints, with a port, a DoH path and fixed addresses for
+    a name) is accepted by the engine, and opens in the editor again as the same lines."""
+    from resolvent import addresses as A
+
+    monkeypatch.setenv("RESOLVENT_HOME", str(tmp_path))
+    text = "9.9.9.9\n[2620:fe::fe]:5353\ntls://dns.quad9.net\nhttps://dns.quad9.net/dns-query\nquic://dns.quad9.net:784"
+    pins = "dns.quad9.net 9.9.9.9 149.112.112.112"
+    eps = A.to_endpoints(A.parse_text(text), A.parse_pins(pins))
+    engine = EngineProcess()
+    engine.start(timeout=60)
+    try:
+        engine.call("resolver_save", resolver={"id": "my-quad9", "name": "My Quad9", "operator": "Quad9", "kind": "public",
+                                               "filtering": "security", "default": False, "endpoint": eps})
+        saved = {r["id"]: r for r in engine.call("resolver_list")}["my-quad9"]["resolver"]["endpoint"]
+        assert A.to_endpoints(A.parse_text(A.from_endpoints(saved)), A.parse_pins(A.pins_from_endpoints(saved))) == eps
+        assert A.pins_from_endpoints(saved) == pins
+        st = engine.call("settings_get")
+        assert any(x["spec"] == "my-quad9@9.9.9.9/udp" for x in st["specs"])
+    finally:
+        assert engine.stop() == 0
