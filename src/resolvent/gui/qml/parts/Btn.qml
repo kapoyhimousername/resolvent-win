@@ -46,6 +46,7 @@ AbstractButton {
             id: row
             anchors.centerIn: parent
             spacing: 8
+            opacity: b.enabled ? 1 : 0.5     // a button that cannot be used now looks it
             Glyph { id: icon_; visible: b.glyph !== ""; code: b.glyph; size: 14; color: b.accent ? theme.c.accTx : theme.c.tx
                     anchors.verticalCenter: parent.verticalCenter }
             Text {

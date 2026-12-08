@@ -41,6 +41,30 @@ ScrollView {
         result.rows.forEach(function (row) { row.cells.forEach(function (c) { if (c && c.hi != null) m = Math.max(m, c.hi); else if (c && c.score != null) m = Math.max(m, c.score) }) })
         return m
     }
+    // How the rank moved from the first test to the last that ranked it, for example "  #3 → #1".
+    function change(row) {
+        var r = row.cells.filter(function (c) { return c && c.rank }).map(function (c) { return c.rank })
+        return r.length >= 2 && r[0] !== r[r.length - 1] ? "  #" + r[0] + " \u2192 #" + r[r.length - 1] : ""
+    }
+    function mean(xs) { var v = xs.filter(function (x) { return x != null }); return v.length ? v.reduce(function (a, b) { return a + b }, 0) / v.length : null }
+    readonly property var trend: {
+        if (!result) return []
+        var rows = result.rows.filter(function (r) { return !r.baseline && r.cells.some(function (c) { return c && c.score != null }) }).slice(0, 4)
+        var base = result.rows.filter(function (r) { return r.baseline })[0]
+        if (base) rows.push(base)
+        var colors = [theme.c.s1, theme.c.s2, theme.c.s3, theme.c.s7, theme.c.tx3]
+        return rows.map(function (r, i) { return {name: r.baseline ? "Your network's DNS" : r.label, color: colors[i],
+                                                  points: r.cells.map(function (c, j) { return [j, c && c.rank ? c.score : null] })} })
+    }
+    readonly property var peakRows: {
+        if (!result) return []
+        var tods = result.runs.map(function (r) { return r.time_of_day })
+        if (tods.indexOf("peak") < 0 || tods.indexOf("off-peak") < 0) return []
+        return result.rows.slice(0, 8).map(function (r) {
+            return {label: r.label, peak: cv.mean(r.cells.map(function (c, j) { return tods[j] === "peak" && c && c.rank ? c.score : null })),
+                    off: cv.mean(r.cells.map(function (c, j) { return tods[j] === "off-peak" && c && c.rank ? c.score : null }))} })
+    }
+    readonly property real peakMax: Math.max.apply(null, peakRows.map(function (r) { return Math.max(r.peak || 0, r.off || 0) }).concat([1]))
     readonly property real nameWidth: Math.min(280 * theme.text, Math.max(160, availableWidth * 0.3))
     readonly property real cellWidth: 132 * theme.text
     // When the name column and two tests do not fit side by side, each name gets a line of its own above
@@ -67,9 +91,84 @@ ScrollView {
                         title: cv.label(modelData)
                         sub: (modelData.network && modelData.network.name ? modelData.network.name : "Imported from 1.2.0")
                              + (modelData.profile_title || modelData.profile ? ", " + (modelData.profile_title || modelData.profile) : "")
+                             + (modelData.warm ? ", warm cache" : "")
                         on: cv.picked.indexOf(modelData.run_id) >= 0
                         tip: modelData.headline || ""
                         onFlip: cv.toggle(modelData.run_id)
+                    }
+                }
+            }
+        }
+        BtnRow {
+            visible: cv.runs.length >= 2
+            Btn { text: "Pick the tests Decide counts"; tip: "Standard and Thorough tests of the network of the newest test"
+                  onClicked: { var net = cv.runs[0].network ? cv.runs[0].network.id : ""
+                               cv.picked = cv.runs.filter(function (r) { return r.network && r.network.id === net && (r.profile === "standard" || r.profile === "thorough") })
+                                                  .map(function (r) { return r.run_id }); cv.refresh() } }
+            Btn { visible: cv.picked.length > 0; text: "Clear the picks"; tip: "Pick nothing"; onClicked: { cv.picked = []; cv.refresh() } }
+        }
+        // What to keep in mind before reading the numbers: one network or several, the provider's number,
+        // tests with a warm cache, and tests Decide does not count.
+        Card {
+            visible: !!cv.result
+            Layout.fillWidth: true
+            Heading { eyebrow: "Before you compare"; title: cv.result && cv.result.same_network ? "One network: " + cv.result.networks[0] : "Different networks"
+                      helpBody: "A network is told apart by its router, Wi-Fi name and provider, not by the provider's number. Philippine providers move a line between their own numbers (ASNs) and give it a new public address often, so the same home can show a different number from test to test and is still one network." }
+            Para { small: true; visible: !!cv.result && !cv.result.same_network
+                   text: cv.result ? "These tests come from " + cv.result.networks.length + " networks (" + cv.result.networks.join(", ") + "). Each score describes its own network, so a difference can be the network, not the resolver." : "" }
+            Para { small: true; visible: !!cv.result && cv.result.same_network && cv.result.provider_numbers.length > 1
+                   text: cv.result ? "The provider's number changed between these tests (" + cv.result.provider_numbers.join(", ") + "). That is the provider moving your line, not a different network." : "" }
+            Para { small: true; visible: !!cv.result && cv.result.runs.some(function (r) { return r.warm })
+                   text: cv.result ? "Warm cache: " + cv.result.runs.filter(function (r) { return r.warm }).map(function (r) { return cv.label(r) + " (" + Math.round(r.gap_minutes) + " min after the one before)" }).join(", ")
+                         + ". These started within 6 hours of the previous test on the network, so the router may have answered from its cache. That makes your network's DNS look faster than usual." : "" }
+            Para { small: true; visible: !!cv.result && cv.result.runs.some(function (r) { return !r.counted })
+                   text: cv.result ? "Not counted in Decide: " + cv.result.runs.filter(function (r) { return !r.counted }).map(function (r) { return cv.label(r) + " (" + (r.imported ? "imported" : r.profile_title || r.profile) + ")" }).join(", ") + ". They can still be compared." : "" }
+        }
+        Card {
+            visible: !!cv.result && cv.result.runs.length >= 2
+            Layout.fillWidth: true
+            Heading { eyebrow: "Trend"; title: "Scores from test to test"
+                      helpBody: "The four resolvers that did best across the picked tests, and your network's DNS, oldest test on the left. A line that stays low in every test is a safe choice. A line that jumps is luck or a busy time." }
+            LineChart {
+                xNames: cv.result ? cv.result.runs.map(function (r) { return r.started ? new Date(r.started * 1000).toLocaleString(Qt.locale(), "d MMM HH:mm") : r.run_id }) : []
+                series: cv.trend
+            }
+        }
+        Card {
+            visible: cv.peakRows.length > 0
+            Layout.fillWidth: true
+            Heading { eyebrow: "Busy and quiet hours"; title: "Peak against off-peak"
+                      helpBody: "The average score of each resolver in the picked peak tests and in the off-peak ones. A resolver that holds up at peak is the one to pick: evenings are when the household uses the internet most." }
+            Flow { Layout.fillWidth: true; spacing: 14
+                   Row { spacing: 6; Rectangle { width: 10; height: 10; radius: 3; color: theme.c.s1; anchors.verticalCenter: parent.verticalCenter }
+                         Text { text: "Peak"; color: theme.c.tx2; font.pixelSize: Math.round(11 * theme.text) } }
+                   Row { spacing: 6; Rectangle { width: 10; height: 10; radius: 3; color: theme.c.s3; anchors.verticalCenter: parent.verticalCenter }
+                         Text { text: "Off-peak"; color: theme.c.tx2; font.pixelSize: Math.round(11 * theme.text) } } }
+            Repeater {
+                model: cv.peakRows
+                delegate: GridLayout {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    columns: cv.availableWidth < 700 * theme.text ? 1 : 2
+                    columnSpacing: 10; rowSpacing: 2
+                    Clip { text: modelData.label; color: theme.c.tx; font.pixelSize: Math.round(12 * theme.text)
+                           Layout.fillWidth: cv.availableWidth < 700 * theme.text
+                           Layout.preferredWidth: cv.availableWidth < 700 * theme.text ? -1 : Math.min(320 * theme.text, cv.availableWidth * 0.36) }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 3
+                        Repeater {
+                            model: [{v: modelData.peak, c: theme.c.s1, n: "Peak"}, {v: modelData.off, c: theme.c.s3, n: "Off-peak"}]
+                            delegate: RowLayout {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                spacing: 8
+                                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 6; radius: 3; color: theme.c.track
+                                            Rectangle { height: parent.height; radius: 3; color: modelData.c; width: modelData.v != null ? parent.width * modelData.v / cv.peakMax : 0 } }
+                                Text { text: modelData.v != null ? modelData.v.toFixed(1) + " ms" : "no test"; color: theme.c.tx2; font.pixelSize: Math.round(11 * theme.text)
+                                       Layout.preferredWidth: Math.max(Math.ceil(64 * theme.text), implicitWidth); horizontalAlignment: Text.AlignRight }
+                            }
+                        }
                     }
                 }
             }
@@ -123,7 +222,7 @@ ScrollView {
                                 readonly property int cellCount: Math.max(1, rowItem.modelData.cells.length)
                                 columns: cv.stacked ? cellCount : cellCount + 1
                                 columnSpacing: 8; rowSpacing: 4
-                                Clip { text: rowItem.modelData.label; color: theme.c.tx; font.pixelSize: Math.round(12 * theme.text)
+                                Clip { text: rowItem.modelData.label + cv.change(rowItem.modelData); color: theme.c.tx; font.pixelSize: Math.round(12 * theme.text)
                                        Layout.columnSpan: cv.stacked ? rowLay.cellCount : 1
                                        Layout.preferredWidth: cv.stacked ? Math.min(table.width, rowLay.cellCount * (cv.cellWidth + 8) - 8) : cv.nameWidth }
                                 Repeater {

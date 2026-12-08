@@ -25,9 +25,17 @@ ScrollView {
     property var picked: []
     property var estimates: ({})      // profile -> estimate
     property var skipped: []
+    property bool chosen: false       // the picks were made once: a new catalog (after a change in Settings) keeps them
     onCatChanged: if (cat) {
-        picked = cat.resolvers.filter(function (r) { return r["default"] }).map(function (r) { return r.id })
-        family = cat.settings.default_family
+        var ids = cat.resolvers.map(function (r) { return r.id })
+        if (!chosen) {
+            picked = cat.resolvers.filter(function (r) { return r["default"] }).map(function (r) { return r.id })
+            family = cat.settings.default_family
+            chosen = true
+        } else {
+            picked = picked.filter(function (id) { return ids.indexOf(id) >= 0 })
+        }
+        if (!cat.profiles.some(function (p) { return p.name === pg.profile })) profile = cat.settings.default_profile
         refresh()
     }
     onNetChanged: if (net && family !== "ipv4" && !net.ipv6) family = "ipv4"
@@ -194,7 +202,7 @@ ScrollView {
                 columnSpacing: 10; rowSpacing: 10
                 uniformCellWidths: true
                 Repeater {
-                    model: pg.cat ? pg.cat.profiles : []
+                    model: pg.cat ? pg.cat.profiles.filter(function (p) { return p.name !== "custom" }) : []
                     delegate: AbstractButton {
                         id: pb
                         required property var modelData
@@ -225,6 +233,41 @@ ScrollView {
                         }
                     }
                 }
+            }
+            // Custom: your own length, under the four fixed ones. Its tests can be compared, but Decide does
+            // not count them, because their length can change from test to test.
+            RowLayout {
+                id: customRow
+                readonly property var prof: pg.cat ? pg.cat.profiles.filter(function (p) { return p.name === "custom" })[0] || null : null
+                Layout.fillWidth: true
+                spacing: 10
+                AbstractButton {
+                    id: cb
+                    visible: !!customRow.prof
+                    readonly property bool on: pg.profile === "custom"
+                    Layout.fillWidth: true
+                    implicitHeight: cbText.implicitHeight + 20
+                    padding: 10
+                    hoverEnabled: true
+                    focusPolicy: Qt.StrongFocus
+                    Accessible.name: "Custom"
+                    ToolTip.visible: hovered; ToolTip.delay: 500; ToolTip.text: "Your own test length, set in Settings. Decide does not count it."
+                    onClicked: { pg.profile = "custom"; pg.refresh() }
+                    background: Rectangle { radius: 8; color: cb.on ? theme.c.solid : theme.c.card2
+                                            border.color: cb.on ? theme.c.acc : theme.c.stroke; border.width: cb.on ? 2 : 1
+                                            FocusRing { control: cb; round: 8 } }
+                    contentItem: Text {
+                        id: cbText
+                        wrapMode: Text.Wrap; color: theme.c.tx2; font.pixelSize: Math.round(12 * theme.text)
+                        text: "<b>Custom</b>, " + (pg.estimates.custom ? "about " + pg.minutes(pg.estimates.custom.total_s) : "estimating")
+                              + ". Can be compared, not counted in Decide."
+                        textFormat: Text.StyledText
+                    }
+                }
+                Para { visible: !customRow.prof; small: true; Layout.fillWidth: true
+                       text: "Want a different length? Set up Custom in Settings. Its tests can be compared, but Decide does not count them." }
+                Btn { text: customRow.prof ? "Change Custom" : "Set up Custom"; glyph: "\uE713"
+                      tip: "Settings, Limits and scoring: the Custom test length"; onClicked: pg.app.openSettings("limits") }
             }
             Text { text: "Protocols"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold; Layout.topMargin: 6 }
             Flow {

@@ -201,6 +201,78 @@ class Backend(QObject):
     def saveUi(self, changes: Any) -> None:  # noqa: N802
         save_ui(plain(changes))
 
+    # ------------------------------------------------------------ checks while you type (the engine repeats them on save)
+    @Slot(str, str, result="QVariantMap")
+    def checkAddresses(self, text: str, pins: str) -> dict[str, Any]:  # noqa: N802
+        """The resolver editor's two boxes: each server line explained or refused, each fixed-address line
+        checked, and the protocols the lines give."""
+        from resolvent import addresses
+
+        lines = addresses.parse_text(text)
+        servers = [x for x in lines if x.kind == "server"]
+        hosts = [x.host for x in servers if x.host and not x.error and x.protocols[0] not in ("udp", "tcp")]
+        prows = addresses.parse_pins(pins, hosts)
+        protos = sorted({p for x in servers if not x.error for p in x.protocols},
+                        key=list(addresses.DEFAULT_PORTS).index)
+        return {"lines": [dict(x.to_dict(), number=i + 1) for i, x in enumerate(lines)],
+                "pins": [dict(r, number=i + 1) for i, r in enumerate(prows)],
+                "errors": sum(1 for x in lines if x.error) + sum(1 for r in prows if r["error"]),
+                "servers": sum(1 for x in servers if not x.error), "protocols": protos}
+
+    @Slot(str, str, "QVariant", result="QVariantList")
+    def toEndpoints(self, text: str, pins: str, original: Any) -> list[dict[str, Any]]:  # noqa: N802
+        """Endpoints for resolver_save. An endpoint the resolver had before keeps its 'optional' mark (a
+        protocol the server may not offer at every address)."""
+        from resolvent import addresses
+
+        eps = addresses.to_endpoints(addresses.parse_text(text), addresses.parse_pins(pins))
+        old = plain(original) or []
+        for e in eps:
+            for o in old:
+                if o.get("optional") and all(o.get(k) == e.get(k) for k in ("protocol", "host")):
+                    e["optional"] = True
+        return eps
+
+    @Slot("QVariant", result="QVariantMap")
+    def fromEndpoints(self, endpoints: Any) -> dict[str, str]:  # noqa: N802
+        from resolvent import addresses
+
+        eps = plain(endpoints) or []
+        return {"lines": addresses.from_endpoints(eps), "pins": addresses.pins_from_endpoints(eps)}
+
+    @Slot(str, result="QVariantMap")
+    def checkNames(self, text: str) -> dict[str, Any]:  # noqa: N802
+        from resolvent import settingsrules
+
+        return settingsrules.check_names(text.split("\n"))
+
+    @Slot(str, "QVariant", "QVariant", result="QVariantList")
+    def checkSetting(self, kind: str, value: Any, extra: Any) -> list[dict[str, str]]:  # noqa: N802
+        """Problems with one settings form: limits, custom, analysis, targets, device, or set."""
+        from resolvent import settingsrules as R
+
+        v, x = plain(value) or {}, plain(extra)
+        if kind == "limits":
+            return R.check_limits(v, x or {})
+        if kind == "custom":
+            return R.check_custom(v, set(x or []))
+        if kind == "analysis":
+            return R.check_analysis(v)
+        if kind == "targets":
+            return R.check_targets(v)
+        if kind == "device":
+            return R.check_device(v, set(x or []))
+        if kind == "set":
+            return R.check_set(v, set(x or []))
+        return [{"field": "", "error": f"Unknown form {kind}"}]
+
+    @Slot(str)
+    def copyText(self, text: str) -> None:  # noqa: N802
+        """Put text on the clipboard (the results table, for a spreadsheet)."""
+        from PySide6.QtGui import QGuiApplication
+
+        QGuiApplication.clipboard().setText(text)
+
     @Slot(result="QVariantMap")
     def identity(self) -> dict[str, str]:
         return {"name": identity.APP_NAME, "version": identity.VERSION, "publisher": identity.PUBLISHER,

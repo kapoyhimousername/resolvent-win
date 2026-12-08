@@ -15,7 +15,7 @@ RowLayout {
         Layout.fillWidth: true
         Text { visible: hd.eyebrow !== ""; text: hd.eyebrow.toUpperCase(); color: theme.c.tx3
                font.pixelSize: Math.round(11 * theme.text); font.weight: Font.DemiBold; font.letterSpacing: 0.6
-               Layout.fillWidth: true; elide: Text.ElideRight }
+               Layout.fillWidth: true; wrapMode: Text.Wrap }
         Text { text: hd.title; color: theme.c.tx; font.pixelSize: Math.round(18 * theme.text); font.weight: Font.DemiBold
                Layout.fillWidth: true; wrapMode: Text.Wrap }
     }

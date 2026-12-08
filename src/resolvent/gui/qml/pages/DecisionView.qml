@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../parts"
+import "results"
 
 ScrollView {
     id: dv
@@ -80,6 +81,77 @@ ScrollView {
                     }
                 }
                 Para { text: nc.modelData.verdict; font.weight: Font.DemiBold }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Glyph { code: nc.modelData.ready ? "\uE73E" : "\uE916"; size: 14; color: nc.modelData.ready ? theme.c.grn : theme.c.acc; Layout.alignment: Qt.AlignTop; Layout.topMargin: 2 }
+                    Para { text: "Next: " + nc.modelData.next; small: true }
+                }
+                Repeater {
+                    model: nc.modelData.devices
+                    delegate: DecisionCard { required property var modelData; d: modelData; ready: nc.modelData.ready }
+                }
+                Para { small: true; visible: nc.modelData.warm_runs.length > 0
+                       text: nc.modelData.warm_runs.length + (nc.modelData.warm_runs.length === 1 ? " test" : " tests") + " started within 6 hours of the one before on this network (warm cache), so your network's DNS may look faster in them than it is. They still count." }
+                Para { small: true; visible: nc.modelData.providers.length > 0
+                       text: "Provider: " + nc.modelData.providers.join(", ") + ". Tests count for one network even when the provider moved your line to another of its numbers." }
+                Para { small: true; visible: Object.keys(nc.modelData.not_counted).length > 0
+                       text: "Not counted here: " + Object.keys(nc.modelData.not_counted).map(function (k) { return nc.modelData.not_counted[k] + " "
+                             + ({custom: "Custom", length: "Quick or Overnight", imported: "imported", stopped: "stopped early"})[k] }).join(", ") + ". Compare shows them." }
+                // The tie grid: each resolver against each counted test, oldest first. Filled: tied with the best.
+                Text { visible: nc.modelData.grid.length > 0; text: "Test by test"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold
+                       Layout.fillWidth: true; Layout.topMargin: 6 }
+                Para { visible: nc.modelData.grid.length > 0; small: true
+                       text: "Green: tied with the best in that test. Gray: ranked but slower. Red: not ranked. The number is its rank. Hover a cell for the score." }
+                Flickable {
+                    visible: nc.modelData.grid.length > 0
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: tie.implicitHeight + (contentWidth > width ? 14 : 0)
+                    contentWidth: Math.max(width, tie.implicitWidth); contentHeight: tie.implicitHeight
+                    flickableDirection: Flickable.HorizontalFlick; boundsBehavior: Flickable.StopAtBounds; clip: true
+                    ScrollBar.horizontal: ScrollBar { policy: parent.contentWidth > parent.width ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
+                    Column {
+                        id: tie
+                        spacing: 3
+                        readonly property real nameW: Math.min(300 * theme.text, Math.max(200 * theme.text, dv.inner * 0.38))
+                        Row {
+                            spacing: 3
+                            Item { width: tie.nameW; height: 1 }
+                            Repeater { model: nc.modelData.run_list
+                                       delegate: Text { required property var modelData; width: Math.ceil(46 * theme.text); horizontalAlignment: Text.AlignHCenter
+                                                        text: (modelData.time_of_day === "peak" ? "P" : "O") + (modelData.warm ? "*" : "")
+                                                        color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text); font.weight: Font.DemiBold
+                                                        HoverHandler { id: rh }
+                                                        ToolTip.visible: rh.hovered; ToolTip.text: (modelData.started ? new Date(modelData.started * 1000).toLocaleString(Qt.locale(), "d MMM, HH:mm") : modelData.run_id)
+                                                                         + ", " + modelData.time_of_day + (modelData.warm ? ", warm cache" : "") } }
+                        }
+                        Repeater {
+                            model: nc.modelData.grid
+                            delegate: Row {
+                                id: gr
+                                required property var modelData
+                                spacing: 3
+                                Clip { width: tie.nameW; lines: 2; text: gr.modelData.label; color: theme.c.tx; font.pixelSize: Math.round(12 * theme.text)
+                                       font.weight: nc.modelData.picks.indexOf(gr.modelData.uid) >= 0 ? Font.DemiBold : Font.Normal; anchors.verticalCenter: parent.verticalCenter }
+                                Repeater {
+                                    model: gr.modelData.cells
+                                    delegate: Rectangle {
+                                        required property var modelData
+                                        width: Math.ceil(46 * theme.text); height: Math.ceil(22 * theme.text); radius: 4
+                                        color: !modelData ? "transparent" : !modelData.eligible ? theme.c.redBg : modelData.tied ? theme.c.grnBg : theme.c.track
+                                        border.color: !modelData ? theme.c.stroke : !modelData.eligible ? theme.c.red : modelData.tied ? theme.c.grn : theme.c.stroke
+                                        Text { anchors.centerIn: parent; text: !parent.modelData ? "" : parent.modelData.rank ? "#" + parent.modelData.rank : "\u2013"
+                                               color: theme.c.tx; font.pixelSize: Math.round(11 * theme.text) }
+                                        HoverHandler { id: gh }
+                                        ToolTip.visible: gh.hovered; ToolTip.delay: 200
+                                        ToolTip.text: !modelData ? "Not in this test" : !modelData.eligible ? "Not ranked: " + modelData.why_not
+                                                      : (modelData.tied ? "Tied with the best, " : "Ranked, ") + "score " + modelData.score.toFixed(1) + " ms"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 Text { visible: nc.modelData.tally.length > 0; text: "How often each resolver was tied with the best (" + nc.modelData.runs + " counted tests)"
                        color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text); font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 Repeater {

@@ -16,7 +16,7 @@ Accepted (the same forms AdGuard Home and most DNS tools use):
     # a comment                        ignored, like blank lines
 
 A name instead of an address (tls://dns.example) is looked up through DNS over HTTPS by IP when a test
-starts, as Resolvent does for its own lists. Not accepted, with the reason: DNSCrypt and relay stamps
+starts, as Resolvent does for its own lists, unless the second box (parse_pins) gives it fixed addresses. Not accepted, with the reason: DNSCrypt and relay stamps
 (Resolvent does not test DNSCrypt), [/domain/]server rules (they route some names to a server, they are not
 a server), and anything that is not a valid address, name, port, or path.
 
@@ -267,9 +267,48 @@ def parse_text(text: str) -> list[Line]:
     return [parse_line(x) for x in text.splitlines()]
 
 
-def to_endpoints(lines: list[Line]) -> list[dict[str, Any]]:
+def parse_pins(text: str, hosts: list[str] | None = None) -> list[dict[str, Any]]:
+    """The optional second box: fixed addresses for an encrypted server's name, one name per line followed by
+    its addresses, as in `dns.quad9.net 9.9.9.9 149.112.112.112`. With them a test connects to these
+    addresses instead of looking the name up first (the built-in resolvers work this way)."""
+    out = []
+    used = {h.lower() for h in hosts or []}
+    for raw in text.splitlines():
+        t = raw.strip()
+        row: dict[str, Any] = {"text": raw, "host": "", "ips": [], "error": "", "note": ""}
+        if not t or t.startswith("#"):
+            out.append(row)
+            continue
+        parts = t.replace(",", " ").split()
+        host, rest = parts[0].rstrip(".").lower(), parts[1:]
+        if _ip(host):
+            row["error"] = "Start with the server's name, then its addresses, as in dns.quad9.net 9.9.9.9."
+        elif not is_hostname(host):
+            row["error"] = f"{parts[0]} is not a valid server name."
+        elif not rest:
+            row["error"] = "Add at least one address after the name."
+        else:
+            bad = [x for x in rest if not _ip(x)]
+            if bad:
+                row["error"] = f"{bad[0]} is not an IP address."
+            else:
+                row["host"], row["ips"] = host, list(dict.fromkeys(_ip(x) for x in rest))
+                if hosts is not None and host not in used:
+                    row["note"] = "No encrypted server line above uses this name, so these addresses are not used."
+        out.append(row)
+    seen: set[str] = set()
+    for row in out:
+        if row["host"] and row["host"] in seen:
+            row["error"] = "This name already has a line. Put all its addresses on one line."
+        seen.add(row["host"])
+    return out
+
+
+def to_endpoints(lines: list[Line], pins: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     """The endpoints for resolvers.toml: one per protocol, with every address of that protocol, port, name,
-    and path together. Lines that differ in port, name, or path become endpoints of their own."""
+    and path together. Lines that differ in port, name, or path become endpoints of their own. An encrypted
+    server whose name has fixed addresses (pins) gets them."""
+    pinned = {p["host"]: p["ips"] for p in pins or [] if p.get("host") and not p.get("error")}
     out: list[dict[str, Any]] = []
     for line in lines:
         if line.kind != "server" or line.error:
@@ -289,7 +328,19 @@ def to_endpoints(lines: list[Line]) -> list[dict[str, Any]]:
                 out.append(ep)
             if line.ip and line.ip not in ep["ips"]:
                 ep["ips"].append(line.ip)
+            if not line.ip and proto not in ("udp", "tcp") and line.host in pinned:
+                ep["ips"] += [ip for ip in pinned[line.host] if ip not in ep["ips"]]
     return out
+
+
+def pins_from_endpoints(endpoints: list[dict[str, Any]]) -> str:
+    """The fixed addresses of encrypted servers' names, for the second box."""
+    pins: dict[str, list[str]] = {}
+    for e in endpoints:
+        if e.get("protocol") not in ("udp", "tcp") and e.get("host") and e.get("ips"):
+            row = pins.setdefault(e["host"], [])
+            row += [ip for ip in e["ips"] if ip not in row]
+    return "\n".join(f"{h} {' '.join(ips)}" for h, ips in pins.items())
 
 
 def from_endpoints(endpoints: list[dict[str, Any]]) -> str:

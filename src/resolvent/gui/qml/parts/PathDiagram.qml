@@ -35,7 +35,7 @@ GridLayout {
             }
             Glyph {
                 visible: !cell.isNode
-                code: path.narrow ? "" : ""     // ChevronDown, ChevronRight
+                code: path.narrow ? "\uE70D" : "\uE76C"     // ChevronDown, ChevronRight
                 size: 10; color: theme.c.tx3
                 x: path.narrow ? 25 - size / 2 : parent.width - size
                 y: path.narrow ? parent.height - size : parent.height / 2 - size / 2

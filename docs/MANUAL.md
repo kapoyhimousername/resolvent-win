@@ -70,6 +70,8 @@ On Wi-Fi, this card shows the signal strength, band, channel, and Wi-Fi standard
 
 With the 12 default resolvers over UDP and DoH on IPv4, Quick takes about 4 minutes, Standard about 11, and Thorough about 22. The tiles always show the estimate for your own choices.
 
+These four lengths never change, so tests of one length can always be compared. Under them is **Custom**, a length you set yourself in Settings (section 7). Custom tests show on the Results page and can be compared, but Decide does not count them, because their length can change from test to test. **Set up Custom** (or **Change Custom**) opens that part of Settings.
+
 **Protocols.** Pick the ways of asking DNS that you want to compare:
 
 - **UDP** and **TCP** (port 53): plain DNS, what most routers and devices use by default.
@@ -121,8 +123,8 @@ After the fourth check, **Start the test** begins the test.
 
 The Test item in the sidebar shows the running test:
 
-- a progress bar and the number of queries sent out of the total,
-- the time left, the number of failed queries, the router ping, and the number of resolver addresses,
+- **The gauge:** a radar dial with the time so far against the expected length, for example "6:12 of 15:00", and the minutes left. The arc and the tick marks fill as the test goes. The dots on the dial are the fastest resolvers so far: nearer the center is faster.
+- **Four numbers** beside the gauge: **Lookups** sent so far out of the number planned, **Failed** lookups, **Time set aside** (moments when the PC paused or most resolvers failed at once, with the router ping under it), and **Pace** (lookups per second, kept under the speed limits in Settings).
 - **So far:** the typical answer time of each resolver while the test runs. The final ranking counts more than this (failures, slow answers, and how near each answer points), so it can differ.
 - **What happened:** pauses and other events. For example, Resolvent pauses a resolver for 60 seconds when too many of its lookups fail within 30 seconds, which usually means the resolver is limiting how fast it answers.
 
@@ -138,23 +140,33 @@ The Results page has three views: **One test**, **Compare**, and **Decide**.
 
 ### One test
 
-On the left (or at the top on a narrow window) is the list of your tests, newest first. Click one to see it.
+On the left (or at the top on a narrow window) is the list of your tests, newest first. Click one to see it. The cards read from top to bottom, the answer first:
 
-- **The headline** names the best single server and anything that should not be used, with the reason.
-- **Router ping** says how steady your connection was, and how many slow moments were set aside. If your router does not answer ping, the page says so: those moments could not be measured.
-- **Score per resolver.** The score is the average wait for one everyday lookup, in milliseconds, plus a cost for failed lookups and for answers that point farther away than the best answer. **Lower is better.** Each bar shows the 95% range. Resolvers whose ranges overlap with the best one are **tied with the best**, shown in bold: the test cannot tell them apart.
-- **Not ranked** lists resolvers that answered too few lookups correctly, or changed answers (for example, a resolver that turns "name not found" into an ad page), with the reason.
-- **What to set** gives one card per device: this PC (Windows DNS settings), the TP-Link Deco XE75 Pro, the ASUS ZenWiFi BT8, Android Private DNS (one DoT name), and an iPhone encrypted DNS profile (one DoH server). Each card uses only the protocols that device supports. When a device takes two or more servers, the card offers two choices:
+- **Best for this network.** The best resolver address, with two bars: its score against your network's own DNS (the baseline, usually the router). Under them, how much faster or slower per everyday lookup, for example "−11 ms per everyday lookup compared with your network's DNS (14% faster)". **Evidence for a change** shows, as segments, in how many of the four deciding tests (section "Decide") this resolver was tied with the best, and what to run next. Tags mark a **warm cache** (the test started within 6 hours of the previous test on this network, so the router may still have held answers, which flatters your network's DNS), the internet provider, and the length and time of day. The translucent radar behind the card places the ten best addresses by speed: nearer the center is faster.
+- **What this test found:** the headline, naming the best single server and anything that should not be used, with the reason.
+- **What this test says to set** gives one card per device (section 7, Devices). Each card uses only what that device supports. When a device takes two or more servers, the card offers two choices:
   - **Different companies** (the default): if one company has an outage, the other still answers.
-  - **Same company**: the best company's servers only. They send you to the same content servers whichever one answers, so streaming and downloads behave the same, but one outage takes them all down.
-- **Open the report** opens the test as one page in your browser, to read, print, or send. It follows the browser's light or dark mode.
-- **Open the test folder** opens the test's files (section 8).
+  - **Same company**: the best company's servers only. They send you to the same content servers whichever one answers, but one outage takes them all down.
+- **Score per resolver address.** The score is the average wait for one everyday lookup, in milliseconds, plus a cost for failed lookups and for answers that point farther away than the best answer. **Lower is better.** The shaded bar is the 95% range, the upright mark the score, and the thin line your network's DNS. Bold rows are **tied with the best**: the test cannot tell them apart. Filter by protocol (All, UDP, DoT, DoH and so on) and sort by score, name, or protocol. Click a row for its details.
+- **Details** of the picked address: its score split into its three parts (everyday wait, failed lookups, farther answers) as one bar, then every other number: the middle, slow 10% and slowest 1% answers for names people visit, cached names, names no cache holds, new connections, the share answered correctly, failures by kind, reconnections, set-aside lookups, farther answers, websites over HTTPS, and any shared-cache correction.
+- **Answer times during the test:** a line chart of the three best addresses and your network's DNS, with the router ping on its own chart below. Shaded slices were set aside for every resolver alike. Hover for the values at a moment.
+- **Steady or jumpy:** for each of the ten best, the middle answer, the slow 10%, and the slowest 1% on one scale. Shorter is steadier.
+- **The best of each protocol:** what each kind of device can get, and how fast websites opened at the addresses the best resolvers gave.
+- **Which sites each resolver is slow for:** a grid of names against the best five addresses and your network's DNS. Darker cells are slower than the fastest address for that name. Hover a cell for the numbers. **Show more names** adds 50 at a time.
+- **Table of every address:** every address and its main numbers. Click a column title to sort, and **Copy as a table** to paste into Excel or Google Sheets.
+- **Left out, and other things to know:** addresses not ranked and why, names that got no address from any resolver (left out of every score), the shared-cache check (when addresses of one company answer later lookups from a cache the first one filled, the difference is measured and added back), moments set aside, and the events of the test.
+- **Open the report** opens the test as one page in your browser, with the same content, to read, print, or send. It works offline and follows the browser's light or dark mode. Printing opens every details section. **Open the test folder** opens the test's files (section 8).
 
 While a test is shown, the window's title names it, for example "PLDT Deco, 3 Dec 20:15 - Resolvent".
 
 ### Compare
 
-Pick two or more tests. The table has one row per resolver and protocol, and one column per test, oldest on the left. Each cell shows the score and the rank. A highlighted cell was tied with the best in that test, and the small bar under each score uses one scale for the whole table. A dash means the resolver was not in that test. "Not ranked" shows the reason when you hover over it. With many tests, the table scrolls sideways.
+Pick two or more tests, or **Pick the tests Decide counts** (the Standard and Thorough tests of the newest test's network).
+
+- **Before you compare** says whether the tests are from one network, and names the provider. Philippine providers move a line between their own numbers (ASNs) and change its public address often, so one home can show a different number from test to test. Resolvent tells networks apart by the router, the Wi-Fi name, and the provider, not by that number. The card also lists tests with a **warm cache** and tests Decide does not count (Quick, Overnight, Custom, imported, or stopped early).
+- **Scores from test to test:** a line for each of the four best resolvers and your network's DNS, oldest test on the left.
+- **Peak against off-peak:** each resolver's average score at peak and off-peak, side by side.
+- **Score per resolver:** one row per resolver address and one column per test. Each cell shows the score and rank, highlighted when tied with the best. The row name ends with the rank change from the first test to the last, for example "#3 → #1". "Not ranked" shows the reason when you hover over it. With many tests, the table scrolls sideways.
 
 ### Decide
 
@@ -164,11 +176,17 @@ A single test can be lucky. Resolvent recommends changing your DNS only after en
 - **2 tests off-peak**,
 - on **at least 2 different days**.
 
-A resolver is recommended when it was tied with the best in at least 3 of every 4 of those tests and passed every one of them. The Decide view shows, for each network, three tiles with how many tests you have and how many are needed, the verdict, and how often each resolver was tied with the best.
+A resolver is recommended when it was tied with the best in at least 3 of every 4 of those tests and passed every one of them. For each network the view shows:
 
-Quick and Overnight tests, tests stopped early, and imported 1.2.0 tests do not count toward a decision. You can still compare them.
+- three tiles with how many tests you have and how many are needed, the verdict, and **Next**: the test to run next.
+- **A decision card for each device**, for example "DECISION FOR TP-LINK DECO XE75 PRO: Change to Cloudflare [UDP 1.1.1.1] and Google Public DNS [UDP 8.8.8.8]". **Won N of N tests** shows as segments (a test counts as won when the first pick was tied with the best the device could use). Under it, how much faster or slower than your network's DNS the pick was on average and in every test, for example "−9 ms compared with your network's DNS on average, and between −7 and −11 ms in every test". When you add the servers a device uses now (Settings, Devices), the card can say **Keep what it uses now**.
+- notes on warm-cache tests, the provider, and the tests not counted.
+- **Test by test:** a grid of resolvers against the counted tests (P for peak, O for off-peak, * for a warm cache). Green cells were tied with the best, gray ranked but slower, red not ranked. The number is the rank.
+- how often each resolver was tied with the best.
 
-A good plan for one network: run a Standard test one evening at peak and one the next morning, then repeat on another day.
+Quick, Overnight and Custom tests, tests stopped early, and imported 1.2.0 tests do not count toward a decision. You can still compare them.
+
+A good plan for one network: run a Standard test one evening at peak and one the next morning, then repeat on another day. Leave at least 6 hours after a test before the next one on the same network, so the router's cache has emptied.
 
 ### Import results from Resolvent 1.2.0
 
@@ -176,24 +194,49 @@ A good plan for one network: run a Standard test one evening at peak and one the
 
 ## 7. Settings
 
-**Theme.** Automatic follows the Windows light or dark mode. Light and Dark keep one look. **Open the Windows color settings** opens Settings > Personalization > Colors.
+Settings has six sections, chosen at the top. Every form is checked as you type: a field with a problem turns red and says why, and the Save button stays off until everything is right. Resolvent checks again before it writes anything. Your changes go to the settings folder (section 8), and **Put back** buttons return a part to how it came.
 
-**Where Resolvent keeps things.** Buttons open the results folder and the settings folder (section 8).
+**Resolvers.** Every resolver, built in or yours, with its protocols and filtering. **Find a resolver** filters the list.
 
-**The resolver list.**
-
+- **Show the servers** lists a resolver's servers, one per line, as the editor shows them.
 - **Hide** leaves a resolver out of the Test page and out of tests. **Show** brings it back. This network's DNS cannot be hidden, because it is the line to beat.
-- **Add a resolver** opens a dialog:
-  1. **Name** and **Company or operator**.
-  2. **Addresses:** IPv4 and IPv6 addresses, separated by commas.
-  3. **Protocols:** UDP and TCP need the addresses. DoT, DoH, DoH3, and DoQ also need the **server name**, the name on the resolver's certificate, for example `dns.example.net`. A resolver that offers only encrypted protocols can leave the addresses empty: Resolvent then looks up the server name.
-  4. **DoH path** (for DoH and DoH3), usually `/dns-query`.
-  5. **Filtering:** none, malware, family, or ads.
+- **Make a copy** starts a resolver of your own from a built-in one. To change a built-in resolver, change your copy, so earlier tests of the built-in one stay comparable.
+- **Add a resolver** opens the editor:
+  1. **Name** and **Company or operator.** Give your resolvers of one company the same operator, because addresses of one operator are checked together for a shared cache.
+  2. **Servers, one per line**, written the way AdGuard Home and most DNS tools take them. **Show the examples** lists every form, and clicking one adds it:
 
-  Resolvent checks the whole entry before saving it and says what is wrong if something is.
+     | Line | Means |
+     | --- | --- |
+     | `94.140.14.140` | Plain DNS over UDP and TCP, port 53. Every plain DNS server takes both (RFC 7766). |
+     | `2a10:50c0::1:ff` | The same for IPv6 |
+     | `94.140.14.140:5353` or `[2a10:50c0::1:ff]:5353` | Another port. An IPv6 address with a port goes in brackets. |
+     | `udp://94.140.14.140`, `tcp://...` | Plain DNS over UDP only, or TCP only |
+     | `tls://dns.adguard-dns.com` | DNS over TLS (DoT), port 853 |
+     | `https://dns.adguard-dns.com/dns-query` | DNS over HTTPS (DoH), port 443. The path is part of the address. |
+     | `h3://dns.adguard-dns.com/dns-query` | DoH over HTTP/3 only (DoH3) |
+     | `quic://dns.adguard-dns.com` | DNS over QUIC (DoQ), port 853 |
+     | `sdns://...` | A DNS stamp for plain DNS, DoT, DoH or DoQ. DNSCrypt and relay stamps are not tested. |
+     | `# a note` | Ignored, like blank lines |
+
+     Each line is explained under the box, or marked in red with the reason, for example a routing rule such as `[/example.local/]1.2.3.4` (it sends some names to a server, it is not a server), two servers on one line, a bad port, or encrypted DNS written with an address only (`tls://1.1.1.1`: encrypted DNS needs the server's name, to check its certificate). A name instead of an address is looked up when a test starts.
+  3. **Which protocols should I add?** Only the ones the server offers. **Check what this server supports** sends one lookup over each of the six protocols to the server you wrote and shows which answered, and how fast. **Add the protocols that answered** adds a line for each.
+  4. **Fixed addresses for server names** (optional): a name and its addresses on one line, for example `dns.quad9.net 9.9.9.9 149.112.112.112`. A test then connects to those addresses instead of looking the name up, as the built-in resolvers do.
+  5. **Filtering:** none, malware, family, or ads.
 - Your own resolvers have **Change** and **Remove**. If you changed a built-in resolver in the settings file, **Undo my change** restores the built-in one.
 
-**Your own names to test.** Every test looks up a list of popular names: sites, apps, games, and Philippine services. Add names that matter to you, one per line, for example your work's sites. **Save the names** keeps them, and every test from then on includes them. Up to 500 names. To remove them all, clear the box and save.
+**Names.** The lists of names a test looks up. **Edit** opens a list: one name per line. A pasted site address keeps only its name (`https://www.example.com/page` becomes `www.example.com`), capitals and a trailing dot are fixed, and names in other scripts are written for DNS. Lines that are not names are marked in red, and repeats are noted. **Clean up** rewrites the box as it will be saved. **Use in every test** puts a list in every test (otherwise only when picked), and **Names that resolvers route** marks names whose answers depend on where you ask from. Names that got no address from any resolver in your last five tests are marked, and **Take out the names that got no address** removes them. **Add a list** makes a list of your own. **Put back the built-in list** or **Remove the list** undoes your version.
+
+**Websites.** The website files a test times over HTTPS at the address each resolver gave (up to 40, each starting with https://, **Light** for a small request only), and the zones used for names no cache holds (up to 20 domains, with what a missing name returns there: no such name, or no records).
+
+**Devices.** The devices the verdicts are written for: the protocols each can use, how many servers it takes, how many different companies among them, whether it asks one server at a time or all at once, the filtering it may get, and **the servers it uses now**, picked from the resolver list. With the current servers known, Decide can tell you to keep them.
+
+**Limits and scoring.**
+
+- **Speed limits**, for home internet and for mobile data and hotspots: lookups per second in total, to one resolver address, for names no cache holds, and connections per second to the answer addresses. Each can go down as far as a test can still finish (0.5 per second in total, 0.1 to one address), and up by at most 20% over the approved values (home: 12 in total and 2.4 to one address, mobile: 6 and 1.2), so a test never loads a resolver or your network much more than agreed. One address can never get more than the total. Lower limits make a test take longer.
+- **Custom** test length: names per round, repeat asks, names no cache holds, lookups on a new connection, rounds and the minutes between them, the lists of names, and whether to check answers and time websites. **Add Custom to the Test page** saves it. **Remove Custom** takes it off the Test page. Its tests stay on the Results page.
+- **Scoring:** the share of the score from names people visit, the lowest share of correct answers to be ranked, what a failed lookup costs, and the fewest timed lookups to be ranked. When you change them, every test is judged again by the new values the next time you open it, so all tests are ranked by the same rules. Changing the devices does the same.
+
+**Look and files.** **Theme:** Automatic follows the Windows light or dark mode. Light and Dark keep one look. **Open the Windows color settings** opens Settings > Personalization > Colors. Buttons open the results folder and the settings folder (section 8).
 
 ## 8. Where Resolvent keeps your files
 

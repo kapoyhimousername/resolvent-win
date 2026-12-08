@@ -18,7 +18,9 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import json
 import os
+import re
 import sys
 import threading
 from pathlib import Path
@@ -241,7 +243,18 @@ class Engine:
         specs = [{"spec": f"{r.id}@{ip}/{e.protocol}", "label": f"{r.name}, {ip}, {plan.PROTO_LABEL[e.protocol]}",
                   "protocol": e.protocol}
                  for r in cfg.resolvers + cfg.hidden for e in r.endpoints for ip in e.ips]
-        return {"limits": limits, "custom": custom, "custom_template": template, "custom_saved": custom is not None,
+        dead: dict[str, dict[str, Any]] = {}
+        recent = [r for r in decide.find_runs() if not decide.is_imported(r)][-5:]
+        for r in recent:
+            try:
+                summ = json.loads((r / "summary.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            for d in summ.get("dead_names") or []:
+                e = dead.setdefault(d["q"], {"q": d["q"], "set": d.get("set", ""), "tests": 0})
+                e["tests"] += 1
+        return {"dead_names": sorted(dead.values(), key=lambda d: (-d["tests"], d["q"])), "recent_tests": len(recent),
+                "limits": limits, "custom": custom, "custom_template": template, "custom_saved": custom is not None,
                 "custom_ranges": {k: list(v) for k, v in settingsrules.CUSTOM_RANGES.items()},
                 "analysis": {k: cfg.analysis[k] for k in settingsrules.ANALYSIS_RANGES},
                 "analysis_defaults": {k: dmain["analysis"][k] for k in settingsrules.ANALYSIS_RANGES},
@@ -402,7 +415,7 @@ class Engine:
             for d in msg["devices"]:
                 d = dict(d)
                 self._raise(settingsrules.check_device(d, specs))
-                did = str(d.get("id") or "").strip() or "device"
+                did = str(d.get("id") or "").strip() or re.sub(r"[^a-z0-9]+", "-", str(d["name"]).lower()).strip("-")[:40] or "device"
                 base, n = did, 2
                 while did in ids:
                     did, n = f"{base}-{n}", n + 1

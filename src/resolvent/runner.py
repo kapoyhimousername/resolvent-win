@@ -533,7 +533,9 @@ class Runner:
                 "rounds": len(self.plan.rounds), "rounds_left": rounds_left, "ping_ms": self.last_ping,
                 "probes_left": self.connect_q.qsize() + self.http_q.qsize(),
                 "units_live": sum(1 for u in self.units.values() if not u.disabled),
-                "units_off": sum(1 for u in self.units.values() if u.disabled)}
+                "units_off": sum(1 for u in self.units.values() if u.disabled),
+                # seconds of the test set aside so far (the PC paused, or most resolvers failed at once)
+                "set_aside_s": round(sum(max(0.0, min(b, time.time()) - a) for a, b, _ in self.disturbed), 1)}
             if time.monotonic() - last_board >= 5:
                 last_board = time.monotonic()
                 board = []

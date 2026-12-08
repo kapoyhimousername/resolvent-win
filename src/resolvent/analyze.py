@@ -123,6 +123,10 @@ class Analysis:
     local: dict = field(default_factory=dict)       # gateway ping baseline, spikes, app lag, other traffic
     operator_cache: list = field(default_factory=list)  # per operator with several addresses: the shared-cache check
     scoring: dict = field(default_factory=dict)     # the scoring settings this analysis used
+    dead_names: list = field(default_factory=list)  # popular names no resolver answered: [{q, set, outcomes}]
+    ping_series: list = field(default_factory=list)  # (bucket_epoch, median ms, max ms, lost) of the router ping
+    bucket_s: int = 0                               # the width of each timeline bucket, in seconds
+    name_sets: dict = field(default_factory=dict)   # qname -> the list it came from
 
 
 def _load_jsonl(p: Path) -> list[dict]:
@@ -184,7 +188,39 @@ def local_conditions(probes: list[dict], an: dict, result: dict) -> dict:
             "traffic_median_in_mbps": (median([x["in_bps"] for x in traffic]) or 0) / 1e6}
 
 
+def _ping_series(probes: list[dict], bucket: int) -> list[tuple[int, float | None, float | None, int]]:
+    """The router ping per timeline bucket: median, slowest, and lost pings, for the timeline chart."""
+    by: dict[int, list[float | None]] = defaultdict(list)
+    for p in probes:
+        if p.get("type") == "ping":
+            by[int(p["t"] // bucket) * bucket].append(p.get("ms"))
+    out = []
+    for b in sorted(by):
+        vals = [v for v in by[b] if v is not None]
+        out.append((b, median(vals) if vals else None, max(vals) if vals else None, len(by[b]) - len(vals)))
+    return out
+
+
 SCORING_KEYS = ("popular_weight", "uncached_weight", "reliability_floor", "failure_cost_ms", "min_samples")
+
+
+def dead_names(raw: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Popular names that no resolver answered with an address in this test, asked at least twice. Such a
+    name is broken or gone (or blocked by every resolver), so it says nothing about speed: Settings marks it
+    in its list so it can be removed."""
+    seen: dict[str, dict[str, Any]] = {}
+    for r in raw:
+        if r.get("kind") != "popular" or r.get("qt", "A") != "A":
+            continue
+        d = seen.setdefault(r["q"], {"q": r["q"], "set": r.get("set", ""), "ok": False, "n": 0, "outcomes": {}})
+        d["n"] += 1
+        if r.get("ok") and r.get("ans"):
+            d["ok"] = True
+        else:
+            o = r.get("outcome", "error")
+            d["outcomes"][o] = d["outcomes"].get(o, 0) + 1
+    return sorted(({"q": d["q"], "set": d["set"], "asked": d["n"], "outcomes": d["outcomes"]}
+                   for d in seen.values() if not d["ok"] and d["n"] >= 2), key=lambda d: d["q"])
 
 
 def scoring_of(analysis: dict[str, Any]) -> dict[str, Any]:
@@ -601,4 +637,5 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
                     (wp, wu), per_domain, answer_rows, http_rows, events, probe_counts, sorted(unstable),
                     {q: dict(m) for q, m in race_pop.items()},
                     {z: {k: list(v) for k, v in m.items()} for z, m in race_unc.items()}, race_answer, fail_ms,
-                    local, operator_cache, scoring_of(an))
+                    local, operator_cache, scoring_of(an), dead_names(raw),
+                    _ping_series(probes, bucket), bucket, {r["q"]: r.get("set", "") for r in raw if r["kind"] == "popular"})

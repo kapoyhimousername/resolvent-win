@@ -233,6 +233,10 @@ def missing_icons() -> list[str]:
 
     from resolvent.gui.app import QML_DIR
 
+    literal = sorted(str(f.relative_to(QML_DIR)) for f in QML_DIR.rglob("*.qml")
+                     if re.search("[\ue000-\uf8ff]", f.read_text(encoding="utf-8")))
+    if literal:     # an icon typed as the character itself would escape the font check below
+        return [f"{f}: write icons as \\uE... escapes, not as the character" for f in literal]
     if ICON_FONT not in QFontDatabase.families():
         return []
     fm = QFontMetrics(QFont(ICON_FONT))
@@ -289,7 +293,7 @@ def find(main: Any, name: str) -> QObject | None:
 SAMPLE_PROGRESS = {
     "type": "progress", "phase": "dns", "elapsed_s": 95.0, "queries": 1234, "planned": 5738, "errors": 3,
     "rate": 9.6, "left_in_round": 4504, "eta_s": 470, "owners_done": 0, "owners_total": 0, "round": 1, "rounds": 1,
-    "rounds_left": 0, "ping_ms": 3.0, "probes_left": 12, "units_live": 21, "units_off": 1,
+    "rounds_left": 0, "ping_ms": 3.0, "probes_left": 12, "units_live": 21, "units_off": 1, "set_aside_s": 4.0,
     "board": [{"unit": f"u{i}", "label": label, "median_ms": ms, "done": 60, "failed": 0, "off": off}
               for i, (label, ms, off) in enumerate([
                   ("Google Public DNS [UDP 8.8.8.8]", 24.5, False),
@@ -431,7 +435,17 @@ def run(out_path: str | None = None, wait_s: float = 60.0) -> int:
                       {"protocol": p, "ips": ["192.0.2.53", "2001:db8::53"],
                        **({"host": "dns.example.net"} if p not in ("udp", "tcp") else {})}
                       for p in ("udp", "tcp", "dot", "doh", "doh3", "doq")]}
-        QMetaObject.invokeMethod(reditor, "begin", Q_ARG("QVariant", sample))
+        QMetaObject.invokeMethod(reditor, "begin", Q_ARG("QVariant", sample), Q_ARG("QVariant", False))
+        # Everything the editor can show at once: the examples, a server check with every kind of result,
+        # and lines with errors.
+        reditor.setProperty("showExamples", True)
+        reditor.setProperty("probe", {"ip": "192.0.2.53", "host": "dns.example.net", "path": "/dns-query", "notes": [
+            "dns.example.net was looked up through Cloudflare's DNS over HTTPS."], "results": [
+            {"protocol": "udp", "ok": True, "ms": 12.3, "detail": ""}, {"protocol": "tcp", "ok": True, "ms": 14.0, "detail": ""},
+            {"protocol": "dot", "ok": False, "detail": "TimeoutError: no answer in 4 s"},
+            {"protocol": "doh", "ok": True, "ms": 20.1, "detail": ""},
+            {"protocol": "doh3", "ok": False, "skipped": True, "detail": "needs the server's name to check its certificate"},
+            {"protocol": "doq", "ok": False, "detail": "ConnectionRefusedError: [Errno 111] the server refused the connection"}]})
         for w, h in zones(main.window.devicePixelRatio()):
             main.resize(w, h)
             _wait(app, 0.1)
@@ -442,6 +456,26 @@ def run(out_path: str | None = None, wait_s: float = 60.0) -> int:
             shoot(app, main, shots, "resolver-editor", None)
         QMetaObject.invokeMethod(reditor, "close")
         _wait(app, 0.3)
+    # Every section of the Settings page, with its first editor open.
+    settings = find(main, "settingsPage")
+    if settings is None:
+        problems.append("the Settings page was not found, so its sections were not checked")
+    else:
+        main.window.setProperty("page", "settings")
+        _wait(app, 1.5)
+        for section in ("resolvers", "names", "websites", "devices", "limits", "look"):
+            settings.setProperty("section", section)
+            sec_name = {"resolvers": "resolversSection", "names": "namesSection", "devices": "devicesSection"}.get(section, "")
+            sec = find(main, sec_name) if sec_name else None
+            if sec is not None:
+                QMetaObject.invokeMethod(sec, "openFirst")
+            _wait(app, 0.8)
+            ps, es = sweep(app, main, pages=("settings",))
+            problems += [p.replace("settings ", f"settings ({section}) ", 1) for p in ps]
+            elided += es
+            if shots:
+                shoot(app, main, shots, f"settings-{section}", None)
+        settings.setProperty("section", "resolvers")
     # The Results page's three views, with the tests that exist (sample tests when RESOLVENT_SAMPLE_RUNS is set).
     results = find(main, "resultsPage")
     if results is None:
@@ -449,6 +483,11 @@ def run(out_path: str | None = None, wait_s: float = 60.0) -> int:
     else:
         main.window.setProperty("page", "results")
         _wait(app, 1.5)
+        # The score details of the best address, so that card is checked too.
+        summ = results.property("summary")
+        summ = summ.toVariant() if hasattr(summ, "toVariant") else summ
+        if summ and summ.get("units"):
+            results.setProperty("pickedUid", summ["units"][0]["uid"])
         for view in ("tests", "compare", "decide"):
             results.setProperty("view", view)
             if view == "compare":

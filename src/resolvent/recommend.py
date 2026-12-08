@@ -103,7 +103,7 @@ def _lines(picks: list[UnitResult]) -> list[str]:
         role = "primary" if i == 1 else ("secondary" if i == 2 else f"slot {i}")
         tie = " (tied with the best)" if p.tied_best else ""
         out.append(f"{role}: {p.label}{(' host ' + p.host) if p.host else ''}, score {fmt_ms(p.score)} ms "
-                   f"(typical {fmt_ms(p.everyday)} ms, p90 {fmt_ms(p.p('popular', 90))} ms){tie}")
+                   f"(everyday wait {fmt_ms(p.everyday)} ms, slow 10% of visited names {fmt_ms(p.p('popular', 90))} ms){tie}")
     return out
 
 

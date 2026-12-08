@@ -4,6 +4,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs
 import "../parts"
+import "results"
 
 Item {
     id: pg
@@ -18,6 +19,7 @@ Item {
     readonly property bool narrow: width < 860
 
     function load() {
+        app.call("decide", {}, function (ok, d) { if (ok) pg.decisions = d })
         app.call("runs", {}, function (ok, d) {
             if (!ok) { pg.error = d; return }
             pg.runs = d.slice().reverse()
@@ -26,7 +28,7 @@ Item {
         })
     }
     function open(id) {
-        selected = id; summary = null
+        selected = id; summary = null; pickedUid = ""
         app.call("summary", {run_id: id}, function (ok, d) { if (ok) pg.summary = d; else pg.error = d })
     }
     onVisibleChanged: if (visible && app) load()
@@ -95,8 +97,11 @@ Item {
 
     readonly property var ranked: summary ? summary.units.filter(function (u) { return u.rank })
                                             .sort(function (a, b) { return a.rank - b.rank }) : []
-    readonly property var notRanked: summary ? summary.units.filter(function (u) { return !u.rank }) : []
-    readonly property real scaleMax: Math.max.apply(null, ranked.map(function (u) { return u.score_ci[1] || u.score || 0 }).concat([1]))
+    readonly property var base: summary ? summary.units.filter(function (u) { return u.baseline && u.score != null })
+                                           .sort(function (a, b) { return a.score - b.score })[0] || null : null
+    property string pickedUid: ""
+    property var decisions: []        // Decide's answer, for the evidence on the hero card
+    readonly property var netDecision: summary && summary.network ? decisions.filter(function (d) { return d.network_id === summary.network.id })[0] || null : null
 
     // Import from Resolvent 1.2.0: the folder that holds the run folders (or one run folder).
     FolderDialog {
@@ -182,106 +187,37 @@ Item {
                     Para { text: pg.error !== "" ? pg.error : pg.runs.length ? "Loading the results." : "No tests yet. Results appear here after your first test." }
                     BtnRow { visible: pg.narrow && pg.runs.length === 0; ImportBtn {} }
                 }
-                Card {
+                HeroCard {
                     visible: !!pg.summary
+                    s: pg.summary; ranked: pg.ranked; base: pg.base; dec: pg.netDecision; current: pg.current
+                }
+                Card {
+                    visible: !!pg.summary && pg.summary.headline.length > 0
                     Layout.fillWidth: true
-                    Heading {
-                        eyebrow: pg.summary ? (pg.summary.profile_title || "") + (pg.summary.time_of_day ? ", " + pg.summary.time_of_day : "") : ""
-                        title: pg.summary && pg.summary.network && pg.summary.network.name ? pg.summary.network.name : "Results"
-                        helpTitle: "Reading the score"
-                        helpBody: "The score is the average wait for one everyday lookup, in milliseconds, plus a cost for failed lookups and for answers that point farther away than the best answer. Lower is better. The bar shows the 95% range. Results whose ranges overlap with the best one are tied with it."
-                    }
+                    Heading { eyebrow: "In short"; title: "What this test found"
+                              helpTitle: "Reading the score"
+                              helpBody: "The score is the average wait for one everyday lookup, in milliseconds, plus a cost for failed lookups and for answers that point farther away than the best answer. Lower is better. Results whose 95% ranges overlap with the best one are tied with it: this test cannot tell them apart." }
                     Repeater { model: pg.summary ? pg.summary.headline : []
                                delegate: Para { required property var modelData; text: modelData } }
-                    Para { small: true; visible: !!pg.summary && pg.summary.local && pg.summary.local.ping_available === false
-                           text: "Your router did not answer ping, so local slowdowns could not be measured or set aside." }
-                    Para { small: true; visible: !!pg.summary && pg.summary.local && pg.summary.local.ping_available === true
-                           text: pg.summary && pg.summary.local ? "Router ping: usually " + (pg.summary.local.ping_usual_ms || 0).toFixed(0) + " ms, "
-                                 + pg.summary.local.spikes + " slow moments set aside." : "" }
-                    BtnRow {
-                        Btn { text: "Open the report"; glyph: "\uE8A5"; tip: "The results as one page in your browser, to read, print, or send"
-                              onClicked: backend.openFolder(pg.current.path + "/report.html") }
-                        Btn { text: "Open the test folder"; glyph: "\uE838"; tip: "The test's files: results as CSV and text, the analysis, and every query"
-                              onClicked: backend.openFolder(pg.current.path) }
-                    }
                 }
-                Card {
+                DevicesCard { s: pg.summary }
+                RankingCard {
                     visible: pg.ranked.length > 0
-                    Layout.fillWidth: true
-                    Heading { eyebrow: "Ranking"; title: "Score per resolver"
-                              helpBody: "Lower is better. The shaded bar is the 95% range of each score, and the short upright mark is the score itself. Bold names were tied with the best: their ranges overlap with the best one, so this test cannot tell them apart." }
-                    Repeater {
-                        model: pg.ranked
-                        delegate: GridLayout {
-                            required property var modelData
-                            readonly property bool narrow: detail.availableWidth < 700 * theme.text
-                            Layout.fillWidth: true
-                            columns: narrow ? 3 : 4
-                            columnSpacing: 10; rowSpacing: 4
-                            Text { text: modelData.rank; color: theme.c.tx3; font.pixelSize: Math.round(12 * theme.text); Layout.preferredWidth: Math.max(Math.ceil(22 * theme.text), implicitWidth); horizontalAlignment: Text.AlignRight }
-                            Clip { text: modelData.label; color: theme.c.tx; font.pixelSize: Math.round(12 * theme.text); font.weight: modelData.tied_best ? Font.DemiBold : Font.Normal
-                                   Layout.columnSpan: parent.narrow ? 2 : 1
-                                   Layout.fillWidth: parent.narrow
-                                   Layout.preferredWidth: parent.narrow ? -1 : Math.min(340 * theme.text, detail.availableWidth * 0.42) }
-                            Item { visible: parent.narrow; Layout.preferredWidth: Math.ceil(22 * theme.text) }
-                            Item {
-                                Layout.fillWidth: true; height: 14
-                                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 2; color: theme.c.track }
-                                Rectangle {   // the 95% range
-                                    anchors.verticalCenter: parent.verticalCenter; height: 8; radius: 4
-                                    color: modelData.tied_best ? theme.c.accBg : theme.c.track
-                                    border.color: modelData.tied_best ? theme.c.acc : theme.c.stroke2
-                                    x: parent.width * (modelData.score_ci[0] || modelData.score) / pg.scaleMax
-                                    width: Math.max(2, parent.width * ((modelData.score_ci[1] || modelData.score) - (modelData.score_ci[0] || modelData.score)) / pg.scaleMax)
-                                }
-                                Rectangle {   // the score
-                                    anchors.verticalCenter: parent.verticalCenter; width: 3; height: 14; radius: 1
-                                    color: modelData.tied_best ? theme.c.acc : theme.c.tx2
-                                    x: parent.width * modelData.score / pg.scaleMax - 1
-                                }
-                            }
-                            Text { text: modelData.score.toFixed(1) + " ms"; color: theme.c.tx; font.pixelSize: Math.round(12 * theme.text)
-                                   Layout.preferredWidth: Math.max(Math.ceil(72 * theme.text), implicitWidth); horizontalAlignment: Text.AlignRight }
-                        }
-                    }
+                    units: pg.summary ? pg.summary.units : []
+                    selected: pg.pickedUid
+                    onPick: function (uid) { pg.pickedUid = pg.pickedUid === uid ? "" : uid }
                 }
-                Card {
-                    visible: pg.notRanked.length > 0
-                    Layout.fillWidth: true
-                    Heading { eyebrow: "Not ranked"; title: "Left out, and why" }
-                    Repeater { model: pg.notRanked
-                               delegate: Para { required property var modelData; small: true; text: modelData.label + ": " + (modelData.why_not || modelData.disabled) } }
+                DetailCard {
+                    u: pg.summary && pg.pickedUid ? pg.summary.units.filter(function (x) { return x.uid === pg.pickedUid })[0] || null : null
+                    answers: pg.summary ? (pg.summary.answers || []) : []
+                    https: pg.summary ? (pg.summary.https || []) : []
                 }
-                Card {
-                    visible: !!pg.summary && pg.summary.devices.length > 0
-                    Layout.fillWidth: true
-                    Heading { eyebrow: "Your devices"; title: "What to set"
-                              helpBody: "Each device card uses only the protocols that device supports. A change is worth making only when the same picks win across four Standard or Thorough tests: two at peak and two off-peak, on two days (see Decide)." }
-                    Repeater {
-                        model: pg.summary ? pg.summary.devices : []
-                        delegate: ColumnLayout {
-                            id: dev
-                            required property var modelData
-                            // Different companies (the default) or the same company, when this device has the choice.
-                            property string choice: "different"
-                            readonly property var shown: choice === "same" && modelData.same_company ? modelData.same_company : modelData
-                            Layout.fillWidth: true
-                            spacing: 4
-                            Text { text: dev.modelData.name; color: theme.c.tx; font.pixelSize: Math.round(14 * theme.text); font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                            Seg {
-                                visible: !!dev.modelData.same_company
-                                current: dev.choice
-                                items: [{id: "different", name: "Different companies",
-                                         tip: "Safer: if one company has an outage, the other still answers"},
-                                        {id: "same", name: "Same company",
-                                         tip: "More consistent: every server sends you to the same content servers, but one outage takes them all down"}]
-                                onPicked: function (id) { dev.choice = id }
-                            }
-                            Para { text: dev.shown.verdict }
-                            Repeater { model: dev.shown.lines || []; delegate: Para { required property var modelData; small: true; text: modelData } }
-                        }
-                    }
-                }
+                TimelineCard { s: pg.summary; ranked: pg.ranked }
+                ConsistencyCard { ranked: pg.ranked }
+                ProtocolsCard { s: pg.summary; ranked: pg.ranked }
+                HeatmapCard { s: pg.summary; ranked: pg.ranked }
+                TableCard { visible: !!pg.summary; units: pg.summary ? pg.summary.units : [] }
+                NotesCard { s: pg.summary }
                 Item { Layout.preferredHeight: 8 }
             }
         }

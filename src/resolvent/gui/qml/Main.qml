@@ -82,6 +82,7 @@ Window {
     property var lastRun: ""          // the folder name of the test that finished last
     function startChecks(profile, choices) { checks.begin(profile, choices) }
     function editNetwork(n) { netEditor.edit(n) }
+    function openSettings(section) { settingsPage.show(section); page = "settings" }
     function runStarted(info) { runInfo = info; running = true; page = "running" }
     function detect() {
         win.call("detect", {}, function (ok, d) { if (ok) win.detected = d; else win.fatal = d })
@@ -138,7 +139,7 @@ Window {
                     TestPage { app: win }
                     RunningPage { app: win }
                     ResultsPage { app: win }
-                    SettingsPage { app: win }
+                    SettingsPage { id: settingsPage; app: win }
                     AboutPage { app: win }
                 }
             }

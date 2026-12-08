@@ -185,7 +185,7 @@ def test_every_sample_test_builds_both_reports(tmp_path, monkeypatch):
 
     monkeypatch.setenv("RESOLVENT_HOME", str(tmp_path))
     made = sampledata.write()
-    assert len(made) == 6
+    assert len(made) == 7       # six Standard and Quick tests, and one Custom
     for run_id in made:
         data = json.loads((tmp_path / "reports" / "runs" / run_id / "summary.json").read_text(encoding="utf-8"))
         page = report.html_report(data)

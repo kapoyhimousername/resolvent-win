@@ -10,102 +10,152 @@ from __future__ import annotations
 
 import json
 import random
+import zlib
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from resolvent import __version__, analyze, paths, report
 
-RESOLVERS = [
-    ("network", "This network's DNS", "network", "94.140.14.49"),
-    ("cloudflare", "Cloudflare", "public", "1.1.1.1"),
-    ("google", "Google Public DNS", "public", "8.8.8.8"),
-    ("quad9", "Quad9 (9.9.9.9)", "public", "9.9.9.9"),
-    ("adguard", "AdGuard DNS (blocks ads)", "public", "94.140.14.14"),
-    ("cloudflare-families", "Cloudflare for Families (malware)", "public", "1.1.1.2"),
-    ("controld", "Control D free (unfiltered)", "public", "76.76.2.0"),
-    ("dnspod", "Tencent DNSPod", "public", "1.12.12.12"),
+RESOLVERS = [  # id, name, kind, ip, filtering, speed factor, how far its answers point (ms of extra distance)
+    ("network-default", "This network's DNS", "network", "94.140.14.49", "none", 1.00, 0),
+    ("cloudflare", "Cloudflare", "public", "1.1.1.1", "none", 0.86, 0),
+    ("google", "Google Public DNS", "public", "8.8.8.8", "none", 0.92, 0),
+    ("quad9", "Quad9 (9.9.9.9)", "public", "9.9.9.9", "security", 1.05, 6),
+    ("adguard", "AdGuard DNS (blocks ads)", "public", "94.140.14.14", "ads", 0.95, 0),
+    ("cloudflare-security", "Cloudflare for Families (malware)", "public", "1.1.1.2", "security", 0.88, 0),
+    ("controld", "Control D free (unfiltered)", "public", "76.76.2.0", "none", 1.10, 4),
+    ("dnspod", "Tencent DNSPod", "public", "1.12.12.12", "none", 1.45, 38),
 ]
-PROTOCOLS = [("udp", "UDP"), ("doh", "DoH"), ("doh3", "DoH3"), ("dot", "DoT")]
-NETWORK = {"id": "sample-pldt-deco", "name": "PLDT Deco (sample)", "kind": "home"}
+PROTOCOLS = [("udp", "UDP", 18.0), ("doh", "DoH", 23.0), ("doh3", "DoH3", 21.0), ("dot", "DoT", 22.0)]
+PROVIDER = {"key": "pldt", "label": "PLDT", "asn": "9299", "as_name": "PLDT-AS-AP Philippine Long Distance Telephone Company, PH",
+            "shown": "PLDT (AS9299)"}
+NETWORK = {"id": "sample-pldt-deco", "name": "PLDT Deco (sample)", "kind": "home", "ssid": "PLDTHOMEFIBR_Deco_5G",
+           "provider": PROVIDER}
+NAMES = ([f"www.{n}.com" for n in ("facebook", "youtube", "google", "shopee", "lazada", "netflix", "tiktok", "instagram",
+                                    "spotify", "twitch", "discord", "reddit", "wikipedia", "microsoft", "apple", "amazon",
+                                    "steamcommunity", "roblox", "nintendo", "playstation", "x", "linkedin", "zoom", "canva")]
+         + [f"{n}.ph" for n in ("gcash.com", "bdo.com", "bpi.com", "pldthome.com", "smart.com", "globe.com",
+                                 "abs-cbn.com", "gma.network", "inquirer.net", "rappler.com")]
+         + ["discontinued-promo.example.ph"])
+ZONES = ["google.com", "wikipedia.org", "iana.org", "microsoft.com", "amazon.com", "akamai.com"]
+SITES = ["fonts.gstatic.com", "assets.nflxext.com", "shopee.ph"]
 
 
-def _units(rng: random.Random, peak: bool) -> list[dict[str, Any]]:
-    units: list[dict[str, Any]] = []
-    for rid, name, kind, ip in RESOLVERS:
-        for proto, pname in PROTOCOLS:
+def _plan_units() -> list[dict[str, Any]]:
+    units = []
+    for rid, name, kind, ip, filt, _speed, _far in RESOLVERS:
+        for proto, pname, _base in PROTOCOLS:
             if kind == "network" and proto != "udp":
                 continue
-            base = {"udp": 18, "doh": 26, "doh3": 22, "dot": 24}[proto] + (8 if rid == "dnspod" else 0)
-            score = round(base * rng.uniform(0.8, 1.5) * (1.25 if peak else 1.0), 1)
-            failed = rid == "dnspod" and proto == "doh3"
             port = " port 8443" if rid == "controld" and proto == "doh3" else ""
-            # Every field a real test has (the same serializer), so the window and the reports read sample
-            # tests exactly as they read real ones.
-            full = report.unit_dict(analyze.UnitResult(
-                uid=f"{rid}@{ip}/{proto}", label=f"{name} [{pname} {ip}{port}]", resolver_id=rid, name=name,
-                operator=name, kind=kind, filtering="", ecs=None, protocol=proto, ip=ip, host=""))
-            sent = 600
-            success = 0.91 if failed else round(rng.uniform(0.995, 1.0), 4)
-            full.update({
-                "eligible": not failed,
-                "why_not": "reliability too low: 91.0% answered correctly, below 98%" if failed else "",
-                "score": None if failed else score,
-                "score_ci": [None, None] if failed else [round(score * 0.9, 1), round(score * 1.12, 1)],
-                "everyday": None if failed else round(score * 0.92, 1),
-                "everyday_ci": [None, None] if failed else [round(score * 0.84, 1), round(score * 1.02, 1)],
-                "expected": None if failed else round(score * 0.95, 1),
-                "success": success, "success_lo": round(success - 0.004, 4), "sent": sent,
-                "correct": round(sent * success), "failures": sent - round(sent * success),
-                "popular_p50": None if failed else round(score * 0.7, 1),
-                "popular_p90": None if failed else round(score * 1.6, 1),
-            })
-            units.append(full)
-    ranked = sorted((u for u in units if u["eligible"]), key=lambda u: u["score"])
-    best_hi = ranked[0]["score_ci"][1]
-    for i, u in enumerate(ranked, 1):
-        u["rank"] = i
-        u["tied_best"] = u["score_ci"][0] <= best_hi
-    for u in units:
-        u.setdefault("rank", None)
-        u.setdefault("tied_best", False)
+            units.append({"uid": f"{rid}@{ip}/{proto}", "label": f"{name} [{pname} {ip}{port}]", "resolver_id": rid,
+                          "name": name, "operator": name.split(" (")[0].replace(" for Families", ""), "kind": kind,
+                          "filtering": filt, "ecs": None, "protocol": proto, "ip": ip,
+                          "host": "" if proto == "udp" else f"dns.{rid}.example", "family": 4, "optional": False})
     return units
 
 
+def _records(rng: random.Random, t0: float, dur: float, peak: bool, units: list[dict[str, Any]]) -> tuple[list, list]:
+    """Made-up lookups and monitor records in the format the engine writes (raw.jsonl and probes.jsonl)."""
+    info = {r[0]: r for r in RESOLVERS}
+    base = {p: b for p, _n, b in PROTOCOLS}
+    load = 1.22 if peak else 1.0
+    raw: list[dict[str, Any]] = []
+    probes: list[dict[str, Any]] = []
+    jobs = []
+    for u in units:
+        jobs += [(u, "popular", q) for q in NAMES for _ in range(3)]
+        jobs += [(u, "repeat", NAMES[i % 8]) for i in range(30)]
+        jobs += [(u, "uncached", ZONES[i % len(ZONES)]) for i in range(18)]
+        if u["protocol"] != "udp":
+            jobs += [(u, "fresh", NAMES[i]) for i in range(4)]
+        jobs += [(u, "http-dns", s) for s in SITES]
+    rng.shuffle(jobs)
+    step = dur / max(1, len(jobs))
+    for i, (u, kind, q) in enumerate(jobs):
+        t = t0 + i * step
+        r = info[u["resolver_id"]]
+        speed = r[5] * load
+        ms = base[u["protocol"]] * speed * rng.lognormvariate(0, 0.28)
+        broken = u["resolver_id"] == "dnspod" and u["protocol"] == "doh3" and rng.random() < 0.12
+        rec = {"t": round(t, 3), "round": 0, "unit": u["uid"], "kind": kind, "q": q, "qt": "A", "set": "global",
+               "zone": "", "ok": True, "ms": round(ms, 2), "outcome": "answer", "ans": [], "ttl": 60}
+        if kind == "repeat":
+            rec["ms"] = round(ms * 0.45, 2)
+        if kind == "fresh":
+            rec["ms"] = round(ms * 2.6 + 18, 2)
+        if kind == "uncached":
+            rec.update(q=f"rv-{rng.getrandbits(40):010x}.{q}", zone=q, outcome="nxdomain", ms=round(ms * 3.1 + 25, 2))
+        if kind in ("popular", "repeat", "fresh", "http-dns"):
+            if q.startswith("discontinued"):
+                rec.update(outcome="nxdomain")
+            else:
+                far = r[6]
+                rec["ans"] = [f"203.0.113.{(zlib.crc32(q.encode()) % 50) + (100 if far > 20 else 0)}"]
+        if broken:
+            rec.update(ok=False, ms=None, outcome="timeout", ans=[])
+        raw.append(rec)
+    # the router ping every second, with a few slow moments
+    for k in range(int(dur)):
+        slow = rng.random() < 0.006
+        probes.append({"type": "ping", "t": round(t0 + k, 3), "ms": round(rng.uniform(70, 140) if slow else rng.uniform(2, 4.5), 2)})
+    for n in range(50):
+        probes.append({"type": "connect", "ip": f"203.0.113.{n}", "ms": round(rng.uniform(5, 9), 2)})
+        probes.append({"type": "connect", "ip": f"203.0.113.{n + 100}", "ms": round(rng.uniform(42, 60), 2)})
+    for u in units:
+        for s in SITES:
+            ip = f"203.0.113.{(zlib.crc32(s.encode()) % 50) + (100 if info[u['resolver_id']][6] > 20 else 0)}"
+            probes.append({"type": "http", "host": s, "ip": ip, "unit": u["uid"], "ms": round(rng.uniform(30, 45) + (60 if "100" in ip else 0), 1),
+                           "status": 200})
+    probes.append({"type": "event", "t": t0 + dur * 0.4, "what": "Pausing Tencent DNSPod [DoH3 1.12.12.12]",
+                   "detail": "At least 3 errors in 30 s. Paused for 60 s (possible rate limiting).", "level": "warn"})
+    return raw, probes
+
+
 def write(count: int = 6) -> list[str]:
-    """Write `count` sample runs (Standard at peak and off-peak over three days, plus one Quick)."""
+    """Write sample tests: Standard at peak and off-peak over three days, then one Quick, then one Custom
+    (count + 1 tests in all when count >= 6). Each goes through the real analysis, so the window reads every
+    field a real test has."""
+    from resolvent import config
+
+    cfg = config.load()
     root = paths.reports_dir() / "runs"
     rng = random.Random(7)
     start = datetime(2026, 12, 1, 20, 15)
     made = []
-    for i in range(count):
-        when = start + timedelta(days=i // 2, hours=0 if i % 2 == 0 else -9)
-        peak = i % 2 == 0
-        profile = "quick" if i == count - 1 else "standard"
+    units = _plan_units()
+    plan_profiles = ["standard"] * (count - 1) + ["quick"] + (["custom"] if count >= 6 else [])
+    prev_finished = None
+    whens = [start + timedelta(days=2, hours=1, minutes=30) if p == "custom"
+             else start + timedelta(days=i // 2, hours=0 if i % 2 == 0 else -9) for i, p in enumerate(plan_profiles)]
+    for when, profile in sorted(zip(whens, plan_profiles, strict=True)):
+        peak = when.hour >= 19
         run_id = f"sample-{when:%Y%m%d-%H%M}-{profile}"
         d = Path(root, run_id)
         d.mkdir(parents=True, exist_ok=True)
-        units = _units(rng, peak)
-        best = next(u for u in units if u["rank"] == 1)
-        summary = {
-            "analyzed_by": __version__, "format": 2, "run_id": run_id, "started": when.timestamp(),
-            "finished": when.timestamp() + 660, "stop_reason": "", "profile": profile,
-            "profile_title": profile.title(), "time_of_day": "peak" if peak else "off-peak", "network": NETWORK,
-            "mode": "home",
-            "local": {"ping_available": True, "ping_usual_ms": 3.0, "spikes": rng.randint(0, 4), "unstable": False},
-            "units": units,
-            "headline": [f"Made-up sample results for checking the window. Best single server: {best['label']}, "
-                         f"score {best['score']} ms per everyday lookup."],
-            "devices": [{"device_id": "windows-pc", "name": "This PC (Windows DNS settings)",
-                         "verdict": f"Use: {best['label']}",
-                         "lines": [f"primary: {best['label']}, score {best['score']} ms (tied with the best)",
-                                   "secondary: Google Public DNS [UDP 8.8.8.8], from a different company"],
-                         "same_company": {"company": best["name"], "verdict": f"Use: {best['label']} + a second address",
-                                          "lines": [f"primary: {best['label']}", "secondary: the same company's second address"]}}],
-            "events": [], "skipped": [], "checks": {},
-        }
-        (d / "run.json").write_text(json.dumps({"run_id": run_id, "sample": True}), encoding="utf-8")
-        (d / "summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
+        t0 = when.timestamp()
+        dur = 300.0 if profile == "quick" else 660.0
+        raw, probes = _records(rng, t0, dur, peak, units)
+        previous = None
+        if prev_finished is not None and prev_finished < t0:
+            gap = round((t0 - prev_finished) / 60.0, 1)
+            previous = {"run_id": made[-1], "finished": prev_finished, "gap_minutes": gap, "warm": gap < 360}
+        meta = {"format": 2, "version": __version__, "sample": True, "profile": profile,
+                "profile_title": {"standard": "Standard", "quick": "Quick", "custom": "Custom"}[profile],
+                "choices": {"protocols": ["udp", "doh", "doh3", "dot"], "family": "ipv4", "budget": "household"},
+                "time_of_day": "peak" if peak else "off-peak", "network": NETWORK, "mode": "windows",
+                "previous_on_network": previous, "analysis": cfg.analysis,
+                "plan": {"units": units, "skipped": [], "steered_sets": ["global"]},
+                "result": {"started": t0, "finished": t0 + dur, "stop_reason": "",
+                           "disturbed": [[t0 + dur * 0.7, t0 + dur * 0.7 + 4, "the app was paused for 2300 ms (busy PC or sleep)"]],
+                           "unit_status": {}},
+                "checks": {}}
+        (d / "run.json").write_text(json.dumps(meta), encoding="utf-8")
+        (d / "raw.jsonl").write_text("\n".join(json.dumps(r) for r in raw) + "\n", encoding="utf-8")
+        (d / "probes.jsonl").write_text("\n".join(json.dumps(p) for p in probes) + "\n", encoding="utf-8")
+        report.write_all(d, analyze.analyze(d), cfg)     # marked as made up in the headline (meta "sample")
+        prev_finished = t0 + dur
         made.append(run_id)
     return made
 

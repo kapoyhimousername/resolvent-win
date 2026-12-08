@@ -81,3 +81,33 @@ def test_lines_become_endpoints_and_back():
                    {"protocol": "doh", "ips": [], "host": "dns.quad9.net", "path": "/dns-query"}]
     back = A.from_endpoints(eps)
     assert A.to_endpoints(A.parse_text(back)) == eps
+
+
+def test_fixed_addresses_for_server_names():
+    rows = A.parse_pins("dns.quad9.net 9.9.9.9, 149.112.112.112\n9.9.9.9 dns.quad9.net\nother.example 1.2.3.4\n"
+                        "dns.quad9.net 9.9.9.10\nbad.example nope", ["dns.quad9.net"])
+    assert rows[0]["ips"] == ["9.9.9.9", "149.112.112.112"] and not rows[0]["error"]
+    assert "Start with the server's name" in rows[1]["error"]
+    assert "not used" in rows[2]["note"]
+    assert "already has a line" in rows[3]["error"] and "not an IP" in rows[4]["error"]
+    eps = A.to_endpoints(A.parse_text("tls://dns.quad9.net"), A.parse_pins("dns.quad9.net 9.9.9.9"))
+    assert eps == [{"protocol": "dot", "ips": ["9.9.9.9"], "host": "dns.quad9.net"}]
+
+
+def test_every_built_in_resolver_opens_and_saves_unchanged():
+    """Copying a built-in resolver into the editor and saving it keeps every endpoint as it was."""
+    from resolvent.config import load_defaults
+
+    cfg = load_defaults()
+    for r in cfg.resolvers + cfg.hidden:
+        eps = [{"protocol": e.protocol, "ips": list(e.ips), **({"host": e.host} if e.host else {}),
+                **({"port": e.port} if e.port else {}), **({"path": e.path} if e.protocol in ("doh", "doh3") else {})}
+               for e in r.endpoints]
+        if r.kind == "network":       # this network's DNS: its addresses come from Windows, it cannot be copied
+            continue
+        lines, pins = A.from_endpoints(eps), A.pins_from_endpoints(eps)
+        parsed = A.parse_text(lines)
+        assert not [x.error for x in parsed if x.error], (r.id, lines)
+        back = A.to_endpoints(parsed, A.parse_pins(pins))
+        key = lambda e: (e["protocol"], e.get("host", ""), e.get("port", 0), e.get("path", ""))  # noqa: E731
+        assert {key(e): sorted(e["ips"]) for e in back} == {key(e): sorted(e["ips"]) for e in eps}, r.id

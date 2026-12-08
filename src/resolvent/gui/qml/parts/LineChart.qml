@@ -1,0 +1,146 @@
+// A line chart on one axis: up to four series of (seconds from the start, milliseconds), shaded windows for
+// moments set aside, a crosshair with the values at the pointer, and the series named in a legend.
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+ColumnLayout {
+    id: lc
+    property var series: []           // [{name, color, points: [[x, y]]}]
+    property var bands: []            // [[x0, x1]] shaded (set aside)
+    property string unit: "ms"
+    property var xNames: []           // when given, x is a position (0, 1, 2...) and these name the positions
+    property real chartHeight: 180 * theme.text
+    property real xMax: {
+        var m = 1
+        series.forEach(function (s) { s.points.forEach(function (p) { if (p[0] > m) m = p[0] }) })
+        return m
+    }
+    property real yMax: {
+        var m = 1
+        series.forEach(function (s) { s.points.forEach(function (p) { if (p[1] != null && p[1] > m) m = p[1] }) })
+        return niceMax(m)
+    }
+    property real hoverX: -1          // the x under the pointer (a point of the first series), or -1
+    // A series' value at x: the point at that x, or none (a series can miss a bucket).
+    function at(s, x) { for (var i = 0; i < s.points.length; ++i) if (Math.abs(s.points[i][0] - x) < 0.5) return s.points[i][1]; return null }
+    function niceMax(v) { var e = Math.pow(10, Math.floor(Math.log(v) / Math.LN10)); var f = v / e
+                          return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * e }
+    function mins(x) { return xNames.length ? (xNames[Math.round(x)] || "") : Math.round(x / 60) + " min" }
+    spacing: 6
+    Layout.fillWidth: true
+    Flow {
+        visible: lc.series.length > 1
+        Layout.fillWidth: true
+        spacing: 14
+        Repeater {
+            model: lc.series
+            // A long name wraps instead of running out of a narrow window.
+            delegate: Row {
+                required property var modelData
+                spacing: 6
+                Rectangle { width: 14; height: 3; radius: 1.5; color: modelData.color; anchors.verticalCenter: parent.verticalCenter }
+                Text { text: modelData.name; color: theme.c.tx2; font.pixelSize: Math.round(11 * theme.text)
+                       width: Math.min(implicitWidth, Math.max(40, lc.width - 20)); wrapMode: Text.Wrap }
+            }
+        }
+    }
+    Item {
+        id: plot
+        Layout.fillWidth: true
+        Layout.preferredHeight: lc.chartHeight
+        readonly property real padL: Math.ceil(44 * theme.text)
+        readonly property real padB: Math.ceil(20 * theme.text)
+        readonly property real w: Math.max(10, width - padL - 8)
+        readonly property real h: Math.max(10, height - padB - 6)
+        function px(x) { return padL + w * x / lc.xMax }
+        function py(y) { return 6 + h - h * y / lc.yMax }
+        Canvas {
+            id: cvs
+            anchors.fill: parent
+            Accessible.ignored: true
+            onWidthChanged: requestPaint(); onHeightChanged: requestPaint()
+            Connections { target: lc; function onSeriesChanged() { cvs.requestPaint() } function onHoverXChanged() { cvs.requestPaint() } }
+            Connections { target: theme; function onChanged() { cvs.requestPaint() } }
+            onPaint: {
+                var ctx = getContext("2d"); ctx.reset()
+                // set-aside windows
+                var amb = Qt.color(theme.c.amb)
+                ctx.fillStyle = Qt.rgba(amb.r, amb.g, amb.b, 0.16)
+                lc.bands.forEach(function (b) { var x0 = plot.px(b[0]), x1 = plot.px(b[1]); ctx.fillRect(x0, 6, Math.max(2, x1 - x0), plot.h) })
+                // grid: four lines, recessive
+                ctx.strokeStyle = theme.c.stroke; ctx.lineWidth = 1
+                for (var g = 0; g <= 4; ++g) { var gy = Math.round(plot.py(lc.yMax * g / 4)) + 0.5
+                                               ctx.beginPath(); ctx.moveTo(plot.padL, gy); ctx.lineTo(plot.padL + plot.w, gy); ctx.stroke() }
+                // lines
+                ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.lineCap = "round"
+                lc.series.forEach(function (s) {
+                    ctx.strokeStyle = s.color; ctx.beginPath()
+                    var started = false
+                    s.points.forEach(function (p) {
+                        if (p[1] == null) { started = false; return }
+                        if (!started) { ctx.moveTo(plot.px(p[0]), plot.py(p[1])); started = true } else ctx.lineTo(plot.px(p[0]), plot.py(p[1]))
+                    })
+                    ctx.stroke()
+                    if (lc.xNames.length) s.points.forEach(function (p) { if (p[1] == null) return
+                        ctx.fillStyle = s.color; ctx.beginPath(); ctx.arc(plot.px(p[0]), plot.py(p[1]), 4, 0, 2 * Math.PI); ctx.fill() })
+                })
+                // crosshair
+                if (lc.hoverX >= 0) {
+                    var hx = Math.round(plot.px(lc.hoverX)) + 0.5
+                    ctx.strokeStyle = theme.c.tx3; ctx.lineWidth = 1
+                    ctx.beginPath(); ctx.moveTo(hx, 6); ctx.lineTo(hx, 6 + plot.h); ctx.stroke()
+                    lc.series.forEach(function (s) { var v = lc.at(s, lc.hoverX); if (v == null) return
+                        ctx.fillStyle = theme.c.solid; ctx.beginPath(); ctx.arc(hx, plot.py(v), 5, 0, 2 * Math.PI); ctx.fill()
+                        ctx.fillStyle = s.color; ctx.beginPath(); ctx.arc(hx, plot.py(v), 3.5, 0, 2 * Math.PI); ctx.fill() })
+                }
+            }
+        }
+        // axis labels
+        Repeater {
+            model: 5
+            delegate: Text { required property int index
+                             x: 0; width: plot.padL - 6; horizontalAlignment: Text.AlignRight
+                             y: plot.py(lc.yMax * index / 4) - height / 2
+                             text: Math.round(lc.yMax * index / 4) + (index === 4 ? " " + lc.unit : "")
+                             color: theme.c.tx3; font.pixelSize: Math.round(10 * theme.text) }
+        }
+        Text { x: plot.padL; y: plot.height - height; text: lc.xNames.length ? lc.xNames[0] : "0"; color: theme.c.tx3; font.pixelSize: Math.round(10 * theme.text) }
+        Text { x: plot.padL + plot.w - width; y: plot.height - height; text: lc.mins(lc.xMax); color: theme.c.tx3; font.pixelSize: Math.round(10 * theme.text) }
+        MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+            onExited: lc.hoverX = -1
+            onPositionChanged: function (m) {
+                if (!lc.series.length || !lc.series[0].points.length) return
+                var pts = lc.series[0].points, best = 0, bd = 1e9
+                for (var i = 0; i < pts.length; ++i) { var d = Math.abs(plot.px(pts[i][0]) - m.x); if (d < bd) { bd = d; best = i } }
+                lc.hoverX = pts[best][0]
+            }
+        }
+        Rectangle {
+            visible: lc.hoverX >= 0
+            readonly property real anchorX: visible ? plot.px(lc.hoverX) : 0
+            x: anchorX + 12 + width > plot.width ? anchorX - 12 - width : anchorX + 12
+            y: 8
+            width: tipCol.implicitWidth + 16; height: tipCol.implicitHeight + 12
+            radius: 6; color: theme.c.solid; border.color: theme.c.stroke2
+            Column {
+                id: tipCol
+                x: 8; y: 6; spacing: 2
+                Text { text: lc.hoverX >= 0 ? (lc.xNames.length ? lc.mins(lc.hoverX) : "At " + lc.mins(lc.hoverX)) : ""
+                       color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text) }
+                Repeater {
+                    model: lc.series
+                    delegate: Row {
+                        required property var modelData
+                        spacing: 6
+                        Rectangle { width: 8; height: 8; radius: 4; color: modelData.color; anchors.verticalCenter: parent.verticalCenter }
+                        Text { color: theme.c.tx; font.pixelSize: Math.round(11 * theme.text)
+                               text: modelData.name + ": " + (lc.at(modelData, lc.hoverX) != null ? lc.at(modelData, lc.hoverX).toFixed(1) + " " + lc.unit : "no data") }
+                    }
+                }
+            }
+        }
+    }
+}
