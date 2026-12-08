@@ -34,7 +34,7 @@ Last checked: 6 December 2026, during Stage 1. The engine's share of each "In pr
 | R15 | All text follows the writing style rules in the plan (complete sentences, no LLM patterns) | 1, 2 | Built, waiting for your check |
 | R16 | No text overflow at any size. Automated layout checks at 100% to 200% scaling and many window widths (the mockup's DoH3 chip fault) | 2 | Built, waiting for your check |
 | R17 | Presentable in every Snap Layout zone and at any size the user drags to. Minimum 480 x 400 (approved 7 December 2026, was 640 x 560), collapsing sidebar, remembered position | 2 | Built, waiting for your check |
-| R18 | Better than the old Ultimate DNS Bench, UDB Enterprise Architect, and Resolvent 1.2.0 combined, with every flaw found in the review fixed | 1, 2 | In progress |
+| R18 | Better than the old Ultimate DNS Bench, UDB Enterprise Architect, and Resolvent 1.2.0 combined, with every flaw found in the review fixed | 1, 2 | Built, waiting for your check |
 
 ## Identity, icon, and brand
 
@@ -72,8 +72,8 @@ Last checked: 6 December 2026, during Stage 1. The engine's share of each "In pr
 | R41 | Windows-like UDP behavior: one retry after 1 second, failure at 5 seconds | 1 | Done |
 | R42 | Router ping baseline, Wi-Fi readings, and background traffic monitor. Spikes are set aside for every resolver | 1 | Done |
 | R43 | Score in milliseconds with 95% ranges. Overlapping ranges are ties. Failures cost time | 1 | Done |
-| R44 | Device cards for routers, iPhone, Android, and Windows, with "different companies" and "same company" choices | 1, 2 | In progress |
-| R45 | Test lengths Quick 5, Standard 15, Thorough 30, Overnight 8 hourly runs. A change needs 4 Standard runs: 2 peak, 2 off-peak, 2 days | 1, 2 | In progress |
+| R44 | Device cards for routers, iPhone, Android, and Windows, with "different companies" and "same company" choices | 1, 2 | Built, waiting for your check |
+| R45 | Test lengths Quick 5, Standard 15, Thorough 30, Overnight 8 hourly runs, plus Custom (set in Settings, compared but not counted in Decide). A change needs 4 Standard runs: 2 peak, 2 off-peak, 2 days | 1, 2 | Built, waiting for your check |
 | R46 | Engine and window run as separate processes of one exe. No PowerShell or cmd windows | 0, 1 | In progress |
 
 ## Installer, signing, and delivery
