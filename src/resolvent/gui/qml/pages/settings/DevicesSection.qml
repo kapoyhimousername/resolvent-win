@@ -102,13 +102,13 @@ ColumnLayout {
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
-            ComboBox {
+            Choice {
                 id: pick
                 Layout.fillWidth: true
                 model: sec.d ? sec.specs.filter(function (s) { return sec.d.protocols.indexOf(s.protocol) >= 0 && (sec.d.current || []).indexOf(s.spec) < 0 }) : []
                 textRole: "label"
-                font.pixelSize: Math.round(13 * theme.text)
                 Accessible.name: "A server the device uses"
+                tip: "The servers in the resolver list that this device can use"
                 displayText: currentIndex < 0 ? "Pick a server it uses" : currentText
             }
             Btn { text: "Add"; enabled: pick.currentIndex >= 0 && !!sec.d && (sec.d.current || []).length < sec.d.slots
