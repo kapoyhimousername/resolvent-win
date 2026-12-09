@@ -239,3 +239,24 @@ def test_rereview_router_delays_count_merged_windows_and_unmeasured_tests_do_not
              _run(5, False, [_dev([], "none")])]
     d = decide._device_decisions(runs)[0]
     assert d["entered"] and d["runs"] == 4 and d["changes"] == 3 and d["outcome"] == "change", d
+
+
+def test_methodology_noticeable_difference_and_automatic_dns_verdict():
+    from types import SimpleNamespace as NS
+
+    from resolvent.analyze import notice_margin
+    from resolvent.recommend import _clearly_better
+    # 3 ms, or 5% of the score when that is more
+    assert notice_margin(20.0, 3.0) == 3.0 and abs(notice_margin(120.0, 3.0) - 6.0) < 1e-9
+    a = NS(score=20.0, score_ci=(19.5, 20.5))
+    b = NS(score=22.0, score_ci=(21.5, 22.5))           # 2 ms slower, beyond both 95% ranges
+    assert not _clearly_better(a, b, 3.0) and _clearly_better(a, b, 0.0)
+    # Automatic DNS tied with the fastest in every test: no change, and the reason is speed makes none
+    def s(i, peak):
+        return {"run_id": f"r{i}", "started": 1_700_000_000 + i * 90_000, "time_of_day": "peak" if peak else "off-peak",
+                "profile": "standard", "network": {"id": "n1", "name": "Home"},
+                "units": [{"uid": "auto", "label": "Automatic DNS", "kind": "network", "eligible": True, "tied_best": True, "score": 20.0},
+                          {"uid": "cf", "label": "Cloudflare", "kind": "public", "eligible": True, "tied_best": True, "score": 19.0}]}
+    dec = decide.decision([s(i, i % 2 == 0) for i in range(4)])
+    net = dec[0] if isinstance(dec, list) else dec["networks"][0]
+    assert "no noticeable difference" in net["verdict"], net["verdict"]

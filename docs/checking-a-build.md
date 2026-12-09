@@ -48,7 +48,7 @@ A good result:
 - The log names the network, lists any security software it found, and shows a progress line every 10 seconds.
 - After the DNS queries, the log shows two short phases: checking how near the answers are, and looking up network owners.
 - The result ends with `"ok": true`, `"code": 0`, and `"ranked"` above 0.
-- A line starting with `The fastest server is` names the fastest server, and the line after it ends with `tied with it, because their 95% ranges overlap.` when other servers are tied with it.
+- A line starting with `The fastest server is` names the fastest server, and the line after it ends with `tied with it, because the difference is within the 95% range or too small to notice.` when other servers are tied with it.
 
 Other results:
 

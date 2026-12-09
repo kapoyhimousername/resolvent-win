@@ -177,14 +177,15 @@ ColumnLayout {
             columns: sec.twoCols ? 2 : 1
             columnSpacing: 20; rowSpacing: 12
             Repeater {
-                model: sec.st ? ["popular_weight", "reliability_floor", "failure_cost_ms", "min_samples"] : []
+                model: sec.st ? ["notice_ms", "popular_weight", "answer_weight", "reliability_floor", "failure_cost_ms", "min_samples"] : []
                 delegate: NumField {
                     id: sf
                     required property var modelData
                     readonly property var r: sec.st.analysis_ranges[modelData]
                     label: r[2]; from: r[0]; to: r[1]
-                    decimals: modelData === "min_samples" ? 0 : modelData === "failure_cost_ms" ? 0 : modelData === "reliability_floor" ? 3 : 2
-                    unit: modelData === "failure_cost_ms" ? "ms" : ""
+                    decimals: modelData === "min_samples" ? 0 : modelData === "failure_cost_ms" ? 0 : modelData === "reliability_floor" ? 3
+                              : modelData === "notice_ms" ? 1 : 2
+                    unit: modelData === "failure_cost_ms" || modelData === "notice_ms" ? "ms" : ""
                     value: sec.scoring[modelData] || 0
                     guide: sec.st.guide ? sec.st.guide[modelData] : null
                     approved: String(sec.st.analysis_defaults[modelData])

@@ -30,6 +30,7 @@ def unit_dict(u: UnitResult) -> dict[str, Any]:
         "rank": u.rank, "tied_best": u.tied_best, "baseline": u.baseline, "reference": u.reference,
         "score": _r(u.score), "score_ci": [_r(u.score_ci[0]), _r(u.score_ci[1])],
         "expected": _r(u.expected), "fail_cost": _r(u.fail_cost), "answer_excess": _r(u.answer_excess),
+        "answer_cost": _r(u.answer_cost),
         "answer_far": _r(u.answer_far, 3), "answer_domains": u.answer_domains,
         "everyday": _r(u.everyday), "everyday_ci": [_r(u.everyday_ci[0]), _r(u.everyday_ci[1])],
         "popular_p50": _r(u.p("popular", 50)), "popular_p90": _r(u.p("popular", 90)),
@@ -50,7 +51,7 @@ def unit_dict(u: UnitResult) -> dict[str, Any]:
 
 
 # Raised when the summary's wording or fields change, so saved tests are written again on opening.
-SUMMARY_FORMAT = 4
+SUMMARY_FORMAT = 5
 
 
 def judged_with(scoring: dict[str, Any], cfg: Config | None) -> str:
@@ -239,7 +240,8 @@ def text_summary(summary: dict[str, Any]) -> str:
         lines += ["", f"{d['name']}: {d['verdict']}"] + [f"  {x}" for x in d["lines"]]
     lines += ["", "Score: the average lookup time in milliseconds, plus a cost for failed lookups and for answers that "
               "send you to a more distant website server. Lower is better. Median: the typical lookup time. "
-              "'=' marks servers tied with the fastest, because their 95% ranges overlap.", "", footer(summary)]
+              "'=' marks servers tied with the fastest, because the difference is within the 95% range or too small to notice.", "",
+              footer(summary)]
     return "\n".join(lines) + "\n"
 
 

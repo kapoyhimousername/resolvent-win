@@ -193,3 +193,22 @@ Last checked: 6 December 2026, during Stage 1. The engine's share of each "In pr
 - Windows CI after both reviews: the UI test labels follow the reworded window, the Custom test note on the Test page stacks under its button at 480x400 with 225% text, and the Decide and running tiles keep one height per row. Run 48259669372 on 6939aae passed: Linux tests, the installed-app UI test, a real Quick test (20 servers ranked), and the layout check at 8 scale and text settings with no problems and nothing shortened.
 - Terminology answer: results say "DNS provider", not "company" (a nonprofit such as Quad9 or an internet provider is not a company in the usual sense, and "provider" alone is confused with the internet provider).
 - Stage 2 status: all items above are done. Stage 3 (signing and release) has not started.
+
+### Stage 2, request of 9 December 2026 (evening): motion and real-use methodology
+
+- Motion ("living glass"), all following the Motion setting (Follow Windows, Full, Reduced) in Appearance and files, with the moving loops stopped by Battery Saver:
+  - Pages slide in from their side of the sidebar out of a light blur with a slight overshoot. Settings sections and the One test, Compare and Decide views slide sideways (`parts/Swap.qml`).
+  - Cards cascade in from the top down whenever a page or section comes into view, and cards below the fold enter when scrolled into view. Their motifs drift against the scroll (parallax).
+  - A slow light field of the brand colors lies behind the glass, so the glass has something to show through. It leans away from the pointer and moves to a new spot for each page. Card fills were made more translucent to let it through.
+  - The glass catches a highlight where the pointer is, and its lit rim turns toward it.
+  - The feature card has an expressive outline (two opposite corners rounder), and the Results feature card shows up to 2 stacked sheets for the counted tests behind it.
+  - Buttons, switches and the sidebar pill are capsules. Buttons and choice chips are glass, press in and spring back with a bounce, and send out an echo ring from the press point. "Copy table" confirms with a popping check mark. A chip's check mark pops in.
+  - The sidebar pill and the switch thumbs travel like a liquid drop (the leading edge first). Sidebar icons wiggle on hover and hop when chosen.
+  - The running page's 4 tiles are live tiles that flip now and then to a second number (share done, share answered, share of time counted, fastest server so far), pausing under the pointer.
+  - Test length tiles tilt toward the press point. A number field shakes when its value becomes invalid. The window frosts behind dialogs.
+  - Tooltips wrap at about 320 px (at 100% text), and pop in.
+- Methodology checked against Windows DNS client behavior (1 s before the next server, Microsoft KB 2834226) and published measurements (Hounsel et al., WWW 2020: lookup time alone does not decide page load time). Changes:
+  - A difference smaller than 3 ms, or 5% of the fastest score, is too small to notice: such servers are tied with the fastest, and no change of servers (single or all-at-once devices) is suggested for a smaller gain. Setting: Smallest noticeable difference.
+  - An answer pointing to a farther website copy counts 3 times its extra connect time (a page fetch makes at least 3 round trips to it). Setting: Weight of answer distance.
+  - When Automatic DNS is among the servers tied with the fastest in 3 of every 4 tests, Decide says a change would make no noticeable difference in speed.
+  - The manual explains how the score relates to real use. Kept as they were, with the reasons in the manual: 80/20 common and uncached weights, 1,000 ms failure cost, tail capped at the slowest 1%, 4 tests (2 peak, 2 off-peak, 2 days), 3 of every 4.

@@ -21,7 +21,7 @@ Card {
     property var ranked: []
     property var base: null           // this network's DNS (the baseline), when it was ranked
     property bool baseUnranked: false // Automatic DNS was tested but failed the reliability checks
-    // Automatic DNS tied with the fastest: their 95% ranges overlap, so the difference may not be real
+    // Automatic DNS tied with the fastest: the 95% ranges overlap or the difference is too small to notice
     readonly property bool baseTied: !!base && !!best && base.uid !== best.uid && !!base.tied_best
     property var dec: null            // Decide's entry for this network, or null
     property var current: null        // the test in the list (path, run_id)
@@ -119,7 +119,7 @@ Card {
             }
         }
         Para { visible: hc.baseTied; small: true
-               text: "Automatic DNS was tied with the fastest in this test. Their 95% ranges overlap, so this test cannot tell them apart." }
+               text: "Automatic DNS was tied with the fastest in this test. The difference is within the 95% range or too small to notice, so a change would not be felt." }
         Para { visible: !!hc.best && !hc.base; small: true
                text: hc.baseUnranked ? "Automatic DNS was in this test but failed the reliability checks, so it is listed under Not ranked and the scores are not compared with it."
                                      : "Automatic DNS was not in this test, so these scores cannot be compared with the DNS this network uses now. Include it in the next test." }

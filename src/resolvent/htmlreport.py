@@ -171,8 +171,8 @@ def html_report(summary: dict[str, Any], decision: dict[str, Any] | None = None)
             delta = (f'<p class="delta {"" if tied else "good" if d < 0 else "warn"}">{abs(d):.0f} ms {"faster" if d < 0 else "slower"} per lookup '
                      f'than Automatic DNS ({pct:.0f}%)</p>')
             if tied:
-                delta += ("<p class=small>Automatic DNS was tied with the fastest in this test. Their 95% ranges overlap, so "
-                          "this test cannot tell them apart.</p>")
+                delta += ("<p class=small>Automatic DNS was tied with the fastest in this test. The difference is within the "
+                          "95% range or too small to notice, so a change would not be felt.</p>")
         elif not base and autos:
             delta = ("<p class=small>Automatic DNS was in this test but failed the reliability checks, so it is listed under "
                      "Not ranked and the scores are not compared with it.</p>")
@@ -229,7 +229,7 @@ def html_report(summary: dict[str, Any], decision: dict[str, Any] | None = None)
                '<p class=small>The score is the average lookup time in milliseconds, plus a cost for failed lookups and for answers '
                'that send you to a more distant website server. Lower is better. The shaded bar is the 95% range, the vertical mark '
                'is the score, and the thin line marks Automatic DNS. Servers in bold are tied with the fastest, because their 95% '
-               'ranges overlap.</p>'
+               'ranges overlap or they are less than 3 ms or 5% slower, which is too small to notice.</p>'
                f'<div class=filters><button type=button data-p="" class=on>All</button>{filt}</div>'
                f'<table class=rank><thead><tr><th>#</th><th>Server</th><th>95% range</th><th>Score</th></tr></thead><tbody>{rows}</tbody></table></section>') if ranked else ""
     # ---- details per address
@@ -245,7 +245,7 @@ def html_report(summary: dict[str, Any], decision: dict[str, Any] | None = None)
         avg = u.get("expected") if u.get("expected") is not None else u.get("everyday")
         items = [("Score", f'{_ms(u.get("score"))} (95% range {_ms(u["score_ci"][0])} to {_ms(u["score_ci"][1])})' if u.get("score") is not None else (u.get("why_not") or "Not ranked")),
                  ("Average lookup", _ms(avg)), ("Failed lookup cost", _ms(u.get("fail_cost"))),
-                 ("Distant answer cost", _ms(u.get("answer_excess"))),
+                 ("Distant answer cost", _ms(u.get("answer_cost") if u.get("answer_cost") is not None else u.get("answer_excess"))),
                  ("Common domains: median, slowest 10%, slowest 1%", f'{_ms(u.get("popular_p50"))}, {_ms(u.get("popular_p90"))}, {_ms(u.get("popular_p99"))}'),
                  ("Cached lookups", _ms(u.get("cached_p50"))), ("Uncached domains", _ms(u.get("uncached_p50"))),
                  ("First lookup on a new connection", _ms(u.get("fresh_p50"))),

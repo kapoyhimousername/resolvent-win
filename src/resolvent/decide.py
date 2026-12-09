@@ -414,6 +414,12 @@ def decision(summaries: list[dict[str, Any]]) -> list[dict[str, Any]]:
         name = (runs[-1].get("network") or {}).get("name", nid)
         if not ready:
             verdict = "No recommendation yet. Tests still needed: " + ", ".join(need) + "."
+        elif any(p.get("kind") == "network" for p in picks):
+            # The DNS the router hands out keeps up with the fastest: a change would not be felt. Speed is
+            # then no reason to change, and the user can decide on other grounds.
+            verdict = ("Automatic DNS, the DNS your router gives devices, was tied with the fastest in at least 3 of "
+                       "every 4 tests, so a change would make no noticeable difference in speed. Change only for "
+                       "another reason, such as filtering or encrypted DNS.")
         elif picks:
             names = [p["label"] for p in picks[:3]]
             listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + (", and " if len(names) > 2 else " and ") + names[-1]

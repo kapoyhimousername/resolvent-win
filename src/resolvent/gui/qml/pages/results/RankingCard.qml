@@ -34,7 +34,7 @@ Card {
     Layout.fillWidth: true
     Heading { eyebrow: "Ranking"; title: "Score by server"
               helpTitle: "How is the score calculated?"
-              helpBody: "The score is the average lookup time in milliseconds, plus a cost for failed lookups and for answers that send you to a more distant website server. Lower is better.\n\nThe shaded bar is the 95% range and the vertical mark is the score. Servers in bold are tied with the fastest, because their 95% ranges overlap, so this test cannot tell them apart. The thin line marks Automatic DNS. Select a row to see the parts of its score." }
+              helpBody: "The score is the average lookup time in milliseconds, plus a cost for failed lookups and for answers that send you to a more distant website server. Lower is better.\n\nThe shaded bar is the 95% range and the vertical mark is the score. Servers in bold are tied with the fastest when their 95% ranges overlap (this test cannot tell them apart) or when they are less than 3 ms or 5% slower (too small to notice in use). The thin line marks Automatic DNS. Select a row to see the parts of its score." }
     Flow {
         Layout.fillWidth: true; spacing: 12
         Seg { current: rc.proto; onPicked: function (id) { rc.proto = id }

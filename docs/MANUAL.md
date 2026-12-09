@@ -20,7 +20,7 @@ A few words have one meaning each in the app and in this manual:
 | Cached lookup, uncached lookup | A cached lookup is answered from the resolver's memory of a recent answer. An uncached lookup is for a made-up domain that no cache holds, so the resolver must ask other name servers. |
 | Excluded time | Moments removed from every server's timing alike, because the router was slow, the PC paused, or most servers failed at once. |
 | Router ping | The time your router takes to answer a ping, measured once a second during a test. |
-| 95% range | The range the score most likely falls in. Two servers whose 95% ranges overlap are tied, because the test cannot tell them apart. |
+| 95% range | The range the score most likely falls in. A server whose 95% range overlaps the fastest one's is tied with it, because the test cannot tell them apart. So is a server less than 3 ms or 5% slower, a difference too small to notice. |
 
 ## 1. Install Resolvent
 
@@ -231,9 +231,18 @@ When you entered the servers a device uses now, the verdict says whether to keep
 
 - The average lookup time mixes common domains and uncached domains by the weights in Settings > Limits and scoring (80% and 20% by default), with the slowest 1% of lookups capped so one stall cannot dominate.
 - The failed lookup cost is the share of lookups that failed, times the cost of a failed lookup in Settings (1,000 ms by default, the time Windows waits before it asks the next DNS server).
-- The distant answer cost is the average extra connection time to the website addresses this server gave, compared with the nearest address any server gave for the same domain.
+- The distant answer cost is the average extra connection time to the website addresses this server gave, compared with the nearest address any server gave for the same domain, times the weight of answer distance (3 by default).
 
-In each row, the shaded bar is the 95% range, the vertical mark is the score, and the thin line marks Automatic DNS. Servers in bold are tied with the fastest, because their 95% ranges overlap. Filter by protocol (All, UDP, DoT, DoH, and so on) and sort **By score**, **By name**, or **By protocol**. Select a row to see its details.
+In each row, the shaded bar is the 95% range, the vertical mark is the score, and the thin line marks Automatic DNS. Servers in bold are tied with the fastest: their 95% ranges overlap, or they are less than 3 ms or 5% slower.
+
+**How the score relates to real use.** The score is built to predict what a device feels, not to reward the lowest number:
+
+- Windows and browsers keep recent answers for a while, so the lookups that reach a DNS server are mostly for common domains the server already has cached, with fewer for rare ones. That is why common domains weigh 80%.
+- When a server does not answer, Windows waits 1 second before it asks the next DNS server ([Microsoft: DNS client resolution timeouts](https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/dns-client-resolution-timeouts)). One failure in a hundred therefore costs more than most speed differences between good servers, and the failed lookup cost counts it that way.
+- An answer that points to a farther copy of a website costs extra on every round trip to it, and a page fetch needs at least 3 (connect, encrypt, request), while the lookup happens once. The distant answer cost counts it 3 times.
+- A page waits for only a few lookups in a row, and most run at the same time as other work, so a few milliseconds per lookup are not felt. Servers less than 3 ms or 5% slower than the fastest are tied with it, and no change of servers is suggested for a smaller gain. Published measurements agree that lookup time alone does not decide how fast pages load: Princeton researchers found that encrypted DNS, though slower per lookup, could load pages as fast as unencrypted DNS or faster on good networks ([Hounsel et al., 2020](https://arxiv.org/abs/1907.08089)).
+- A server's speed changes through the day and from day to day, so a recommendation needs 4 tests: 2 at peak hours and 2 off-peak, on at least 2 days.
+- When Automatic DNS keeps up with the fastest, Decide says that a change would make no noticeable difference, so speed is no reason to change. Filter by protocol (All, UDP, DoT, DoH, and so on) and sort **By score**, **By name**, or **By protocol**. Select a row to see its details.
 
 **Details.** For the selected server: its score split into its 3 parts (Average lookup, Failed lookup cost, Distant answer cost) as one bar, then every other number. These are the score with its 95% range, the median, slowest 10%, and slowest 1% lookups of common domains, cached lookups, uncached domains, the first lookup on a new connection, the share answered correctly, failures by kind, lookups blocked by filtering, reconnections, lookups excluded during router delays, distant answers, website response over HTTPS, and any shared cache correction. Times are medians (the middle value) unless they say otherwise.
 
@@ -430,6 +439,8 @@ Under them, select the **Domain lists** to look up (with none selected, the list
 | --- | --- | --- |
 | Weight of common domains (the rest of the score comes from uncached domains) | 0.8 | 0.5 to 1.0 |
 | Minimum share of correct answers | 0.98 | 0.90 to 0.999 |
+| Smallest noticeable difference (also 5% of the score) | 3 ms | 0 to 20 ms |
+| Weight of answer distance | 3 | 1 to 5 |
 | Cost of a failed lookup | 1,000 ms | 100 to 5,000 ms |
 | Minimum lookups to rank | 20 | 10 to 100 |
 
@@ -440,6 +451,8 @@ When you change scoring, each test is scored again with the new values the next 
 ### Appearance and files
 
 The **Theme** card has Automatic, Light, and Dark. Automatic matches the light or dark mode in Windows, and changes when Windows changes. Light and Dark stay fixed. **Open Windows color settings** opens Settings > Personalization > Colors, where light or dark mode and transparency effects are set.
+
+The **Motion** card has **Follow Windows** (the default), **Full**, and **Reduced**. Follow Windows uses the Windows setting Accessibility > Visual effects > Animation effects, and the card says whether it is on. Full keeps every animation, and Reduced keeps only short fades. With Battery Saver on, the moving loops (the radar sweep, the light behind the cards, and the live tiles) stop.
 
 In the **Files and folders** card, **Open results folder** and **Open settings folder** open the folders in section 8.
 

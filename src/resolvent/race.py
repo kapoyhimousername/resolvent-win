@@ -187,12 +187,14 @@ class Race:
         return Diff(list(a), list(b), d, d - 1.96 * se, d + 1.96 * se, len(names))
 
 
-def clearly_better(d: Diff | None, base_expected: float | None) -> bool:
-    """b beats a beyond the uncertainty, by at least 1 ms and 3% of a's expected wait."""
+def clearly_better(d: Diff | None, base_expected: float | None, notice_ms: float = 3.0) -> bool:
+    """b beats a beyond the uncertainty, and by enough to notice: notice_ms, or 5% of a's expected wait if
+    that is more (analyze.notice_margin, the same rule as for one server)."""
+    from resolvent.analyze import notice_margin
+
     if d is None or d.hi >= 0:
         return False
-    need = max(1.0, 0.03 * (base_expected or 0.0))
-    return -d.diff >= need
+    return -d.diff >= notice_margin(base_expected or 0.0, notice_ms)
 
 
 def clearly_worse(d: Diff | None) -> bool:

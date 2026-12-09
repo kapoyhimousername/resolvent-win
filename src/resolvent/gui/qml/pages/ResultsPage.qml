@@ -213,7 +213,7 @@ Item { visible: pg.runs.length === 0 && pg.error === ""; Layout.fillWidth: true;
                     revealKey: pg.revealKey; order: 1
                     Heading { eyebrow: "Summary"; title: "Main results"
                               helpTitle: "How is the score calculated?"
-                              helpBody: "The score is the average lookup time in milliseconds, plus a cost for failed lookups and for answers that send you to a more distant website server. Lower is better. Servers whose 95% ranges overlap with the fastest one are tied with it, because this test cannot tell them apart." }
+                              helpBody: "The score is the average lookup time in milliseconds, plus a cost for failed lookups and for answers that send you to a more distant website server. Lower is better. Servers are tied with the fastest when their 95% ranges overlap (this test cannot tell them apart) or when they are less than 3 ms or 5% slower (too small to notice in use)." }
                     Repeater { model: pg.summary ? pg.summary.headline : []
                                delegate: Para { required property var modelData; text: modelData } }
                 }

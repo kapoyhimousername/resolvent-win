@@ -244,6 +244,10 @@ def parse(raw: dict[str, dict]) -> Config:
     an["spike_factor"] = float(_opt(an, "spike_factor", float, 3.0, "resolvent.toml [analysis]"))
     an["spike_min_ms"] = float(_opt(an, "spike_min_ms", float, 30.0, "resolvent.toml [analysis]"))
     an["lag_limit_ms"] = float(_opt(an, "lag_limit_ms", float, 50.0, "resolvent.toml [analysis]"))
+    an["notice_ms"] = float(_opt(an, "notice_ms", float, 3.0, "resolvent.toml [analysis]"))
+    an["answer_weight"] = float(_opt(an, "answer_weight", float, 3.0, "resolvent.toml [analysis]"))
+    if an["notice_ms"] < 0 or an["answer_weight"] < 0:
+        raise ConfigError("resolvent.toml [analysis]: notice_ms and answer_weight cannot be negative")
     if an["failure_cost_ms"] < 0:
         raise ConfigError("resolvent.toml [analysis]: failure_cost_ms cannot be negative")
     if abs(an["popular_weight"] + an["uncached_weight"] - 1.0) > 1e-6:

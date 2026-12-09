@@ -29,7 +29,9 @@ def test_race_finds_a_faster_member_and_ignores_one_that_never_wins():
     d = r.compare(["A", "B", "C"], ["A", "B"])
     assert d is not None and abs(d.diff) < 0.01
     d = r.compare(["A", "B", "C"], ["A", "B", "D"])
-    assert d is not None and d.diff < -1 and clearly_better(d, r.stats(["A", "B", "C"]).expected)
+    # 2 ms faster beyond the uncertainty: a real gain, but below the 3 ms worth noticing (notice_ms)
+    assert d is not None and d.diff < -1 and clearly_better(d, r.stats(["A", "B", "C"]).expected, notice_ms=1.0)
+    assert not clearly_better(d, r.stats(["A", "B", "C"]).expected)
     assert abs(r.stats(["A", "D"]).wins["D"] - 1.0) < 1e-9
 
 

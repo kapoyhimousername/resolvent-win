@@ -65,13 +65,16 @@ def _spec_label(spec: str) -> str:
     return f"{ip} ({PROTO_LABEL.get(proto, proto)})"
 
 
-def _clearly_better(a: UnitResult, b: UnitResult) -> bool:
-    """a is faster than b beyond both uncertainty ranges."""
+def _clearly_better(a: UnitResult, b: UnitResult, notice_ms: float = 0.0) -> bool:
+    """a is faster than b beyond both uncertainty ranges, and by enough to notice in use (analyze.notice_margin
+    of b's score): a change of servers for a difference nobody would feel is not worth making."""
+    from resolvent.analyze import notice_margin
+
     if a.score is None or b.score is None:
         return False
     a_hi = a.score_ci[1] if a.score_ci[1] is not None else a.score
     b_lo = b.score_ci[0] if b.score_ci[0] is not None else b.score
-    return a_hi < b_lo
+    return a_hi < b_lo and b.score - a.score >= notice_margin(b.score, notice_ms)
 
 
 def _pick(cands: list[UnitResult], slots: int, min_ops: int) -> list[UnitResult]:
@@ -191,12 +194,12 @@ def for_devices(a: Analysis, devices: list[Device]) -> list[DeviceRec]:
                     changes.append(f"Replace {cu.label}. {cu.why_not}" + (f" Suggested replacement: {alt.label}." if alt else
                                                                           " No reliable replacement from another DNS provider was tested."))
                     continue
-                better = [p for p in pool if _clearly_better(p, cu)]
+                better = [p for p in pool if _clearly_better(p, cu, float(a.scoring.get("notice_ms", 3.0)))]
                 if better:
                     b = better[0]
                     proposed.append(b)
                     changes.append(f"Replace {cu.label} ({fmt_ms(cu.score)} ms) with {b.label} ({fmt_ms(b.score)} ms). "
-                                   "It was faster by more than the 95% range of both.")
+                                   "It was faster by more than the 95% range of both, and by enough to notice.")
                 else:
                     keep.append(cu.label)
                     kept.append(cu)
@@ -207,7 +210,8 @@ def for_devices(a: Analysis, devices: list[Device]) -> list[DeviceRec]:
             else:
                 rec.action = "keep"
                 rec.picks = [cu for _, cu in measured]
-                rec.verdict = "Keep the servers it uses now. No tested server was faster by more than the margin of error."
+                rec.verdict = ("Keep the servers it uses now. No tested server was faster by more than the margin of error "
+                               "and by enough to notice.")
             rec.lines = changes + [f"Keep {k}." for k in keep]
             rec.lines.append(DECIDE_NOTE)
         else:
@@ -239,7 +243,8 @@ def headline(a: Analysis) -> list[str]:
     if tied:
         shown = [u.label for u in tied[:5]] + ([f"{len(tied) - 5} more"] if len(tied) > 5 else [])
         names = shown[0] if len(shown) == 1 else ", ".join(shown[:-1]) + (", and " if len(shown) > 2 else " and ") + shown[-1]
-        lines.append(f"{names} {'was' if len(tied) == 1 else 'were'} tied with it, because their 95% ranges overlap.")
+        lines.append(f"{names} {'was' if len(tied) == 1 else 'were'} tied with it, because the difference is "
+                     "within the 95% range or too small to notice.")
     bad = [u for u in a.units if not u.eligible and u.why_not and u.disabled_kind != "not-offered"]
     if bad:
         lines.append(f"{count(len(bad), 'server')} failed the reliability checks and {'is' if len(bad) == 1 else 'are'} "
@@ -326,6 +331,7 @@ def _race_device(a: Analysis, d: dict, cands: list[UnitResult], rec: DeviceRec) 
                              f"lookups {how} ({fmt_ms(dd.diff)} ms, 95% range {fmt_ms(dd.lo)} to {fmt_ms(dd.hi)} ms). "
                              "It keeps DNS working if another DNS provider fails.")
     # ---- swaps, greedy, one at a time
+    notice = float(a.scoring.get("notice_ms", 3.0))
     current = list(S)
     pool = [c for c in cands if c.uid not in S]
     for _ in range(d["slots"]):
@@ -342,7 +348,7 @@ def _race_device(a: Analysis, d: dict, cands: list[UnitResult], rec: DeviceRec) 
                     options.append((m, cu.uid, dd))
         if current == S:
             info["swaps"] = [{"out": m, "in": c, "diff": dd.diff, "lo": dd.lo, "hi": dd.hi,
-                              "clearly_better": clearly_better(dd, cur_st.expected), "clearly_worse": clearly_worse(dd)}
+                              "clearly_better": clearly_better(dd, cur_st.expected, notice), "clearly_worse": clearly_worse(dd)}
                              for m, c, dd in sorted(options, key=lambda x: x[2].diff)]
         forced = [m for m in current if not by[m].eligible]
         if forced:
@@ -355,7 +361,7 @@ def _race_device(a: Analysis, d: dict, cands: list[UnitResult], rec: DeviceRec) 
             info["changes"].append(f"Replace {lab(m)} with {lab(c)}. {by[m].why_not} With the change, lookups take "
                                    f"{_sgn(dd.diff)} ms (95% range {_sgn(dd.lo)} to {_sgn(dd.hi)} ms).")
         else:
-            good = [o for o in options if clearly_better(o[2], cur_st.expected)]
+            good = [o for o in options if clearly_better(o[2], cur_st.expected, notice)]
             if not good:
                 break
             m, c, dd = min(good, key=lambda x: x[2].diff)
@@ -373,7 +379,8 @@ def _race_device(a: Analysis, d: dict, cands: list[UnitResult], rec: DeviceRec) 
         rec.lines.append(_race_line("The suggested servers together", race.stats(current)))
     else:
         rec.action = "keep"
-        rec.verdict = "Keep the servers it uses now. No single change made lookups faster by more than the margin of error."
+        rec.verdict = ("Keep the servers it uses now. No single change made lookups faster by more than the margin of "
+                       "error and by enough to notice.")
         if info["swaps"]:
             b = info["swaps"][0]
             rec.lines.append(f"Closest alternative: replace {lab(b['out'])} with {lab(b['in'])}. Lookups would take "

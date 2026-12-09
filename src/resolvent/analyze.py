@@ -92,6 +92,7 @@ class UnitResult:
     expected_ci: tuple = (None, None)
     fail_cost: float = 0.0                         # failure share x failure_cost_ms
     answer_excess: float | None = None             # MEAN extra connect time of its answers vs the best answer
+    answer_cost: float = 0.0                       # answer_excess x answer_weight, the part it adds to the score
     answer_far: float | None = None                # share of names whose answer is more than 5 ms worse than the best
     answer_near_best: float | None = None
     answer_domains: int = 0
@@ -222,7 +223,9 @@ def _ping_series(probes: list[dict], bucket: int) -> list[tuple[int, float | Non
 # block and they never vote on whether a domain exists.
 LOCAL_KINDS = ("router", "network")
 
-SCORING_KEYS = ("popular_weight", "uncached_weight", "reliability_floor", "failure_cost_ms", "min_samples")
+SCORING_KEYS = ("popular_weight", "uncached_weight", "reliability_floor", "failure_cost_ms", "min_samples",
+                "notice_ms", "answer_weight")
+NOTICE_PCT = 0.05          # with notice_ms: a difference below 5% of the fastest score is not noticeable either
 
 
 def _old_kind(text: str) -> str:
@@ -253,11 +256,19 @@ def dead_names(raw: list[dict[str, Any]]) -> list[dict[str, Any]]:
                    for d in seen.values() if not d["ok"] and d["n"] >= 2), key=lambda d: d["q"])
 
 
+def notice_margin(score: float, notice_ms: float) -> float:
+    """The smallest difference from `score` that is worth noticing: notice_ms, or 5% of the score if that is
+    more (3 ms matters less next to 120 ms than next to 15 ms)."""
+    return max(notice_ms, NOTICE_PCT * score)
+
+
 def scoring_of(analysis: dict[str, Any]) -> dict[str, Any]:
     """The settings that decide scores and rankings, from [analysis]. A test is judged again whenever these
     change, so every test is ranked by the same rules."""
     out = {k: analysis[k] for k in SCORING_KEYS if k in analysis}
     out.setdefault("failure_cost_ms", 1000.0)
+    out.setdefault("notice_ms", 3.0)
+    out.setdefault("answer_weight", 3.0)
     return out
 
 
@@ -273,6 +284,8 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
             an["uncached_weight"] = round(1.0 - float(an["popular_weight"]), 6)
     wp, wu = an["popular_weight"], an["uncached_weight"]
     fail_ms = float(an.get("failure_cost_ms", 1000.0))
+    notice_ms = float(an.get("notice_ms", 3.0))
+    answer_w = float(an.get("answer_weight", 3.0))
     floor, min_samples = an["reliability_floor"], an["min_samples"]
     disturbed = [tuple(d) for d in meta.get("result", {}).get("disturbed", [])]
     status = meta.get("result", {}).get("unit_status", {})
@@ -621,8 +634,11 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
         if u.expected is not None:
             # Score = what one everyday lookup costs a device that uses only this server: the mean wait
             # (tail included), plus the retry wait of failed lookups, plus how much farther its answers
-            # point than the best answer any resolver gave.
-            add = (u.answer_excess or 0.0) + u.fail_cost
+            # point than the best answer any resolver gave. A farther answer is paid on every round trip to
+            # that server, and a page fetch needs at least 3 (TCP, TLS, the request), so it counts
+            # answer_weight times; the lookup itself is paid once.
+            u.answer_cost = (u.answer_excess or 0.0) * answer_w
+            add = u.answer_cost + u.fail_cost
             u.score = u.expected + add
             lo, hi = u.expected_ci
             u.score_ci = (None if lo is None else lo + add, None if hi is None else hi + add)
@@ -661,9 +677,13 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
         u.rank = i
     if ranked:
         best_hi = ranked[0].score_ci[1] if ranked[0].score_ci[1] is not None else ranked[0].score
+        # Tied with the fastest: the 95% ranges overlap (the test cannot tell them apart), or the difference
+        # is too small to notice in use (below notice_ms, or below 5% of the fastest score). A long test can
+        # make a 1 ms difference statistically certain, but nobody waits 1 ms less in a browser.
+        margin = notice_margin(ranked[0].score, notice_ms)
         for u in ranked:
             lo = u.score_ci[0] if u.score_ci[0] is not None else u.score
-            u.tied_best = lo <= best_hi
+            u.tied_best = lo <= best_hi or u.score - ranked[0].score < margin
 
     # ---- router internals
     router = {}

@@ -42,6 +42,8 @@ ANALYSIS_RANGES = {
     "reliability_floor": (0.90, 0.999, "Minimum share of correct answers"),
     "failure_cost_ms": (100.0, 5000.0, "Cost of a failed lookup"),
     "min_samples": (10, 100, "Minimum lookups to rank"),
+    "notice_ms": (0.0, 20.0, "Smallest noticeable difference"),
+    "answer_weight": (1.0, 5.0, "Weight of answer distance"),
 }
 
 # How much each number setting matters, shown beside it in Settings: whether to change it ("leave": best left
@@ -126,6 +128,18 @@ FIELD_GUIDE: dict[str, dict[str, str]] = {
         "higher": "Favors servers that rarely fail.",
         "lower": "Favors raw speed over reliability.",
         "advise": "Keep 1000 ms, which is how long Windows waits before it asks the next DNS server."},
+    "notice_ms": {
+        "advice": "adjust", "impact": "high",
+        "what": "Servers closer than this to the fastest (or within 5% of its score) count as tied with it, and no change of servers is suggested for a smaller gain.",
+        "higher": "Fewer changes suggested, and more servers count as tied with the fastest.",
+        "lower": "Smaller gains count. At 0, only the 95% range decides, and a long test can call 1 ms a real difference.",
+        "advise": "Keep 3 ms. A page waits for a few lookups in a row at most, so a smaller difference per lookup is not felt."},
+    "answer_weight": {
+        "advice": "care", "impact": "medium",
+        "what": "How many times the extra ping to a farther website address counts in the score. A page fetch makes at least 3 round trips to the address (connect, encrypt, request), while the lookup happens once.",
+        "higher": "Favors servers whose answers point to the nearest copy of a website.",
+        "lower": "Favors lookup speed alone. At 1, a farther address counts once, like the lookup.",
+        "advise": "Keep 3."},
     "min_samples": {
         "advice": "leave", "impact": "low",
         "what": "Servers with fewer lookups that could be judged (answered correctly or failed, excluded time aside) are not ranked.",

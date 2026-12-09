@@ -20,8 +20,8 @@ Card {
          tip: "Mean time per lookup, mixing common domains and uncached domains by the weights in Settings > Limits and scoring. The slowest 1% are capped so one stall cannot dominate."},
         {k: "Failed lookup cost", v: u.fail_cost || 0, c: theme.c.s2,
          tip: "Share of lookups that failed, times the retry cost in Settings > Limits and scoring. A device waits that long before it tries again."},
-        {k: "Distant answer cost", v: u.answer_excess || 0, c: theme.c.s4,
-         tip: "Average extra ping time to the website addresses this server gave, compared with the nearest address any server gave for the same domain."}] : []
+        {k: "Distant answer cost", v: u.answer_cost != null ? u.answer_cost : (u.answer_excess || 0), c: theme.c.s4,
+         tip: "Average extra ping time to the website addresses this server gave, compared with the nearest address any server gave for the same domain. It is multiplied by the weight in Settings > Limits and scoring (3 by default), because a page fetch makes at least 3 round trips to that address."}] : []
     readonly property real partSum: parts.reduce(function (a, p) { return a + p.v }, 0)
     Layout.fillWidth: true
     visible: !!u
