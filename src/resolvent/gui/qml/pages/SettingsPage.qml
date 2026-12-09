@@ -19,12 +19,12 @@ ScrollView {
     property string note: ""
     readonly property real inner: Math.min(availableWidth - 48, 960) - 40
     readonly property var sections: [
-        {id: "resolvers", name: "Resolvers", tip: "The resolvers a test can include: built-in ones and your own"},
-        {id: "names", name: "Names", tip: "The lists of names a test looks up"},
-        {id: "websites", name: "Websites", tip: "Websites timed over HTTPS, and the zones for names no cache holds"},
-        {id: "devices", name: "Devices", tip: "Your devices and the servers they use now, for the verdicts"},
-        {id: "limits", name: "Limits and scoring", tip: "Speed limits, the Custom test length, and how tests are scored"},
-        {id: "look", name: "Look and files", tip: "Light or dark, and where Resolvent keeps its files"}]
+        {id: "resolvers", name: "Resolvers", tip: "Add, edit or hide the resolvers a test can include"},
+        {id: "names", name: "Domains", tip: "Lists of domains that each test looks up"},
+        {id: "websites", name: "Websites", tip: "Websites timed over HTTPS, and zones for uncached lookups"},
+        {id: "devices", name: "Devices", tip: "Your devices and their current DNS servers, for per-device recommendations"},
+        {id: "limits", name: "Limits and scoring", tip: "Lookup speed limits, the Custom test, and scoring rules"},
+        {id: "look", name: "Appearance and files", tip: "Color theme and the folders Resolvent uses"}]
     function load() {
         app.call("resolver_list", {}, function (ok, d) { if (ok) pg.list = d; else pg.error = d })
         app.call("settings_get", {}, function (ok, d) { if (ok) pg.st = d; else pg.error = d })

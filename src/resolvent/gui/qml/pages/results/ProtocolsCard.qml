@@ -23,8 +23,9 @@ Card {
     readonly property var siteCols: ranked.slice(0, Math.max(1, Math.min(4, Math.floor((width - 40 - 150 * theme.text) / (56 * theme.text + 8)))))
     Layout.fillWidth: true
     visible: bestPer.length > 0
-    Heading { eyebrow: "By protocol"; title: "The best of each protocol"
-              helpBody: "Not every device can use every protocol: a router may take only plain DNS, a phone only DoT or DoH. This is the best address of each protocol in this test, so you can see what each kind of device gets. Encrypted protocols cost a little time for the privacy they give." }
+    Heading { eyebrow: "By protocol"; title: "Fastest server for each protocol"
+              helpTitle: "Why compare protocols?"
+              helpBody: "Devices support different protocols. A router may support only unencrypted DNS, and a phone only DNS over TLS (DoT) or DNS over HTTPS (DoH). This shows the fastest server for each protocol in this test. Encrypted protocols usually take a few more milliseconds, in return for privacy from your internet provider." }
     Repeater {
         model: pc.bestPer
         delegate: GridLayout {
@@ -45,16 +46,16 @@ Card {
                    Layout.preferredWidth: Math.max(Math.ceil(72 * theme.text), implicitWidth); horizontalAlignment: Text.AlignRight }
         }
     }
-    Text { visible: pc.sites.length > 0; text: "Websites at the addresses each resolver gave"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text)
+    Text { visible: pc.sites.length > 0; text: "Website response at each server's answer"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text)
            font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap; Layout.topMargin: 6 }
     Para { visible: pc.sites.length > 0; small: true
-           text: "Time to the first byte over HTTPS, in milliseconds. A resolver that points you to a far server makes every page from that site slower, even when its lookups are fast." }
+           text: "Time to the first byte over HTTPS, in milliseconds, from the website address each server returned. A server that sends you to a distant website server makes every page from that site slower, even when its lookups are fast." }
     GridLayout {
         visible: pc.sites.length > 0
         Layout.fillWidth: true
         columns: pc.siteCols.length + 1
         columnSpacing: 8; rowSpacing: 4
-        Text { text: "Site"; color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text); Layout.fillWidth: true }
+        Text { text: "Website"; color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text); Layout.fillWidth: true }
         Repeater { model: pc.siteCols
                    delegate: Text { required property var modelData; text: "#" + modelData.rank; color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text)
                                     horizontalAlignment: Text.AlignRight; Layout.preferredWidth: Math.ceil(56 * theme.text)
@@ -66,7 +67,7 @@ Card {
                 readonly property int row: Math.floor(index / (pc.siteCols.length + 1))
                 readonly property int col: index % (pc.siteCols.length + 1)
                 readonly property var hit: col === 0 ? null : (pc.s.https || []).filter(function (h) { return h.site === pc.sites[row] && h.uid === pc.siteCols[col - 1].uid })[0]
-                text: col === 0 ? pc.sites[row] : hit ? hit.ms.toFixed(0) : "none"
+                text: col === 0 ? pc.sites[row] : hit ? hit.ms.toFixed(0) : "-"
                 color: col === 0 ? theme.c.tx : theme.c.tx2; font.pixelSize: Math.round(12 * theme.text)
                 horizontalAlignment: col === 0 ? Text.AlignLeft : Text.AlignRight
                 Layout.fillWidth: col === 0; Layout.preferredWidth: col === 0 ? -1 : Math.ceil(56 * theme.text)

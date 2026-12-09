@@ -1,4 +1,4 @@
-// Every address and every number in one table: sort by any column, and copy it for a spreadsheet.
+// Every server and its main numbers in one table: sort by any column, and copy it into a spreadsheet.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -12,9 +12,14 @@ Card {
     property string filter: ""
     property bool open: false
     readonly property var cols: [
-        {k: "rank", t: "#", w: 34}, {k: "label", t: "Resolver address", w: 0}, {k: "protocol", t: "Protocol", w: 64},
-        {k: "score", t: "Score", w: 64}, {k: "popular_p50", t: "Visited", w: 64}, {k: "uncached_p50", t: "No cache", w: 70},
-        {k: "success", t: "Correct", w: 64}, {k: "failures", t: "Failed", w: 56}]
+        {k: "rank", t: "#", w: 34, tip: "Rank by score. Servers that could not be ranked have none."},
+        {k: "label", t: "Server", w: 0, tip: ""},
+        {k: "protocol", t: "Protocol", w: 64, tip: ""},
+        {k: "score", t: "Score", w: 64, tip: "Average lookup time plus the costs of failed lookups and distant answers, in ms. Lower is better."},
+        {k: "popular_p50", t: "Common", w: 64, tip: "Median lookup time for common domains, in ms"},
+        {k: "uncached_p50", t: "Uncached", w: 70, tip: "Median lookup time for domains no cache holds, in ms"},
+        {k: "success", t: "Correct", w: 64, tip: "Share of lookups answered correctly"},
+        {k: "failures", t: "Failed", w: 56, tip: "Number of lookups that failed"}]
     readonly property var rows: units.filter(function (u) { return tb.filter === "" || u.label.toLowerCase().indexOf(tb.filter.toLowerCase()) >= 0 })
         .slice().sort(function (a, b) {
             var x = a[tb.sortKey], y = b[tb.sortKey]
@@ -30,30 +35,34 @@ Card {
         if (typeof v === "number" && k !== "rank" && k !== "failures") return v.toFixed(1)
         return String(v)
     }
-    function csv() {
-        var head = ["rank", "label", "protocol", "ip", "score", "score_lo", "score_hi", "popular_p50", "popular_p90", "uncached_p50", "cached_p50", "fresh_p50", "success", "failures", "why_not"]
-        var lines = [head.join(",")]
+    // Tab-separated, which Excel and Google Sheets split into cells on paste (commas land in one column).
+    function tableText() {
+        var head = ["Rank", "Server", "Protocol", "Address", "Score (ms)", "95% range from (ms)", "95% range to (ms)",
+                    "Common domains, median (ms)", "Common domains, slowest 10% (ms)", "Uncached domains, median (ms)",
+                    "Cached lookups, median (ms)", "New connection, median (ms)", "Correct (%)", "Failed", "Not ranked because"]
+        var lines = [head.join("\t")]
         units.forEach(function (u) {
             lines.push([u.rank, u.label, u.protocol, u.ip, u.score, u.score_ci[0], u.score_ci[1], u.popular_p50, u.popular_p90, u.uncached_p50,
-                        u.cached_p50, u.fresh_p50, u.success, u.failures, u.why_not].map(function (v) {
-                var t = v == null ? "" : String(v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t }).join(","))
+                        u.cached_p50, u.fresh_p50, u.success == null ? null : +(100 * u.success).toFixed(2), u.failures, u.why_not].map(function (v) {
+                return v == null ? "" : String(v).replace(/[\t\r\n]+/g, " ") }).join("\t"))
         })
         return lines.join("\n")
     }
     Layout.fillWidth: true
-    Heading { eyebrow: "All numbers"; title: "Table of every address"
-              helpBody: "Every resolver address in the test with its main numbers, in milliseconds. Click a column title to sort by it, again to reverse. Copy puts the whole table on the clipboard, ready to paste into a spreadsheet. The test folder also has results.csv with every column." }
+    Heading { eyebrow: "All numbers"; title: "All servers"
+              helpTitle: "What does the table include?"
+              helpBody: "Every server in the test with its main numbers, in milliseconds. Select a column title to sort by it, and select it again to reverse the order. Copy table puts every row on the clipboard, ready to paste into Excel or Google Sheets. The test folder also has results.csv with more columns." }
     BtnRow {
-        Btn { text: tb.open ? "Hide the table" : "Show the table"; tip: "The table has a row for every address"; onClicked: tb.open = !tb.open }
-        Btn { text: "Copy as a table"; glyph: "\uE8C8"; tip: "Copies every row, for pasting into Excel or Google Sheets"; onClicked: { backend.copyText(tb.csv()); copied.visible = true } }
+        Btn { text: tb.open ? "Hide table" : "Show table"; tip: tb.open ? "" : tb.units.length + " rows, one per server"; onClicked: tb.open = !tb.open }
+        Btn { text: "Copy table"; glyph: "\uE8C8"; tip: "Copies every row with more columns than shown, ready to paste into Excel or Google Sheets"; onClicked: { backend.copyText(tb.tableText()); copied.visible = true } }
     }
     Para { id: copied; visible: false; small: true; text: "Copied " + tb.units.length + " rows." }
     TextField {
         visible: tb.open
         Layout.fillWidth: true
-        placeholderText: "Filter the rows"
+        placeholderText: "Filter by server name or address"
         font.pixelSize: Math.round(13 * theme.text); color: theme.c.tx; placeholderTextColor: theme.c.tx3; selectByMouse: true
-        Accessible.name: "Filter the table"
+        Accessible.name: "Filter servers"
         background: Rectangle { radius: 4; color: theme.c.card2; border.color: parent.activeFocus ? theme.c.acc : theme.c.stroke2 }
         onTextChanged: tb.filter = text
     }
@@ -84,6 +93,8 @@ Card {
                         height: Math.ceil(26 * theme.text)
                         focusPolicy: Qt.StrongFocus
                         Accessible.name: "Sort by " + modelData.t
+                        HoverHandler { id: colHover }
+                        ToolTip.visible: colHover.hovered && modelData.tip !== ""; ToolTip.delay: 400; ToolTip.text: modelData.tip
                         onClicked: { if (tb.sortKey === modelData.k) tb.asc = !tb.asc; else { tb.sortKey = modelData.k; tb.asc = modelData.k === "label" || modelData.k === "rank" || modelData.k === "score" } }
                         contentItem: Text { text: modelData.t + (tb.sortKey === modelData.k ? (tb.asc ? " ↑" : " ↓") : "")
                                             color: theme.c.tx2; font.pixelSize: Math.round(11 * theme.text); font.weight: Font.DemiBold

@@ -222,7 +222,7 @@ class Session:
                              network_dns=snap.get("network_dns") or snap.get("dns", []), emit=self.emit,
                              ping=ping)
 
-    def stop(self, reason: str = "stopped by you") -> None:
+    def stop(self, reason: str = "you stopped it") -> None:
         self.runner.request_stop(reason)
 
     async def run(self) -> dict[str, Any]:

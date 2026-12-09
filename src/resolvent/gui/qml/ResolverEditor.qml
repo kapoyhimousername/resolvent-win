@@ -30,17 +30,17 @@ Popup {
 
     readonly property var protoNames: ({udp: "UDP", tcp: "TCP", dot: "DoT", doh: "DoH", doh3: "DoH3", doq: "DoQ"})
     readonly property var examples: [
-        {line: "94.140.14.140", words: "Plain DNS over UDP and TCP on port 53. Every plain DNS server takes both (RFC 7766), so an address alone tests both."},
-        {line: "2a10:50c0::1:ff", words: "The same for an IPv6 address."},
-        {line: "94.140.14.140:5353", words: "Plain DNS on another port."},
+        {line: "94.140.14.140", words: "Unencrypted DNS over UDP and TCP on port 53. Every unencrypted DNS server must support both (RFC 7766), so an address alone tests both."},
+        {line: "2a10:50c0::1:ff", words: "The same, for an IPv6 address."},
+        {line: "94.140.14.140:5353", words: "Unencrypted DNS on another port."},
         {line: "[2a10:50c0::1:ff]:5353", words: "An IPv6 address with a port goes in square brackets."},
-        {line: "udp://94.140.14.140", words: "Plain DNS over UDP only. tcp:// is TCP only."},
-        {line: "tls://dns.adguard-dns.com", words: "DNS over TLS (DoT), port 853. Encrypted DNS needs the server's name, the one on its certificate."},
-        {line: "https://dns.adguard-dns.com/dns-query", words: "DNS over HTTPS (DoH), port 443. The path after the name is part of the address: copy it as the provider gives it."},
-        {line: "h3://dns.adguard-dns.com/dns-query", words: "DNS over HTTPS over HTTP/3 only (DoH3)."},
-        {line: "quic://dns.adguard-dns.com", words: "DNS over QUIC (DoQ), port 853."},
-        {line: "sdns://...", words: "A DNS stamp for plain DNS, DoT, DoH or DoQ, as dnscrypt-proxy lists use. DNSCrypt stamps are not tested."},
-        {line: "# a note", words: "A line starting with # is a note. Blank lines are ignored too."}
+        {line: "udp://94.140.14.140", words: "Unencrypted DNS over UDP only. Write tcp:// for TCP only."},
+        {line: "tls://dns.adguard-dns.com", words: "DNS over TLS (DoT) on port 853. Encrypted DNS needs the server's hostname, because the server's certificate is checked against it."},
+        {line: "https://dns.adguard-dns.com/dns-query", words: "DNS over HTTPS (DoH) on port 443. Copy the full URL, including the path, exactly as the DNS provider publishes it."},
+        {line: "h3://dns.adguard-dns.com/dns-query", words: "DNS over HTTPS on HTTP/3 only (DoH3)."},
+        {line: "quic://dns.adguard-dns.com", words: "DNS over QUIC (DoQ) on port 853."},
+        {line: "sdns://...", words: "A DNS stamp for unencrypted DNS, DoT, DoH or DoQ, as used in dnscrypt-proxy lists. DNSCrypt stamps cannot be tested."},
+        {line: "# a note", words: "A line that starts with # is a note. Blank lines are ignored too."}
     ]
 
     function slug(t) { return t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "my-resolver" }
@@ -66,7 +66,7 @@ Popup {
     function pinRows() {
         return checked.pins.filter(function (p) { return p.host !== "" || p.error !== "" }).map(function (p) {
             return {number: p.number, text: p.text, ok: p.error === "", note: p.note,
-                    words: p.error || ("Connect to " + p.ips.join(", ") + " for " + p.host + ", without looking the name up first.")}
+                    words: p.error || ("Connects to " + p.ips.join(", ") + " for " + p.host + " without looking up the hostname first.")}
         })
     }
     function addLine(t) {
@@ -137,19 +137,20 @@ Popup {
                 id: body
                 width: scroller.width - 14
                 spacing: 10
-                Heading { eyebrow: "Your resolvers"; title: ed.editingId ? "Change your resolver" : "Add a resolver"
-                          helpBody: "Resolvent tests your resolver like the built-in ones. Write each server on its own line. Plain DNS needs an address. DoT, DoH, DoH3 and DoQ need the server's name, the one on its certificate. Use Check what this server supports to see which protocols answer." }
+                Heading { eyebrow: "Resolver"; title: ed.editingId ? "Edit resolver" : "Add resolver"
+                          helpTitle: "How do I write a server?"
+                          helpBody: "Write each server on its own line. Unencrypted DNS needs an IP address. DNS over TLS, HTTPS, HTTP/3 and QUIC need the server's hostname, because its certificate is checked against that name. Select Check supported protocols to see which protocols a server answers. Added resolvers are tested like the built-in ones." }
                 Label { text: "Name" }
-                Field { id: nameField; maximumLength: 60; placeholderText: "For example: My ISP's DNS"; Accessible.name: "Resolver name" }
-                Label { text: "Company or operator" }
-                Field { id: operatorField; maximumLength: 60; placeholderText: "For example: PLDT"; Accessible.name: "Operator" }
-                Para { small: true; text: "Addresses of one operator are checked together for a shared cache, so give your resolvers of one company the same operator name." }
+                Field { id: nameField; maximumLength: 60; placeholderText: "PLDT DNS"; Accessible.name: "Resolver name" }
+                Label { text: "DNS provider" }
+                Field { id: operatorField; maximumLength: 60; placeholderText: "PLDT"; Accessible.name: "DNS provider" }
+                Para { small: true; text: "Give resolvers from the same DNS provider the same name here. Resolvent checks their servers together to detect a shared cache." }
 
                 RowLayout {
                     Layout.fillWidth: true
                     Label { text: "Servers, one per line" }
-                    Btn { text: ed.showExamples ? "Hide the examples" : "Show the examples"; glyph: "\uE946"
-                          tip: "Every way a server can be written, with what it means"; onClicked: ed.showExamples = !ed.showExamples }
+                    Btn { text: ed.showExamples ? "Hide examples" : "Show examples"; glyph: "\uE946"
+                          tip: ed.showExamples ? "" : "Every accepted format, with what each one tests"; onClicked: ed.showExamples = !ed.showExamples }
                 }
                 Rectangle {
                     visible: ed.showExamples
@@ -160,7 +161,7 @@ Popup {
                         id: exCol
                         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
                         spacing: 8
-                        Para { small: true; text: "Click an example to add it below, then change it to your server." }
+                        Para { small: true; text: "Select an example to add it to the list below, then replace the address with your server's." }
                         Repeater {
                             model: ed.examples
                             delegate: AbstractButton {
@@ -170,8 +171,8 @@ Popup {
                                 implicitHeight: exText.implicitHeight + 8
                                 hoverEnabled: true
                                 focusPolicy: Qt.StrongFocus
-                                Accessible.name: "Add the example " + modelData.line
-                                ToolTip.visible: hovered; ToolTip.delay: 500; ToolTip.text: "Add this line to the servers"
+                                Accessible.name: "Add example " + modelData.line
+                                ToolTip.visible: hovered; ToolTip.delay: 500; ToolTip.text: "Adds this line to the server list"
                                 enabled: modelData.line !== "sdns://..."
                                 onClicked: ed.addLine(modelData.line)
                                 background: Rectangle { radius: 4; color: ex.hovered ? theme.c.accBg : "transparent"; FocusRing { control: ex; round: 4 } }
@@ -210,14 +211,14 @@ Popup {
                         spacing: 6
                         Text { text: "Which protocols should I add?"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text)
                                font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                        Para { small: true; text: "Only the ones the server offers. An address cannot tell you: 1.1.1.1 answers all six, many servers answer only plain DNS. Your provider's page usually lists the DoT, DoH or DoQ addresses. If it does not, write the address or the name, then let Resolvent ask each protocol." }
+                        Para { small: true; text: "Only the protocols the server supports, and the address alone does not show which those are. 1.1.1.1 answers all 6, while many servers answer only unencrypted DNS. The DNS provider's website usually lists its DoT, DoH and DoQ addresses. If it does not, write the address or hostname and select Check supported protocols." }
                         BtnRow {
-                            Btn { text: ed.probing ? "Checking the six protocols" : "Check what this server supports"; glyph: "\uE721"
+                            Btn { text: ed.probing ? "Checking 6 protocols…" : "Check supported protocols"; glyph: "\uE721"
                                   enabled: !ed.probing && ed.checked.servers > 0 && ed.checked.errors === 0
-                                  tip: "Sends one lookup over UDP, TCP, DoT, DoH, DoH3 and DoQ to the first server above. Takes up to 10 seconds."
+                                  tip: "Sends 1 lookup over UDP, TCP, DoT, DoH, DoH3 and DoQ to the first server in the list. Takes up to 10 seconds."
                                   onClicked: ed.check() }
                             Btn { visible: !!ed.probe && ed.probe.results.some(function (r) { return r.ok && ed.checked.protocols.indexOf(r.protocol) < 0 })
-                                  text: "Add the protocols that answered"; glyph: "\uE710"; tip: "Adds a line for each protocol that answered and is not listed yet"
+                                  text: "Add protocols that answered"; glyph: "\uE710"; tip: "Adds a line for each protocol that answered and is not in the list yet"
                                   onClicked: ed.addAnswered() }
                         }
                         BusyIndicator { visible: ed.probing; running: visible; Layout.preferredHeight: 28; Layout.preferredWidth: 28 }
@@ -231,8 +232,8 @@ Popup {
                                         color: modelData.ok ? theme.c.grn : modelData.skipped ? theme.c.tx3 : theme.c.red
                                         Layout.alignment: Qt.AlignTop; Layout.topMargin: 3 }
                                 Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.c.tx2; font.pixelSize: Math.round(12 * theme.text)
-                                       text: ed.protoNames[modelData.protocol] + ": " + (modelData.ok ? "answered in " + Math.round(modelData.ms) + " ms"
-                                             : modelData.skipped ? "not asked, " + modelData.detail : "no, " + modelData.detail) }
+                                       text: ed.protoNames[modelData.protocol] + ": " + (modelData.ok ? "Answered in " + Math.round(modelData.ms) + " ms"
+                                             : (modelData.skipped ? "Not checked. " : "Not available. ") + modelData.detail) }
                             }
                         }
                         Repeater {
@@ -242,11 +243,11 @@ Popup {
                     }
                 }
 
-                Label { text: "Fixed addresses for server names (optional)" }
-                Para { small: true; text: "Without them, a test looks up each encrypted server's name first. Write a name, then its addresses, to connect to those addresses directly, as the built-in resolvers do. For example: dns.quad9.net 9.9.9.9 149.112.112.112" }
+                Label { text: "Bootstrap addresses (optional)" }
+                Para { small: true; text: "IP addresses to use for an encrypted server's hostname, so the test does not depend on another DNS lookup first. Write the hostname, then its addresses, as the built-in resolvers do. For example: dns.quad9.net 9.9.9.9 149.112.112.112" }
                 TextBox {
                     id: pinsBox
-                    label: "Fixed addresses for server names"
+                    label: "Bootstrap addresses"
                     rows: 2
                     placeholder: "dns.adguard-dns.com 94.140.14.14 94.140.15.15"
                     bad: ed.checked.pins.some(function (p) { return p.error !== "" })
@@ -259,8 +260,8 @@ Popup {
                     Layout.fillWidth: true
                     spacing: 8
                     Repeater {
-                        model: [{id: "none", name: "None", tip: "Answers every name as it is"}, {id: "security", name: "Blocks malware", tip: "Refuses names of known malware and phishing sites"},
-                                {id: "family", name: "Family filter", tip: "Also refuses adult sites"}, {id: "ads", name: "Blocks ads", tip: "Refuses names of ad and tracking servers"}]
+                        model: [{id: "none", name: "None", tip: "Answers every domain as it is"}, {id: "security", name: "Blocks malware", tip: "Blocks domains of known malware and phishing sites"},
+                                {id: "family", name: "Family filter", tip: "Also blocks adult sites"}, {id: "ads", name: "Blocks ads", tip: "Blocks domains of ad and tracking servers"}]
                         delegate: CheckChip {
                             required property var modelData
                             title: modelData.name
@@ -274,15 +275,15 @@ Popup {
             }
         }
         Para { visible: !ed.canSave; small: true; color: theme.c.tx3
-               text: nameField.text.trim() === "" ? "Give the resolver a name to save it."
-                     : ed.checked.errors > 0 ? "Fix the lines marked in red to save. " + ed.checked.errors + (ed.checked.errors === 1 ? " line needs" : " lines need") + " a change."
-                     : "Add at least one server to save." }
+               text: nameField.text.trim() === "" ? "Enter a name to save the resolver."
+                     : ed.checked.errors > 0 ? ed.checked.errors + (ed.checked.errors === 1 ? " line needs" : " lines need") + " a fix before saving. They are marked in red."
+                     : "Add at least 1 server to save the resolver." }
         BtnRow {
             end: true
-            Btn { text: ed.editingId ? "Save" : "Add"; accent: true; tip: "Save the resolver. It is tested like the built-in ones."
+            Btn { text: ed.editingId ? "Save" : "Add resolver"; accent: true
                   enabled: ed.canSave
                   onClicked: ed.save() }
-            Btn { text: "Cancel"; tip: "Close without saving"; onClicked: ed.close() }
+            Btn { text: "Cancel"; onClicked: ed.close() }
         }
     }
 }

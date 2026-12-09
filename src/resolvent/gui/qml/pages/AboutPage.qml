@@ -27,28 +27,30 @@ ScrollView {
         Card {
             Layout.fillWidth: true
             Heading { eyebrow: "About"; title: pg.me.name + " " + pg.me.version
-                      helpBody: "Resolvent has no account, no telemetry, and no update check. The user manual is in the repository's docs folder." }
-            Para { text: "Resolvent measures DNS resolvers on the network this PC is connected to, and recommends what to set on each of your devices." }
+                      helpTitle: "Does Resolvent collect any data?"
+                      helpBody: "No. Resolvent has no account, sends no usage data, and does not check for updates. Test results stay in your Documents folder. The user manual is in the docs folder on GitHub." }
+            Para { text: "Resolvent measures how fast and reliable DNS resolvers are on the network this PC uses, and recommends DNS servers for each of your devices." }
             Para { text: "Made by " + pg.me.author + "." }
             Para { small: true; text: pg.me.copyright }
         }
         Card {
             Layout.fillWidth: true
-            Heading { eyebrow: "Contact"; title: "Get in touch"
-                      helpBody: "For a problem with a test, include the test's folder (Results, Open the test folder) so the results can be checked." }
+            Heading { eyebrow: "Contact"; title: "Contact the author"
+                      helpTitle: "What should a problem report include?"
+                      helpBody: "Include the test folder, so the result can be checked. To find it, open Results, select the test, and choose Open test folder." }
             GridLayout {
                 // On a narrow window each label sits above its button.
                 Layout.fillWidth: true
                 columns: pg.availableWidth < 520 * theme.text ? 1 : 2
                 columnSpacing: 16; rowSpacing: 8
                 Text { text: "Email"; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text) }
-                Btn { text: pg.me.email; glyph: "\uE715"; tip: "Write an email in your mail app"; onClicked: backend.openUrl("mailto:" + pg.me.email) }
+                Btn { text: pg.me.email; glyph: "\uE715"; tip: "Opens a new message in your mail app"; onClicked: backend.openUrl("mailto:" + pg.me.email) }
                 Text { text: "Facebook"; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text) }
-                Btn { text: "Open the Facebook profile"; glyph: "\uE71B"; tip: "Opens in your browser"; onClicked: backend.openUrl(pg.me.facebook) }
+                Btn { text: "Facebook profile"; glyph: "\uE8A7"; tip: pg.me.facebook; onClicked: backend.openUrl(pg.me.facebook) }
                 Text { text: "Discord"; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text) }
                 Text { text: pg.me.discord; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold }
-                Text { text: "Source code"; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text) }
-                Btn { text: "Open the repository"; glyph: "\uE71B"; tip: "The source code and the manual on GitHub, in your browser"; onClicked: backend.openUrl(pg.me.repo) }
+                Text { text: "Source code and manual"; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text) }
+                Btn { text: "Resolvent on GitHub"; glyph: "\uE8A7"; tip: pg.me.repo; onClicked: backend.openUrl(pg.me.repo) }
             }
         }
         Item { Layout.preferredHeight: 16 }

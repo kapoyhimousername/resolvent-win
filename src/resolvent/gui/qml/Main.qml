@@ -183,14 +183,14 @@ Window {
                 Layout.preferredWidth: size; Layout.preferredHeight: size
                 Layout.alignment: Qt.AlignHCenter
             }
-            Text { id: openingTitle; text: win.fatal !== "" ? "Resolvent could not start" : "Reading your network"
+            Text { id: openingTitle; text: win.fatal !== "" ? "Resolvent could not start" : "Detecting your network"
                    color: theme.c.tx; font.pixelSize: Math.round(20 * theme.text); font.weight: Font.DemiBold
                    Layout.fillWidth: true; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter }
             Para { id: openingText; horizontalAlignment: Text.AlignHCenter; small: true
                    text: win.fatal !== "" ? win.fatal
-                         : !backend.ready ? "Starting the test engine."
-                         : !win.catalog ? "Loading your resolver list."
-                         : "Finding the router, the DNS servers, and your internet provider. This takes a few seconds." }
+                         : !backend.ready ? "Starting the test engine…"
+                         : !win.catalog ? "Loading the resolver list…"
+                         : "Detecting the router, DNS servers and internet provider… This takes about 5 seconds." }
             BusyIndicator { id: openingSpin; running: win.fatal === ""; visible: running; Layout.alignment: Qt.AlignHCenter }
         }
     }

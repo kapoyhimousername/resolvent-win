@@ -43,15 +43,15 @@ Rectangle {
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 20 }
         anchors.rightMargin: hc.narrow ? 20 : radar.width + 36
         spacing: 10
-        Text { text: (hc.best && hc.base && hc.best.uid === hc.base.uid ? "YOUR NETWORK'S DNS IS THE BEST HERE" : "BEST FOR THIS NETWORK")
+        Text { text: hc.best && hc.base && hc.best.uid === hc.base.uid ? "Fastest server, Automatic DNS" : "Fastest server"
                color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text); font.weight: Font.DemiBold; font.letterSpacing: 0.6
-               Layout.fillWidth: true; wrapMode: Text.Wrap }
-        Text { text: hc.best ? hc.best.label : "No resolver could be ranked in this test"; color: theme.c.tx
+               font.capitalization: Font.AllUppercase; Layout.fillWidth: true; wrapMode: Text.Wrap }
+        Text { text: hc.best ? hc.best.label : "No server could be ranked in this test"; color: theme.c.tx
                font.pixelSize: Math.round(24 * theme.text); font.weight: Font.Bold; Layout.fillWidth: true; wrapMode: Text.Wrap }
         // the two bars: the best and the network's own DNS, on one scale from zero
         Repeater {
             model: hc.best && hc.base && hc.best.uid !== hc.base.uid ? [{name: hc.best.name, v: hc.best.score, good: true},
-                                                                         {name: "Your network's DNS (baseline)", v: hc.base.score, good: false}] : []
+                                                                         {name: "Automatic DNS", v: hc.base.score, good: false}] : []
             delegate: ColumnLayout {
                 required property var modelData
                 Layout.fillWidth: true
@@ -73,18 +73,19 @@ Rectangle {
             Layout.fillWidth: true; wrapMode: Text.Wrap
             color: hc.delta < 0 ? theme.c.grn : theme.c.amb
             font.pixelSize: Math.round(14 * theme.text); font.weight: Font.DemiBold
-            text: !hc.base ? "" : (hc.delta < 0 ? "−" : "+") + Math.abs(hc.delta).toFixed(0) + " ms per everyday lookup compared with your network's DNS ("
-                  + Math.abs(100 * hc.delta / hc.base.score).toFixed(0) + "% " + (hc.delta < 0 ? "faster" : "slower") + ")"
+            text: !hc.base ? "" : Math.abs(hc.delta).toFixed(0) + " ms " + (hc.delta < 0 ? "faster" : "slower") + " per lookup than Automatic DNS ("
+                  + Math.abs(100 * hc.delta / hc.base.score).toFixed(0) + "%)"
         }
         Para { visible: !!hc.best && !hc.base; small: true
-               text: "Your network's DNS was not in this test, so there is no baseline to compare with." }
+               text: "Automatic DNS was not in this test, so these scores cannot be compared with the DNS this network uses now. Include it in the next test." }
         // evidence: in how many of the counted tests on this network this server was tied with the fastest
         ColumnLayout {
             visible: !!hc.best && !!hc.s && hc.s.profile !== "custom"
             Layout.fillWidth: true
             spacing: 4
-            Text { text: "EVIDENCE"
+            Text { text: "Evidence"
                    color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text); font.weight: Font.DemiBold; font.letterSpacing: 0.5
+                   font.capitalization: Font.AllUppercase
                    Layout.fillWidth: true; wrapMode: Text.Wrap }
             SegDots { total: hc.ev.total; filled: hc.ev.tied; Layout.preferredWidth: Math.min(260 * theme.text, parent.width) }
             Para { small: true; text: hc.ev.note }
@@ -94,17 +95,18 @@ Rectangle {
         Flow {
             Layout.fillWidth: true; spacing: 6
             Tag { visible: !!hc.s && !!hc.s.previous_on_network && hc.s.previous_on_network.warm; tone: "warn"; glyph: "\uE7BA"
-                  text: hc.s && hc.s.previous_on_network ? "Warm cache: " + Math.round(hc.s.previous_on_network.gap_minutes) + " min after the last test" : ""
-                  tip: "This test started within 6 hours of the previous test on this network. The router may still have held answers from it, which makes your network's DNS look faster than usual." }
+                  text: "Router cache may be warm"
+                  tip: hc.s && hc.s.previous_on_network ? "This test started " + Math.round(hc.s.previous_on_network.gap_minutes) + " min after the previous test on this network. The router may still hold answers from it, which makes Automatic DNS look faster than usual." : "" }
             Tag { visible: !!hc.s && !!hc.s.network && !!hc.s.network.provider && !!hc.s.network.provider.label; tone: "mute"
                   text: hc.s && hc.s.network && hc.s.network.provider ? (hc.s.network.provider.shown || hc.s.network.provider.label) : ""
-                  tip: "The internet provider during this test. Providers move a line between their own networks (ASNs), so the number can change while the network stays the same." }
-            Tag { visible: !!hc.s; tone: "mute"; text: hc.s ? (hc.s.profile_title || hc.s.profile) + ", " + hc.s.time_of_day : "" }
+                  tip: "Internet provider during this test. One internet provider can use several network numbers (ASNs), so the number can change while the network stays the same." }
+            Tag { visible: !!hc.s; tone: "mute"; text: hc.s ? (hc.s.profile_title || hc.s.profile) + " test, " + hc.s.time_of_day : ""
+                  tip: hc.s && hc.s.peak_hours ? "Peak hours on this network: " + theme.hours(hc.s.peak_hours) + ". Most of the test ran " + (hc.s.time_of_day === "peak" ? "inside" : "outside") + " them." : "" }
         }
         BtnRow {
-            Btn { text: "Open the report"; glyph: "\uE8A5"; tip: "The results as one page in your browser, to read, print, or send"
+            Btn { text: "Open report"; glyph: "\uE8A5"; tip: "Opens report.html in your browser, to read, print or share"
                   onClicked: backend.openFolder(hc.current.path + "/report.html") }
-            Btn { text: "Open the test folder"; glyph: "\uE838"; tip: "The test's files: results as CSV and text, the analysis, and every query"
+            Btn { text: "Open test folder"; glyph: "\uE838"; tip: "Results as CSV and text, the analysis, and every lookup sent"
                   onClicked: backend.openFolder(hc.current.path) }
         }
     }

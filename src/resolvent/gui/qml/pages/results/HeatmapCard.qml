@@ -25,8 +25,9 @@ Card {
     readonly property real nameW: Math.max(90, Math.min(220 * theme.text, (width - 40) * 0.36))
     Layout.fillWidth: true
     visible: rows.length > 0 && cols.length > 1
-    Heading { eyebrow: "Name by name"; title: "Which sites each resolver is slow for"
-              helpBody: "Each cell is the middle answer time of one name from one address. The darker the cell, the slower than the fastest address for that name. Hover a cell for the numbers. The columns are the best five addresses and your network's DNS." }
+    Heading { eyebrow: "By domain"; title: "Lookup time by domain"
+              helpTitle: "How do I read this grid?"
+              helpBody: "Each cell is the median lookup time of one domain on one server, in milliseconds. Darker cells are slower than the fastest server for that domain. A domain that is slow on one server only points to that server. The columns are the 5 fastest servers and Automatic DNS (Auto)." }
     Row {
         Layout.fillWidth: true
         spacing: 2
@@ -34,7 +35,7 @@ Card {
         Repeater {
             model: hm.cols
             delegate: Text { required property var modelData; required property int index
-                             width: hm.cellW; text: modelData.baseline ? "You" : "#" + modelData.rank; horizontalAlignment: Text.AlignHCenter
+                             width: hm.cellW; text: modelData.baseline ? "Auto" : "#" + modelData.rank; horizontalAlignment: Text.AlignHCenter
                              color: theme.c.tx2; font.pixelSize: Math.round(11 * theme.text); font.weight: Font.DemiBold
                              HoverHandler { id: hh }
                              ToolTip.visible: hh.hovered; ToolTip.text: modelData.label }
@@ -61,7 +62,7 @@ Card {
                     border.color: v == null ? theme.c.stroke : "transparent"
                     HoverHandler { id: ch }
                     ToolTip.visible: ch.hovered; ToolTip.delay: 200
-                    ToolTip.text: r.modelData.q + "\n" + modelData.label + ": " + (v == null ? "not asked" : v.toFixed(1) + " ms (" + (v - r.lo).toFixed(1) + " ms slower than the fastest)")
+                    ToolTip.text: r.modelData.q + "\n" + modelData.label + ": " + (v == null ? "Not asked" : v.toFixed(1) + " ms, " + (v - r.lo).toFixed(1) + " ms slower than the fastest server")
                     Text { anchors.centerIn: parent; text: v == null ? "" : v.toFixed(0)
                            color: f > 0.55 ? theme.c.accTx : theme.c.tx; font.pixelSize: Math.round(10 * theme.text) }
                 }
@@ -69,9 +70,9 @@ Card {
         }
     }
     BtnRow {
-        Btn { visible: hm.rows.length > hm.showNames; text: "Show " + Math.min(50, hm.rows.length - hm.showNames) + " more names"
-              tip: "Names asked of the most addresses come first"; onClicked: hm.showNames += 50 }
-        Btn { visible: hm.showNames > 25; text: "Show fewer"; tip: "Back to the first 25 names"; onClicked: hm.showNames = 25 }
+        Btn { visible: hm.rows.length > hm.showNames; text: "Show " + Math.min(50, hm.rows.length - hm.showNames) + " more domains"
+              tip: "Domains asked of the most servers are listed first"; onClicked: hm.showNames += 50 }
+        Btn { visible: hm.showNames > 25; text: "Show first 25 only"; onClicked: hm.showNames = 25 }
     }
-    Para { small: true; text: hm.rows.length + " names in this test. The number in each cell is milliseconds." }
+    Para { small: true; text: hm.rows.length + " domains in this test. Each cell shows milliseconds." }
 }

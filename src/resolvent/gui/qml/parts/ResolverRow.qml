@@ -53,10 +53,10 @@ AbstractButton {
                 spacing: 6
                 visible: !r.roomy && (r.filterTag !== "" || r.resolver.kind === "network")
                 Tag { visible: r.filterTag !== ""; tone: "warn"; text: r.filterTag }
-                Tag { visible: r.resolver.kind === "network"; tone: "cy"; text: "Baseline" }
+                Tag { visible: r.resolver.kind === "network"; tone: "cy"; text: "Comparison point"; tip: "Every test compares the other servers with Automatic DNS" }
             }
         }
         Tag { visible: r.roomy && r.filterTag !== ""; tone: "warn"; text: r.filterTag; Layout.rightMargin: 6 }
-        Tag { visible: r.roomy && r.resolver.kind === "network"; tone: "cy"; text: "Baseline"; Layout.rightMargin: 6 }
+        Tag { visible: r.roomy && r.resolver.kind === "network"; tone: "cy"; text: "Comparison point"; tip: "Every test compares the other servers with Automatic DNS"; Layout.rightMargin: 6 }
     }
 }

@@ -56,8 +56,9 @@ Popup {
                 id: body
                 width: scroller.width - 14
                 spacing: 12
-                Heading { eyebrow: "This network"; title: "Edit the network"
-                          helpBody: "The name is how this network appears in results and comparisons. Mobile data tests run at a lighter pace and warn about data use. Peak hours decide which tests count as peak in the decision." }
+                Heading { eyebrow: "Network"; title: "Edit network"
+                          helpTitle: "What do these settings change?"
+                          helpBody: "The name labels this network in results and comparisons. Mobile data tests send fewer lookups per second and show the data they use. Peak hours decide which tests count as peak tests for a recommendation." }
                 Text { text: "Name"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold }
                 TextField {
                     id: nameField
@@ -65,7 +66,7 @@ Popup {
                     maximumLength: 60
                     font.pixelSize: Math.round(13 * theme.text)
                     color: theme.c.tx
-                    placeholderText: "For example: Home Wi-Fi"
+                    placeholderText: "Home Wi-Fi"
                     placeholderTextColor: theme.c.tx3
                     selectByMouse: true
                     background: Rectangle { radius: 4; color: theme.c.card2; border.color: nameField.activeFocus ? theme.c.acc : theme.c.stroke2; border.width: nameField.activeFocus ? 2 : 1 }
@@ -76,13 +77,13 @@ Popup {
                 Flow {
                     Layout.fillWidth: true
                     spacing: 8
-                    CheckChip { title: "Home or office"; sub: "Normal pace"; tip: "A home, office, or other wired or Wi-Fi network"; on: ed.kind === "home"; onFlip: ed.kind = "home" }
-                    CheckChip { title: "Mobile data"; sub: "Lighter pace, data use shown"; tip: "A phone hotspot, USB tethering, or a built-in mobile modem. Usually metered."; on: ed.kind === "mobile"; onFlip: ed.kind = "mobile" }
+                    CheckChip { title: "Home or office"; sub: "Standard lookup speed"; tip: "A home, office or other wired or Wi-Fi network"; on: ed.kind === "home"; onFlip: ed.kind = "home" }
+                    CheckChip { title: "Mobile data"; sub: "Lower lookup speed, data use shown"; tip: "A phone hotspot, USB tethering or a built-in mobile modem, usually with a data limit"; on: ed.kind === "mobile"; onFlip: ed.kind = "mobile" }
                 }
                 Text { text: "Peak hours: " + ed.hour(ed.peakFrom) + " to " + ed.hour(ed.peakTo)
                        color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold
                        Layout.fillWidth: true; wrapMode: Text.Wrap }
-                Para { small: true; text: "When most people on this network's provider are online. Evenings are typical for homes." }
+                Para { small: true; text: "The hours when this network's internet provider is busiest. Evenings are typical for home internet. A test that runs mostly inside these hours counts as a peak test." }
                 GridLayout {
                     Layout.fillWidth: true
                     // Two pairs side by side only when both fit: label, -, hour, +.
@@ -113,8 +114,8 @@ Popup {
         }
         BtnRow {
             end: true
-            Btn { text: "Save"; tip: "Save the name, type, and peak hours for this network"; accent: true; enabled: nameField.text.trim() !== ""; onClicked: ed.save() }
-            Btn { text: "Cancel"; tip: "Close without saving"; onClicked: ed.close() }
+            Btn { text: "Save"; accent: true; enabled: nameField.text.trim() !== ""; onClicked: ed.save() }
+            Btn { text: "Cancel"; onClicked: ed.close() }
         }
     }
 }

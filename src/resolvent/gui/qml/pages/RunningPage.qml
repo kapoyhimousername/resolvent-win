@@ -25,7 +25,7 @@ ScrollView {
             else if (ev.type === "progress") { pg.prog = ev; if (ev.board) pg.board = ev.board.slice(0, 12) }
             else if (ev.type === "event" || ev.type === "unit-down") {
                 var e = pg.events.slice(-30)
-                e.push(ev.type === "event" ? (ev.what + (ev.detail ? ": " + ev.detail : "")) : ("Not tested: " + ev.label + " (" + ev.why + ")"))
+                e.push(ev.type === "event" ? (ev.what + (ev.detail ? ". " + ev.detail : "")) : ("Not tested: " + ev.label + ". " + ev.why))
                 pg.events = e
             }
             else if (ev.type === "finished") {
@@ -52,10 +52,10 @@ ScrollView {
     }
     onFracChanged: showOnTaskbar()
     function phaseText() {
-        if (!prog) return "Opening connections to the resolvers."
-        if (prog.phase === "probes") return "The DNS queries are done. Resolvent is checking how near the answers are."
-        if (prog.phase === "owners") return "Looking up who owns the answer addresses: " + prog.owners_done + " of " + prog.owners_total + "."
-        return prog.queries.toLocaleString(Qt.locale(), "f", 0) + " of about " + prog.planned.toLocaleString(Qt.locale(), "f", 0) + " queries"
+        if (!prog) return "Connecting to the servers…"
+        if (prog.phase === "probes") return "Lookups finished. Timing connections to the website addresses each server returned…"
+        if (prog.phase === "owners") return "Identifying the networks of the returned addresses… " + prog.owners_done + " of " + prog.owners_total + "."
+        return prog.queries.toLocaleString(Qt.locale(), "f", 0) + " of about " + prog.planned.toLocaleString(Qt.locale(), "f", 0) + " lookups sent"
                + (prog.rounds > 1 ? ", round " + prog.round + " of " + prog.rounds : "") + "."
     }
     function clock(sec) { sec = Math.max(0, Math.round(sec)); var m = Math.floor(sec / 60), x = sec % 60
@@ -70,10 +70,11 @@ ScrollView {
         Card {
             Layout.fillWidth: true
             Heading {
-                eyebrow: pg.state === "finished" ? "Done" : pg.state === "failed" ? "Stopped" : "Testing"
-                title: pg.state === "finished" ? "The test is finished" : pg.state === "failed" ? "The test stopped with an error"
+                eyebrow: pg.state === "finished" ? "Finished" : pg.state === "failed" ? "Stopped" : "Testing"
+                title: pg.state === "finished" ? "Test finished" : pg.state === "failed" ? "Test stopped by an error"
                        : (pg.app && pg.app.detected ? pg.app.detected.network.name : "")
-                helpBody: "Resolvent asks the resolvers in a shuffled order, at a steady pace, so no resolver gets an easier moment than another. It pings your router every second, and queries sent while the router was slow are set aside for every resolver alike."
+                helpTitle: "How does Resolvent keep the test fair?"
+                helpBody: "It asks the servers in a shuffled order at a steady pace, so no server gets a quieter moment than another. It also pings the router every second, and lookups sent while the router was slow are excluded for every server alike."
             }
             Para { visible: pg.state === "running" || pg.state === "stopping"; text: pg.phaseText() }
             // The gauge: time so far against the expected length on a radar dial, with the four numbers that
@@ -105,8 +106,8 @@ ScrollView {
                                text: pg.prog ? pg.clock(pg.prog.elapsed_s) + (gauge.total > 0 ? " of " + pg.clock(gauge.total) : "") : "0:00"
                                color: theme.c.tx; font.pixelSize: Math.round(22 * theme.text); font.weight: Font.Bold }
                         Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
-                               text: !pg.prog ? "Starting" : pg.prog.phase !== "dns" ? "Checking the answers"
-                                     : pg.prog.eta_s != null ? "about " + Math.max(1, Math.round(pg.prog.eta_s / 60)) + " min left" : "working"
+                               text: !pg.prog ? "Starting…" : pg.prog.phase !== "dns" ? "Checking answers…"
+                                     : pg.prog.eta_s != null ? "About " + Math.max(1, Math.round(pg.prog.eta_s / 60)) + " min left" : "Testing…"
                                color: theme.c.tx2; font.pixelSize: Math.round(12 * theme.text) }
                     }
                     Accessible.role: Accessible.ProgressBar
@@ -121,15 +122,15 @@ ScrollView {
                         model: [
                             {k: "Lookups", v: pg.prog ? pg.prog.queries.toLocaleString(Qt.locale(), "f", 0) : "0",
                              s: pg.prog ? "of about " + pg.prog.planned.toLocaleString(Qt.locale(), "f", 0) : "", tone: "",
-                             tip: "DNS lookups sent so far, of the number planned"},
+                             tip: "The planned number can drop when a server is stopped for failing"},
                             {k: "Failed", v: pg.prog ? String(pg.prog.errors) : "0", s: pg.prog && pg.prog.queries > 0
                              ? (100 * pg.prog.errors / pg.prog.queries).toFixed(1) + "% of lookups" : "", tone: pg.prog && pg.prog.errors > 0 ? "warn" : "ok",
-                             tip: "Lookups with no answer or an error. A resolver that fails often is paused for a minute."},
-                            {k: "Time set aside", v: pg.prog ? Math.round(pg.prog.set_aside_s || 0) + " s" : "0 s",
-                             s: pg.prog && pg.prog.ping_ms != null ? "router ping " + Math.round(pg.prog.ping_ms) + " ms" : "no router ping",
-                             tone: "", tip: "Moments when the PC paused or most resolvers failed at once. Lookups from them count for no resolver. Slow router moments are set aside too, after the test."},
-                            {k: "Pace", v: pg.prog ? pg.prog.rate.toFixed(1) + " per s" : "", s: pg.prog ? pg.prog.units_live + " addresses in the test" : "",
-                             tone: "", tip: "Lookups per second, kept under the speed limits in Settings"}]
+                             tip: "Lookups with no answer or an error. A server with a burst of errors is paused for 60 seconds."},
+                            {k: "Excluded time", v: pg.prog ? Math.round(pg.prog.set_aside_s || 0) + " s" : "0 s",
+                             s: pg.prog && pg.prog.ping_ms != null ? "Router ping " + Math.round(pg.prog.ping_ms) + " ms" : "No router ping",
+                             tone: "", tip: "Time when the PC paused or most servers failed at once. Lookups from that time count for no server. Router delays are excluded too, when the test is analyzed."},
+                            {k: "Pace", v: pg.prog ? pg.prog.rate.toFixed(1) + " per s" : "", s: pg.prog ? pg.prog.units_live + " servers in the test" : "",
+                             tone: "", tip: "Lookups per second, kept under the limits in Settings > Limits and scoring"}]
                         delegate: Rectangle {
                             required property var modelData
                             Layout.fillWidth: true
@@ -156,23 +157,24 @@ ScrollView {
                 model: pg.headline
                 delegate: Para { required property var modelData; text: modelData }
             }
-            Para { visible: pg.detail !== ""; text: pg.state === "failed" ? pg.detail : "The test ended early: " + pg.detail + ". The results cover what was measured." }
+            Para { visible: pg.detail !== ""; text: pg.state === "failed" ? pg.detail : "The test ended early because " + (pg.detail === "stopped by you" ? "you stopped it" : pg.detail) + ". The results cover what was measured until then." }
             BtnRow {
-                Btn { visible: pg.state === "running"; text: "Stop the test"; glyph: "\uE711"; tip: "End the test now. The results cover what was measured."
+                Btn { visible: pg.state === "running"; text: "Stop test"; glyph: "\uE711"; tip: "Ends the test now. Results cover what was measured until then, and a stopped test does not count toward a recommendation."
                       onClicked: { pg.state = "stopping"; pg.app.call("stop", {}) } }
-                Btn { visible: pg.state === "finished"; text: "Open the results"; glyph: "\uE9D9"; accent: true; tip: "See the ranking and what to set on each device"
+                Btn { visible: pg.state === "finished"; text: "View results"; glyph: "\uE9D9"; accent: true
                       onClicked: pg.app.page = "results" }
-                Btn { visible: pg.state === "finished" || pg.state === "failed"; text: "Set up another test"; glyph: "\uE768"; tip: "Back to the Test page"
+                Btn { visible: pg.state === "finished" || pg.state === "failed"; text: "New test"; glyph: "\uE768"; tip: "Returns to the Test page"
                       onClicked: { pg.state = "idle"; pg.app.page = "test" } }
             }
             Para { visible: pg.state === "finished"; small: true
-                   text: "If you turned off web protection for this test, turn it on again now." }
+                   text: "Turn web protection back on if you turned it off for this test." }
         }
         Card {
             visible: pg.board.length > 0
             Layout.fillWidth: true
-            Heading { eyebrow: "So far"; title: "Typical answer time"
-                      helpBody: "The middle value of the answers each resolver gave so far, on connections that were already open. The final ranking also counts failures, slow answers, and how near each answer points." }
+            Heading { eyebrow: "Live"; title: "Median lookup time so far"
+                      helpTitle: "Is this the final ranking?"
+                      helpBody: "No. This is the median lookup time of each server so far, on connections that were already open. The final score also counts failed lookups, the slowest lookups, and how distant each answer is." }
             Repeater {
                 model: pg.board
                 // On a narrow window the name gets a line of its own above the bar, so it is not cut short.
@@ -191,7 +193,7 @@ ScrollView {
                         Rectangle { height: parent.height; radius: 4; color: theme.c.acc
                                     width: modelData.median_ms ? parent.width * modelData.median_ms / pg.boardMax : 0 }
                     }
-                    Text { text: modelData.off ? "stopped" : modelData.median_ms != null ? modelData.median_ms.toFixed(1) + " ms" : "no answers yet"
+                    Text { text: modelData.off ? "Stopped" : modelData.median_ms != null ? modelData.median_ms.toFixed(1) + " ms" : "No answers yet"
                            color: theme.c.tx2; font.pixelSize: Math.round(12 * theme.text); Layout.preferredWidth: Math.max(Math.ceil(90 * theme.text), implicitWidth); horizontalAlignment: Text.AlignRight }
                 }
             }
@@ -199,8 +201,9 @@ ScrollView {
         Card {
             visible: pg.events.length > 0
             Layout.fillWidth: true
-            Heading { eyebrow: "Log"; title: "What happened"
-                      helpBody: "Pauses, blocked protocols, and slow moments as they happen, newest first. A resolver that fails too often within 30 seconds is paused for 60 seconds, which usually means it limits how fast it answers. Everything here is also saved in the test's folder." }
+            Heading { eyebrow: "Log"; title: "Test events"
+                      helpTitle: "What do these events mean?"
+                      helpBody: "Pauses, blocked protocols and slow moments, newest first. A server with too many errors within 30 seconds is paused for 60 seconds, which usually means its DNS provider limits how many lookups it answers. Every event is also saved in the test folder." }
             Repeater {
                 model: pg.events.slice(-10).reverse()
                 delegate: Para { required property var modelData; small: true; text: modelData }

@@ -36,11 +36,14 @@ ScrollView {
         Item { Layout.preferredHeight: 0 }
         Card {
             Layout.fillWidth: true
-            Heading { eyebrow: "Decide"; title: "Is it time to change DNS?"
-                      helpBody: "A single test can be lucky. Resolvent recommends a change only after four Standard or Thorough tests on the same network: two at peak (" + dv.peakText + " unless a network has its own peak hours) and two off-peak, on at least two days. A pick must be tied with the best in at least three of every four tests and pass every test. Imported 1.2.0 tests are shown in comparisons but not counted." }
+            Heading { eyebrow: "Decide"; title: dv.networks !== null && dv.networks.length === 0 ? "No tests count toward a recommendation yet" : "Recommendations by network"
+                      helpTitle: "When does Resolvent recommend a change?"
+                      helpBody: "After 4 Standard or Thorough tests on the same network: 2 at peak hours (" + dv.peakText + " unless the network has its own peak hours) and 2 off-peak, on at least 2 different days. One test can be affected by a brief slowdown, so a single test is never enough.\n\nA recommended server must be tied with the fastest in at least 3 of every 4 tests and be ranked in all of them. Quick, Overnight, Custom, stopped and imported tests can be compared but are not counted." }
             Para { visible: dv.error !== ""; text: dv.error; color: theme.c.red }
             Para { visible: dv.networks !== null && dv.networks.length === 0
-                   text: "No Standard or Thorough tests yet. Quick tests give a first impression and do not count toward a decision." }
+                   text: "A recommendation needs 4 Standard or Thorough tests on a network, 2 at peak hours and 2 off-peak, on at least 2 different days. Quick tests show early results but are not counted." }
+            BtnRow { visible: dv.networks !== null && dv.networks.length === 0 && !!dv.app
+                     Btn { text: "Go to Test page"; accent: true; glyph: "\uEC4A"; onClicked: dv.app.page = "test" } }
         }
         Repeater {
             model: dv.networks || []
@@ -49,16 +52,17 @@ ScrollView {
                 required property var modelData
                 Layout.fillWidth: true
                 Heading { eyebrow: "Network"; title: nc.modelData.network
-                          helpBody: "Each tile counts the Standard and Thorough tests on this network that finished. The bars below show, for each resolver, in how many of those tests it was tied with the best." }
+                          helpTitle: "What do the counts mean?"
+                          helpBody: "Each tile counts the completed Standard and Thorough tests on this network. The bars below show, for each server, in how many of those tests it was tied with the fastest." }
                 // Three progress tiles: tests at peak, tests off-peak, days.
                 GridLayout {
                     Layout.fillWidth: true
                     columns: dv.inner < 640 * theme.text ? 1 : 3
                     columnSpacing: 10; rowSpacing: 10
                     Repeater {
-                        model: [{name: "At peak", have: nc.modelData.peak, need: 2, tip: "Tests started at peak hours (" + dv.peakText + " unless this network has its own)"},
-                                {name: "Off-peak", have: nc.modelData.off_peak, need: 2, tip: "Tests started at other times"},
-                                {name: "Days", have: nc.modelData.days, need: 2, tip: "Different days with at least one counted test", days: true}]
+                        model: [{name: "Peak hours", have: nc.modelData.peak, need: 2, tip: "Tests that ran mostly during peak hours, " + theme.hours(nc.modelData.peak_hours || [19, 23])},
+                                {name: "Off-peak", have: nc.modelData.off_peak, need: 2, tip: "Tests that ran mostly outside peak hours"},
+                                {name: "Days", have: nc.modelData.days, need: 2, tip: "Different days with at least 1 counted test", days: true}]
                         delegate: Rectangle {
                             required property var modelData
                             readonly property bool done: modelData.have >= modelData.need
@@ -89,24 +93,24 @@ ScrollView {
                     Layout.fillWidth: true
                     spacing: 8
                     Glyph { code: nc.modelData.ready ? "\uE73E" : "\uE916"; size: 14; color: nc.modelData.ready ? theme.c.grn : theme.c.acc; Layout.alignment: Qt.AlignTop; Layout.topMargin: 2 }
-                    Para { text: "Next: " + nc.modelData.next; small: true }
+                    Para { text: nc.modelData.next; small: true }
                 }
                 Repeater {
                     model: nc.modelData.devices
                     delegate: DecisionCard { required property var modelData; d: modelData; ready: nc.modelData.ready }
                 }
                 Para { small: true; visible: nc.modelData.warm_runs.length > 0
-                       text: nc.modelData.warm_runs.length + (nc.modelData.warm_runs.length === 1 ? " test" : " tests") + " started within 6 hours of the one before on this network (warm cache), so your network's DNS may look faster in them than it is. They still count." }
+                       text: nc.modelData.warm_runs.length + (nc.modelData.warm_runs.length === 1 ? " test" : " tests") + " started within 6 hours of the previous test on this network. The router cache may still have held answers, so Automatic DNS may look faster in them than usual. These tests still count." }
                 Para { small: true; visible: nc.modelData.providers.length > 0
-                       text: "Provider: " + nc.modelData.providers.join(", ") + ". Tests count for one network even when the provider moved your line to another of its numbers." }
+                       text: "Internet provider: " + nc.modelData.providers.join(", ") + ". Tests count for one network even when the internet provider moves the line to another of its network numbers." }
                 Para { small: true; visible: Object.keys(nc.modelData.not_counted).length > 0
-                       text: "Not counted here: " + Object.keys(nc.modelData.not_counted).map(function (k) { return nc.modelData.not_counted[k] + " "
-                             + ({custom: "Custom", length: "Quick or Overnight", imported: "imported", stopped: "stopped early"})[k] }).join(", ") + ". Compare shows them." }
+                       text: "Not counted: " + Object.keys(nc.modelData.not_counted).map(function (k) { return nc.modelData.not_counted[k] + " "
+                             + ({custom: "Custom", length: "Quick or Overnight", imported: "imported", stopped: "stopped early"})[k] }).join(", ") + ". Compare can still show these tests." }
                 // The tie grid: each resolver against each counted test, oldest first. Filled: tied with the best.
-                Text { visible: nc.modelData.grid.length > 0; text: "Test by test"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold
+                Text { visible: nc.modelData.grid.length > 0; text: "Results by test"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold
                        Layout.fillWidth: true; Layout.topMargin: 6 }
                 Para { visible: nc.modelData.grid.length > 0; small: true
-                       text: "Green: tied with the best in that test. Gray: ranked but slower. Red: not ranked. The number is its rank. Hover a cell for the score." }
+                       text: "Each column is one test, oldest first. P marks a peak-hours test, O an off-peak test, and * a test where the router cache may have been warm. Green means tied with the fastest, gray means ranked but slower, and red means not ranked. Each number is the rank. Point to a cell for the score." }
                 Flickable {
                     visible: nc.modelData.grid.length > 0
                     Layout.fillWidth: true
@@ -127,7 +131,7 @@ ScrollView {
                                                         color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text); font.weight: Font.DemiBold
                                                         HoverHandler { id: rh }
                                                         ToolTip.visible: rh.hovered; ToolTip.text: (modelData.started ? new Date(modelData.started * 1000).toLocaleString(Qt.locale(), "d MMM, HH:mm") : modelData.run_id)
-                                                                         + ", " + modelData.time_of_day + (modelData.warm ? ", warm cache" : "") } }
+                                                                         + ", " + modelData.time_of_day + (modelData.warm ? ", router cache may be warm" : "") } }
                         }
                         Repeater {
                             model: nc.modelData.grid
@@ -148,15 +152,15 @@ ScrollView {
                                                color: theme.c.tx; font.pixelSize: Math.round(11 * theme.text) }
                                         HoverHandler { id: gh }
                                         ToolTip.visible: gh.hovered; ToolTip.delay: 200
-                                        ToolTip.text: !modelData ? "Not in this test" : !modelData.eligible ? "Not ranked: " + modelData.why_not
-                                                      : (modelData.tied ? "Tied with the best, " : "Ranked, ") + "score " + modelData.score.toFixed(1) + " ms"
+                                        ToolTip.text: !modelData ? "Not in this test" : !modelData.eligible ? "Not ranked. " + modelData.why_not
+                                                      : (modelData.tied ? "Tied with the fastest. " : "Ranked, slower than the fastest. ") + "Score " + modelData.score.toFixed(1) + " ms."
                                     }
                                 }
                             }
                         }
                     }
                 }
-                Text { visible: nc.modelData.tally.length > 0; text: "How often each resolver was tied with the best (" + nc.modelData.runs + " counted tests)"
+                Text { visible: nc.modelData.tally.length > 0; text: "Tied with the fastest, by server (" + nc.modelData.runs + " counted tests)"
                        color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text); font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 Repeater {
                     model: nc.modelData.tally.slice(0, 12)
@@ -172,7 +176,7 @@ ScrollView {
                                Layout.columnSpan: parent.narrow ? 2 : 1; Layout.fillWidth: parent.narrow
                                Layout.preferredWidth: parent.narrow ? -1 : Math.min(320 * theme.text, dv.inner * 0.45) }
                         Meter { Layout.fillWidth: true; value: parent.modelData.runs ? parent.modelData.tied / parent.modelData.runs : 0 }
-                        Text { text: parent.modelData.tied + " of " + parent.modelData.runs + (parent.modelData.eligible < parent.modelData.runs ? ", failed " + (parent.modelData.runs - parent.modelData.eligible) : "")
+                        Text { text: parent.modelData.tied + " of " + parent.modelData.runs + (parent.modelData.eligible < parent.modelData.runs ? ", not ranked in " + (parent.modelData.runs - parent.modelData.eligible) : "")
                                color: parent.pick ? theme.c.acc : theme.c.tx2; font.pixelSize: Math.round(12 * theme.text)
                                Layout.preferredWidth: Math.max(Math.ceil(110 * theme.text), implicitWidth); horizontalAlignment: Text.AlignRight }
                     }

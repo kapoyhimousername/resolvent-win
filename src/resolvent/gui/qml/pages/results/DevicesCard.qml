@@ -9,8 +9,9 @@ Card {
     property var s: null
     Layout.fillWidth: true
     visible: !!s && s.devices.length > 0
-    Heading { eyebrow: "Your devices"; title: "What this test says to set"
-              helpBody: "Each device gets only servers it can use: its protocols, how many servers it takes, and the filtering it may get. One test can be lucky, so a change is worth making only when the same picks win across four Standard or Thorough tests (see Decide). Devices and the servers they use now are set in Settings." }
+    Heading { eyebrow: "Devices"; title: "Servers for each device"
+              helpTitle: "Should I change my DNS settings after one test?"
+              helpBody: "Not yet. One test can be affected by a brief slowdown, so make a change only when Decide recommends it, after 4 Standard or Thorough tests on this network.\n\nEach device gets only servers it can use: the protocols it supports, how many servers it takes, and the filtering allowed. Devices and their current servers are set in Settings > Devices." }
     Repeater {
         model: dvc.s ? dvc.s.devices : []
         delegate: ColumnLayout {
@@ -25,8 +26,8 @@ Card {
             Seg {
                 visible: !!dev.modelData.same_company
                 current: dev.choice
-                items: [{id: "different", name: "Different companies", tip: "Safer: if one company has an outage, the other still answers"},
-                        {id: "same", name: "Same company", tip: "More consistent: every server sends you to the same content servers, but one outage takes them all down"}]
+                items: [{id: "different", name: "Different DNS providers", tip: "Servers from 2 DNS providers, so an outage at one provider does not stop DNS on the device"},
+                        {id: "same", name: "Same DNS provider", tip: "All servers from one DNS provider. Website answers stay consistent, but an outage at that provider stops all of them."}]
                 onPicked: function (id) { dev.choice = id }
             }
             Para { text: dev.shown.verdict }

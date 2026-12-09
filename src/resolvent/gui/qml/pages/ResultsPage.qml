@@ -60,7 +60,7 @@ Item {
     // keeps its height for the results.
     component ImportBtn: Btn {
         text: "Import 1.2.0 results"; glyph: "\uE8B5"
-        tip: "Copies the results of Resolvent 1.2.0 (from Linux) and analyzes them again. The originals are not changed, and imported tests can only be viewed."
+        tip: "Copies tests from Resolvent 1.2.0 for Linux and analyzes them with the current rules. The original files are not changed. Imported tests do not count toward a recommendation."
         onClicked: importDialog.open()
     }
     function runName(r) { return r.network && r.network.name ? r.network.name : "Imported from 1.2.0" }
@@ -111,9 +111,9 @@ Item {
         id: importDialog
         title: "Choose the Resolvent 1.2.0 results folder"
         onAccepted: {
-            pg.importNote = "Importing. Each test is analyzed again with the 2.0 rules, which takes a few seconds per test."
+            pg.importNote = "Importing tests… Each test is analyzed again with the current rules, which takes a few seconds per test."
             pg.app.call("import", {path: backend.localPath(selectedFolder)}, function (ok, d) {
-                if (!ok) { pg.importNote = "The import failed: " + d; return }
+                if (!ok) { pg.importNote = "Could not import the tests. " + d; return }
                 pg.importNote = "Imported " + d.imported.length + (d.imported.length === 1 ? " test" : " tests")
                                 + (d.skipped.length ? ". Skipped " + d.skipped.length + ": " + d.skipped.slice(0, 3).join("; ") + (d.skipped.length > 3 ? "; and more" : "") : "") + "."
                 pg.load()
@@ -130,9 +130,9 @@ Item {
             spacing: 12
             Seg {
                 current: pg.view
-                items: [{id: "tests", name: "One test", tip: "The results of one test"},
-                        {id: "compare", name: "Compare", tip: "Two or more tests side by side"},
-                        {id: "decide", name: "Decide", tip: "Whether there are enough tests to change DNS, and what to pick"}]
+                items: [{id: "tests", name: "One test", tip: "Every result of the selected test"},
+                        {id: "compare", name: "Compare", tip: "Scores of 2 or more tests side by side"},
+                        {id: "decide", name: "Decide", tip: "Recommendation for each network, based on its counted tests"}]
                 onPicked: function (id) { pg.view = id }
             }
         }
@@ -153,7 +153,8 @@ Item {
             Layout.preferredWidth: 300
             Layout.fillHeight: true
             Heading { eyebrow: "Results"; title: "Tests (" + pg.runs.length + ")"
-                      helpBody: "Every test is kept in Documents\\Resolvent\\runs. Tests imported from Resolvent 1.2.0 are marked and can only be viewed." }
+                      helpTitle: "Where are tests saved?"
+                      helpBody: "Each test is saved in its own folder in Documents\\Resolvent\\runs. Tests imported from Resolvent 1.2.0 are marked, and do not count toward a recommendation." }
             ListView {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -179,16 +180,19 @@ Item {
                     visible: pg.narrow && pg.runs.length > 0
                     Layout.fillWidth: true
                     Heading { eyebrow: "Results"; title: "Tests (" + pg.runs.length + ")"
-                              helpBody: "Every test is kept in Documents\\Resolvent\\runs. Tests imported from Resolvent 1.2.0 are marked and can only be viewed." }
+                              helpTitle: "Where are tests saved?"
+                      helpBody: "Each test is saved in its own folder in Documents\\Resolvent\\runs. Tests imported from Resolvent 1.2.0 are marked, and do not count toward a recommendation." }
                     Para { visible: !!pg.current; text: pg.current ? pg.runName(pg.current) + ", " + pg.runWhen(pg.current) : "" }
-                    BtnRow { Btn { text: "Choose another test"; glyph: "\uEA37"; tip: "Show the list of your tests"; onClicked: picker.open() }
+                    BtnRow { Btn { text: "Choose another test"; glyph: "\uEA37"; onClicked: picker.open() }
                              ImportBtn {} }
                 }
                 Card {
                     visible: !pg.summary
                     Layout.fillWidth: true
-                    Para { text: pg.error !== "" ? pg.error : pg.runs.length ? "Loading the results." : "No tests yet. Results appear here after your first test." }
-                    BtnRow { visible: pg.narrow && pg.runs.length === 0; ImportBtn {} }
+                    Para { text: pg.error !== "" ? pg.error : pg.runs.length ? "Loading results…" : "No tests yet. Results appear here when a test finishes." }
+                    BtnRow { visible: pg.runs.length === 0 && pg.error === ""
+                             Btn { text: "Go to Test page"; accent: true; glyph: "\uEC4A"; onClicked: pg.app.page = "test" }
+                             ImportBtn { visible: pg.narrow } }
                 }
                 HeroCard {
                     visible: !!pg.summary
@@ -197,9 +201,9 @@ Item {
                 Card {
                     visible: !!pg.summary && pg.summary.headline.length > 0
                     Layout.fillWidth: true
-                    Heading { eyebrow: "In short"; title: "What this test found"
-                              helpTitle: "Reading the score"
-                              helpBody: "The score is the average wait for one everyday lookup, in milliseconds, plus a cost for failed lookups and for answers that point farther away than the best answer. Lower is better. Results whose 95% ranges overlap with the best one are tied with it: this test cannot tell them apart." }
+                    Heading { eyebrow: "Summary"; title: "Key findings"
+                              helpTitle: "How is the score calculated?"
+                              helpBody: "The score is the average lookup time in milliseconds, plus a cost for failed lookups and for answers that send you to a more distant website server. Lower is better. Servers whose 95% ranges overlap with the fastest one are tied with it, because this test cannot tell them apart." }
                     Repeater { model: pg.summary ? pg.summary.headline : []
                                delegate: Para { required property var modelData; text: modelData } }
                 }
@@ -220,7 +224,8 @@ Item {
                 ProtocolsCard { s: pg.summary; ranked: pg.ranked }
                 HeatmapCard { s: pg.summary; ranked: pg.ranked }
                 TableCard { visible: !!pg.summary; units: pg.summary ? pg.summary.units : [] }
-                NotesCard { s: pg.summary }
+                NotesCard { s: pg.summary; part: "unranked" }
+                NotesCard { s: pg.summary; part: "notes" }
                 Item { Layout.preferredHeight: 8 }
             }
         }

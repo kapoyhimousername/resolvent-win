@@ -103,6 +103,20 @@ class Theme(QObject):
             self._mica = on
             self.changed.emit()
 
+    @Slot("QVariantList", result=str)
+    def hours(self, span: Any) -> str:
+        """Peak hours as text: [19, 23] gives "7 PM to 11 PM" (decide._hours writes the same)."""
+        try:
+            a, b = (int(x) for x in list(span)[:2])
+        except (TypeError, ValueError):
+            a, b = 19, 23
+
+        def h(x: int) -> str:
+            x %= 24
+            return f"{12 if x % 12 == 0 else x % 12} {'AM' if x < 12 else 'PM'}"
+
+        return f"{h(a)} to {h(b)}"
+
     @Slot(str)
     def setMode(self, mode: str) -> None:  # noqa: N802  (QML naming)
         if mode in MODES and mode != self._mode:

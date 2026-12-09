@@ -532,7 +532,7 @@ class Engine:
 
     async def cmd_stop(self, msg: dict[str, Any]) -> Any:
         if self.session and self.run_task and not self.run_task.done():
-            self.session.stop(msg.get("reason") or "stopped by you")
+            self.session.stop(msg.get("reason") or "you stopped it")
             return {"stopping": True}
         return {"stopping": False}
 

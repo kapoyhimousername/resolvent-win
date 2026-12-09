@@ -614,7 +614,7 @@ class Runner:
         await asyncio.gather(*(one(ip) for ip in ips))
 
     # ------------------------------------------------------------ main
-    def request_stop(self, reason: str = "stopped by you") -> None:
+    def request_stop(self, reason: str = "you stopped it") -> None:
         if not self.stop:
             self.stop, self.stop_reason = True, reason
             self.event("Stopping", "Finishing the queries in flight. Partial results will be reported.")

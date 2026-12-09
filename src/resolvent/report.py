@@ -71,7 +71,7 @@ def build_summary(run_dir: Path, a: Analysis, cfg: Config | None) -> dict[str, A
     net = meta.get("network") or {}
     out = {
         "analyzed_by": __version__, "format": meta.get("format", 1), "run_id": run_dir.name,
-        "started": res.get("started"), "finished": res.get("finished"), "stop_reason": res.get("stop_reason", ""),
+        "started": res.get("started"), "finished": res.get("finished"), "stop_reason": {"stopped by you": "you stopped it"}.get(res.get("stop_reason", ""), res.get("stop_reason", "")),
         "profile": meta.get("profile"), "profile_title": meta.get("profile_title", meta.get("profile")),
         "time_of_day": time_of_day(res.get("started"), res.get("finished"), meta.get("peak_hours")) or meta.get("time_of_day", ""),
         "network": dict({k: net.get(k) for k in ("id", "name", "kind", "ssid")}, provider=net.get("provider") or {}),
@@ -188,7 +188,7 @@ def text_summary(summary: dict[str, Any]) -> str:
     lines = [f"Resolvent {summary['analyzed_by']}: {summary['profile_title']} run {summary['run_id']}",
              f"Network: {summary['network'].get('name') or 'unknown'} ({summary['time_of_day'] or 'time unknown'})", ""]
     if summary["stop_reason"]:
-        lines += [f"The run ended early: {summary['stop_reason']}.", ""]
+        lines += [f"The test ended early because {summary['stop_reason']}. The results cover what was measured until then.", ""]
     lines += summary["headline"] + [""]
     if excluded_note(summary):
         lines.append(excluded_note(summary))

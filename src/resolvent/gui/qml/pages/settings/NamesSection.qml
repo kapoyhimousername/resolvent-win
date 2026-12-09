@@ -42,24 +42,25 @@ ColumnLayout {
     Card {
         visible: sec.editing !== ""
         Layout.fillWidth: true
-        Heading { eyebrow: sec.editing === "+" ? "New list" : "Edit the list"
-                  title: sec.editing === "+" ? "A list of your own" : (sec.form.description || sec.editing) }
-        Text { visible: sec.editing === "+"; text: "Id (a short name for the list)"; color: theme.c.tx; font.weight: Font.DemiBold
+        Heading { eyebrow: sec.editing === "+" ? "New list" : "Edit list"
+                  title: sec.editing === "+" ? "New domain list" : (sec.form.description || sec.editing) }
+        Text { visible: sec.editing === "+"; text: "List ID"; color: theme.c.tx; font.weight: Font.DemiBold
                font.pixelSize: Math.round(13 * theme.text); Layout.fillWidth: true; wrapMode: Text.Wrap }
         TextField {
             visible: sec.editing === "+"
             Layout.fillWidth: true
             text: sec.form.id || ""; placeholderText: "my-sites"; maximumLength: 40
             font.pixelSize: Math.round(13 * theme.text); color: theme.c.tx; placeholderTextColor: theme.c.tx3
-            Accessible.name: "List id"
+            Accessible.name: "List ID"
             background: Rectangle { radius: 4; color: theme.c.card2; border.color: parent.activeFocus ? theme.c.acc : theme.c.stroke2 }
             onTextEdited: sec.form = Object.assign({}, sec.form, {id: text.trim()})
         }
-        Text { text: "What the list is for"; color: theme.c.tx; font.weight: Font.DemiBold; font.pixelSize: Math.round(13 * theme.text)
+        Para { visible: sec.editing === "+"; small: true; text: "Identifies the list in settings files and test results. Lowercase letters, numbers and hyphens, up to 40." }
+        Text { text: "Description"; color: theme.c.tx; font.weight: Font.DemiBold; font.pixelSize: Math.round(13 * theme.text)
                Layout.fillWidth: true; wrapMode: Text.Wrap }
         TextField {
             Layout.fillWidth: true
-            text: sec.form.description || ""; placeholderText: "Sites I use for work"; maximumLength: 200
+            text: sec.form.description || ""; placeholderText: "Websites used for work"; maximumLength: 200
             font.pixelSize: Math.round(13 * theme.text); color: theme.c.tx; placeholderTextColor: theme.c.tx3
             Accessible.name: "What the list is for"
             background: Rectangle { radius: 4; color: theme.c.card2; border.color: parent.activeFocus ? theme.c.acc : theme.c.stroke2 }
@@ -68,20 +69,20 @@ ColumnLayout {
         }
         Flow {
             Layout.fillWidth: true; spacing: 8
-            CheckChip { title: "Use in every test"; sub: "Otherwise only when you pick it on the Test page"; on: !!sec.form["default"]
-                        tip: "Lists used by default are in every test"
+            CheckChip { title: "Use in standard tests"; sub: "Off: only a Custom test that selects it uses it"; on: !!sec.form["default"]
+                        tip: "Quick, Standard, Thorough and Overnight tests look up every list that has this on"
                         onFlip: sec.form = Object.assign({}, sec.form, {"default": !sec.form["default"]}) }
-            CheckChip { title: "Names that resolvers route"; sub: "Answers depend on where you ask from"; on: !!sec.form.steered
-                        tip: "On for sites on content networks (most sites). Their answers are checked for the closest server."
+            CheckChip { title: "Location-dependent answers"; sub: "Checks which website server each answer points to"; on: !!sec.form.steered
+                        tip: "Turn on for websites served from content delivery networks, which is most large sites. Each server's answer is checked for distance to the nearest website server."
                         onFlip: sec.form = Object.assign({}, sec.form, {steered: !sec.form.steered}) }
         }
-        Text { text: "Names, one per line. A pasted site address keeps only its name."; color: theme.c.tx; font.weight: Font.DemiBold
+        Text { text: "Domains, one per line"; color: theme.c.tx; font.weight: Font.DemiBold
                font.pixelSize: Math.round(13 * theme.text); Layout.fillWidth: true; wrapMode: Text.Wrap }
         TextBox {
             id: box
             Layout.fillWidth: true
             rows: 8
-            label: "Names, one per line"
+            label: "Domains, one per line"
             bad: sec.checked.errors > 0
             onEdited: sec.recheck()
         }
@@ -90,34 +91,35 @@ ColumnLayout {
                 return {number: l.line, text: l.text, ok: l.error === "", words: l.error || l.note, note: ""} })
         }
         Para { small: true
-               text: sec.checked.names.length + " names will be saved" + (sec.checked.errors ? ". " + sec.checked.errors + " lines need a change first." : ".") }
+               text: sec.checked.names.length + " domains will be saved" + (sec.checked.errors ? ". " + sec.checked.errors + (sec.checked.errors === 1 ? " line needs" : " lines need") + " a fix first." : ". A pasted website address keeps only its domain.") }
         Repeater {
             model: sec.formProblems
             delegate: Para { required property var modelData; small: true; color: theme.c.red; text: modelData.error }
         }
         Para { visible: sec.deadIn(sec.checked.names).length > 0; small: true; color: theme.c.amb
-               text: "No resolver gave an address for: " + sec.deadIn(sec.checked.names).map(function (d) { return d.q }).join(", ") + "." }
+               text: "No server returned an address for " + sec.deadIn(sec.checked.names).map(function (d) { return d.q }).join(", ") + " in recent tests." }
         BtnRow {
-            Btn { text: "Save the list"; accent: true; glyph: "\uE74E"; enabled: sec.canSave; tip: "Every test from now on uses the saved list"; onClicked: sec.save() }
-            Btn { text: "Clean up"; tip: "Rewrite every line as the name that will be saved, and drop repeats and notes"
+            Btn { text: "Save list"; accent: true; glyph: "\uE74E"; enabled: sec.canSave; tip: "Tests from now on use the saved list"; onClicked: sec.save() }
+            Btn { text: "Clean up"; tip: "Rewrites each line as the domain that will be saved, and removes repeats and notes"
                   onClicked: box.text = sec.checked.names.join("\n") }
-            Btn { visible: sec.deadIn(sec.checked.names).length > 0; text: "Take out the names that got no address"
-                  tip: "Removes the names no resolver answered in your recent tests"; onClicked: sec.removeDead() }
+            Btn { visible: sec.deadIn(sec.checked.names).length > 0; text: "Remove domains with no answer"
+                  tip: "Removes the domains that no server returned an address for in recent tests"; onClicked: sec.removeDead() }
             Btn { visible: sec.editing !== "+" && (sec.sets.filter(function (x) { return x.id === sec.editing })[0] || {}).source !== "built in"
-                  text: (sec.sets.filter(function (x) { return x.id === sec.editing })[0] || {}).source === "changed" ? "Put back the built-in list" : "Remove the list"
-                  tip: "Your version of this list is deleted"
+                  text: (sec.sets.filter(function (x) { return x.id === sec.editing })[0] || {}).source === "changed" ? "Restore built-in list" : "Remove list"
+                  tip: "Deletes your version of this list"
                   onClicked: sec.page.apply("set_remove", {id: sec.editing}, function (ok) { if (ok) sec.editing = "" }) }
-            Btn { text: "Cancel"; tip: "Close without saving"; onClicked: sec.editing = "" }
+            Btn { text: "Cancel"; onClicked: sec.editing = "" }
         }
     }
     Card {
         Layout.fillWidth: true
-        Heading { eyebrow: "Names"; title: "Lists of names a test looks up"
-                  helpBody: "A test looks up names from these lists: the sites, apps and games people here use. Lists marked as used by default are in every test. You can change a built-in list (your copy is kept over it), put it back as it came, or add lists of your own, for example your work's sites." }
+        Heading { eyebrow: "Domains"; title: "Domain lists"
+                  helpTitle: "Which domains does a test look up?"
+                  helpBody: "Domains from the lists that have Use in standard tests on. The built-in lists cover websites, apps and games commonly used in the Philippines and worldwide. You can edit a built-in list, which keeps your version over it, restore it, or add your own lists, for example websites used for work." }
         Para { small: true; visible: sec.dead.length > 0
-               text: sec.dead.length + (sec.dead.length === 1 ? " name" : " names") + " got no address from any resolver in your last "
-                     + (sec.page && sec.page.st ? sec.page.st.recent_tests : 0) + " tests. They are marked in their lists below. A name like that tells nothing about speed." }
-        BtnRow { Btn { text: "Add a list"; glyph: "\uE710"; accent: true; tip: "A new list of names of your own"; enabled: sec.editing === ""; onClicked: sec.begin(null) } }
+               text: sec.dead.length + (sec.dead.length === 1 ? " domain" : " domains") + " got no address from any server in the last "
+                     + (sec.page && sec.page.st ? sec.page.st.recent_tests : 0) + " tests. They are marked in their lists below. A domain with no answer cannot measure speed, so it is excluded from scores." }
+        BtnRow { Btn { text: "Add list"; glyph: "\uE710"; accent: true; enabled: sec.editing === ""; onClicked: sec.begin(null) } }
         Repeater {
             model: sec.sets
             delegate: ColumnLayout {
@@ -136,13 +138,13 @@ ColumnLayout {
                         spacing: 2
                         Text { text: row.s.description; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold
                                Layout.fillWidth: true; wrapMode: Text.Wrap }
-                        Text { text: row.s.names.length + " names, " + (row.s["default"] ? "used by default" : "used when you pick it")
-                                     + ", " + (row.s.source === "changed" ? "built in, changed by you" : row.s.source)
-                                     + (row.bad.length ? ", " + row.bad.length + " got no address" : "")
+                        Text { text: row.s.names.length + " domains, " + (row.s["default"] ? "in standard tests" : "Custom tests only")
+                                     + ", " + (row.s.source === "changed" ? "built-in, edited" : row.s.source === "built in" ? "built-in" : "added by you")
+                                     + (row.bad.length ? ", " + row.bad.length + " with no answer" : "")
                                color: row.bad.length ? theme.c.amb : theme.c.tx3; font.pixelSize: Math.round(11 * theme.text)
                                Layout.fillWidth: true; wrapMode: Text.Wrap }
                     }
-                    Btn { text: "Edit"; enabled: sec.editing === ""; tip: "See and change the names in this list"; onClicked: sec.begin(row.s) }
+                    Btn { text: "Edit"; enabled: sec.editing === ""; onClicked: sec.begin(row.s) }
                 }
             }
         }

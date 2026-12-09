@@ -179,7 +179,8 @@ def html_report(summary: dict[str, Any], decision: dict[str, Any] | None = None)
         hero = (f'<section class="card hero">{radar_svg(blips)}<div class=herobody><p class=eyebrow>{title}</p>'
                 f'<h2 class=big>{e(best["label"])}</h2>{bars}{delta}{_evidence_html(decision, best, s.get("profile"))}'
                 f'<p class=tags>{tags}</p></div></section>')
-    ended = f"<p class=warn>The test ended early: {e(s['stop_reason'])}.</p>" if s.get("stop_reason") else ""
+    ended = (f"<p class=warn>The test ended early because {e(s['stop_reason'])}. The results cover what was measured until "
+             "then, and the test does not count toward a recommendation.</p>") if s.get("stop_reason") else ""
     head = (f'<section class=card><p class=eyebrow>{e(str(s.get("profile_title") or ""))} test, {e(s.get("time_of_day") or "")}</p>'
             f'<h1>{e(net)}</h1><p class=small>{e(when)}</p>{ended}'
             + "".join(f"<p>{e(x)}</p>" for x in s.get("headline", [])) + "</section>")

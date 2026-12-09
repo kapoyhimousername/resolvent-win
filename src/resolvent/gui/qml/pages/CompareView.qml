@@ -57,7 +57,7 @@ ScrollView {
         var base = result.rows.filter(function (r) { return r.baseline })[0]
         if (base) rows.push(base)
         var colors = [theme.c.s1, theme.c.s2, theme.c.s3, theme.c.s7, theme.c.tx3]
-        return rows.map(function (r, i) { return {name: r.baseline ? "Your network's DNS" : r.label, color: colors[i],
+        return rows.map(function (r, i) { return {name: r.baseline ? "Automatic DNS" : r.label, color: colors[i],
                                                   points: r.cells.map(function (c, j) { return [j, c && c.rank ? c.score : null] })} })
     }
     readonly property var peakRows: {
@@ -82,9 +82,10 @@ ScrollView {
         Item { Layout.preferredHeight: 0 }
         Card {
             Layout.fillWidth: true
-            Heading { eyebrow: "Compare"; title: "Pick the tests to compare (" + cv.picked.length + ")"
-                      helpBody: "Pick two or more tests. Each resolver gets one row and each test one column, oldest on the left. Tests from different networks can be compared, but their scores describe different networks." }
-            Para { visible: cv.runs.length < 2; text: "Comparing needs at least two tests. Run another test, or import your Resolvent 1.2.0 results." }
+            Heading { eyebrow: "Compare"; title: "Tests to compare (" + cv.picked.length + " selected)"
+                      helpTitle: "How does Compare work?"
+                      helpBody: "Select 2 or more tests. Each server gets one row and each test one column, with the oldest test on the left. Tests from different networks can be compared, but each score describes its own network." }
+            Para { visible: cv.runs.length < 2; text: "Comparing needs at least 2 tests. Run another test, or import results from Resolvent 1.2.0 on the One test view." }
             Flow {
                 Layout.fillWidth: true
                 spacing: 8
@@ -117,23 +118,25 @@ ScrollView {
         Card {
             visible: !!cv.result
             Layout.fillWidth: true
-            Heading { eyebrow: "Before you compare"; title: cv.result && cv.result.same_network ? "One network: " + cv.result.networks[0] : "Different networks"
-                      helpBody: "A network is told apart by its router, Wi-Fi name and provider, not by the provider's number. Philippine providers move a line between their own numbers (ASNs) and give it a new public address often, so the same home can show a different number from test to test and is still one network." }
+            Heading { eyebrow: "Networks"; title: cv.result && cv.result.same_network ? "One network: " + cv.result.networks[0] : "Different networks"
+                      helpTitle: "How does Resolvent recognize a network?"
+                      helpBody: "By the router, the Wi-Fi name and the internet provider, not by the network number (ASN). Philippine internet providers often move a line between their own network numbers and public addresses, so one home can show a different number from test to test and still be one network." }
             Para { small: true; visible: !!cv.result && !cv.result.same_network
-                   text: cv.result ? "These tests come from " + cv.result.networks.length + " networks (" + cv.result.networks.join(", ") + "). Each score describes its own network, so a difference can be the network, not the resolver." : "" }
+                   text: cv.result ? "These tests come from " + cv.result.networks.length + " networks (" + cv.result.networks.join(", ") + "). Each score describes its own network, so a difference can come from the network rather than the server." : "" }
             Para { small: true; visible: !!cv.result && cv.result.same_network && cv.result.provider_numbers.length > 1
-                   text: cv.result ? "The provider's number changed between these tests (" + cv.result.provider_numbers.join(", ") + "). That is the provider moving your line, not a different network." : "" }
+                   text: cv.result ? "The internet provider's network number changed between these tests (" + cv.result.provider_numbers.join(", ") + "). The internet provider moved the line between its own networks, so the tests still describe one network." : "" }
             Para { small: true; visible: !!cv.result && cv.result.runs.some(function (r) { return r.warm })
-                   text: cv.result ? "Warm cache: " + cv.result.runs.filter(function (r) { return r.warm }).map(function (r) { return cv.label(r) + " (" + Math.round(r.gap_minutes) + " min after the one before)" }).join(", ")
+                   text: cv.result ? "Router cache may be warm in " + cv.result.runs.filter(function (r) { return r.warm }).map(function (r) { return cv.label(r) + " (" + Math.round(r.gap_minutes) + " min after the previous test)" }).join(", ")
                          + ". These started within 6 hours of the previous test on the network, so the router may have answered from its cache. That makes your network's DNS look faster than usual." : "" }
             Para { small: true; visible: !!cv.result && cv.result.runs.some(function (r) { return !r.counted })
-                   text: cv.result ? "Not counted in Decide: " + cv.result.runs.filter(function (r) { return !r.counted }).map(function (r) { return cv.label(r) + " (" + (r.imported ? "imported" : r.profile_title || r.profile) + ")" }).join(", ") + ". They can still be compared." : "" }
+                   text: cv.result ? "Not counted toward a recommendation: " + cv.result.runs.filter(function (r) { return !r.counted }).map(function (r) { return cv.label(r) + " (" + (r.imported ? "imported" : r.profile_title || r.profile) + ")" }).join(", ") + ". These tests can still be compared." : "" }
         }
         Card {
             visible: !!cv.result && cv.result.runs.length >= 2
             Layout.fillWidth: true
-            Heading { eyebrow: "Trend"; title: "Scores from test to test"
-                      helpBody: "The four resolvers that did best across the picked tests, and your network's DNS, oldest test on the left. A line that stays low in every test is a safe choice. A line that jumps is luck or a busy time." }
+            Heading { eyebrow: "Trend"; title: "Scores across tests"
+                      helpTitle: "How do I read this chart?"
+                      helpBody: "The 4 servers ranked highest across the selected tests, and Automatic DNS, with the oldest test on the left. A line that stays low in every test is a dependable choice. A line that jumps points to a brief slowdown or a busy time of day." }
             LineChart {
                 xNames: cv.result ? cv.result.runs.map(function (r) { return r.started ? new Date(r.started * 1000).toLocaleString(Qt.locale(), "d MMM HH:mm") : r.run_id }) : []
                 series: cv.trend
@@ -142,8 +145,9 @@ ScrollView {
         Card {
             visible: cv.peakRows.length > 0
             Layout.fillWidth: true
-            Heading { eyebrow: "Busy and quiet hours"; title: "Peak against off-peak"
-                      helpBody: "The average score of each resolver in the picked peak tests and in the off-peak ones. A resolver that holds up at peak is the one to pick: evenings are when the household uses the internet most." }
+            Heading { eyebrow: "Time of day"; title: "Peak and off-peak scores"
+                      helpTitle: "Why compare peak and off-peak?"
+                      helpBody: "Each bar is a server's average score in the selected tests at peak hours or off-peak. Prefer a server that stays fast at peak hours, because that is when the household uses the internet most." }
             Flow { Layout.fillWidth: true; spacing: 14
                    Row { spacing: 6; Rectangle { width: 10; height: 10; radius: 3; color: theme.c.s1; anchors.verticalCenter: parent.verticalCenter }
                          Text { text: "Peak"; color: theme.c.tx2; font.pixelSize: Math.round(11 * theme.text) } }
@@ -170,7 +174,7 @@ ScrollView {
                                 spacing: 8
                                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 6; radius: 3; color: theme.c.track
                                             Rectangle { height: parent.height; radius: 3; color: modelData.c; width: modelData.v != null ? parent.width * modelData.v / cv.peakMax : 0 } }
-                                Text { text: modelData.v != null ? modelData.v.toFixed(1) + " ms" : "no test"; color: theme.c.tx2; font.pixelSize: Math.round(11 * theme.text)
+                                Text { text: modelData.v != null ? modelData.v.toFixed(1) + " ms" : "No test"; color: theme.c.tx2; font.pixelSize: Math.round(11 * theme.text)
                                        Layout.preferredWidth: Math.max(Math.ceil(64 * theme.text), implicitWidth); horizontalAlignment: Text.AlignRight }
                             }
                         }
@@ -181,10 +185,11 @@ ScrollView {
         Card {
             visible: cv.picked.length >= 2
             Layout.fillWidth: true
-            Heading { eyebrow: "Side by side"; title: "Score per resolver"
-                      helpBody: "Lower is better. A highlighted score was tied with the best in that test. A dash means the resolver was not in that test, and \"not ranked\" means it failed too often or gave wrong answers (hover for the reason)." }
+            Heading { eyebrow: "Side by side"; title: "Score by server"
+                      helpTitle: "How do I read this table?"
+                      helpBody: "Each cell is a server's score in one test, with its rank. Lower is better. A highlighted score was tied with the fastest in that test. A dash means the server was not in that test. Not ranked means it failed too often or gave wrong answers. Point to the cell for the reason." }
             Para { visible: cv.error !== ""; text: cv.error; color: theme.c.red }
-            Para { visible: !cv.result && cv.error === ""; text: "Lining up the tests." }
+            Para { visible: !cv.result && cv.error === ""; text: "Comparing the selected tests…" }
             // The table scrolls sideways when there are more tests than fit.
             Flickable {
                 id: table
@@ -202,7 +207,7 @@ ScrollView {
                     spacing: 6
                     RowLayout {
                         spacing: 8
-                        Text { visible: !cv.stacked; text: "Resolver"; color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text); font.weight: Font.DemiBold
+                        Text { visible: !cv.stacked; text: "Server"; color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text); font.weight: Font.DemiBold
                                Layout.preferredWidth: cv.nameWidth; Layout.alignment: Qt.AlignBottom }
                         Repeater {
                             model: cv.result ? cv.result.runs : []
@@ -251,7 +256,7 @@ ScrollView {
                                         Text {
                                             id: cellText
                                             anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 8 }
-                                            text: !parent.modelData ? "-" : parent.ranked ? parent.modelData.score.toFixed(1) + " (#" + parent.modelData.rank + ")" : "not ranked"
+                                            text: !parent.modelData ? "-" : parent.ranked ? parent.modelData.score.toFixed(1) + " (#" + parent.modelData.rank + ")" : "Not ranked"
                                             color: parent.ranked ? theme.c.tx : theme.c.tx3
                                             font.pixelSize: Math.round(12 * theme.text); font.weight: parent.ranked && parent.modelData.tied_best ? Font.DemiBold : Font.Normal
                                             elide: Text.ElideRight

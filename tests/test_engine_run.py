@@ -161,7 +161,7 @@ async def test_stop_mid_run_still_writes_partial_results(fake_resolver):
     await asyncio.sleep(2.5)
     s.stop()
     summary = await asyncio.wait_for(task, 30)
-    assert summary["stop_reason"] == "stopped by you"
+    assert summary["stop_reason"] == "you stopped it"
     assert (s.outdir / "summary.json").exists()
 
 

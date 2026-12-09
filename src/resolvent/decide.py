@@ -121,7 +121,7 @@ def compare(summaries: list[dict[str, Any]]) -> dict[str, Any]:
              "provider_shown": ((s.get("network") or {}).get("provider") or {}).get("shown", ""),
              "warm": bool((s.get("previous_on_network") or {}).get("warm")),
              "gap_minutes": (s.get("previous_on_network") or {}).get("gap_minutes"),
-             "counted": not s.get("imported") and not s.get("stop_reason") and s.get("profile") in DECIDING_PROFILES,
+             "counted": not not_counted_why(s),
              "imported": bool(s.get("imported"))} for s in summaries]
     rows: dict[str, dict[str, Any]] = {}
     for i, s in enumerate(summaries):

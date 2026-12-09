@@ -18,6 +18,12 @@ from .config import Config
 TIMEOUT_S = 4.0
 
 
+def _sentence(t: str) -> str:
+    """One detail as a sentence: a capital first letter and a final period."""
+    t = (t or "").strip()
+    return "" if not t else t[0].upper() + t[1:].rstrip(".") + "."
+
+
 async def check(cfg: Config, text: str, family: str = "ipv4") -> dict[str, Any]:
     lines = [x for x in addresses.parse_text(text) if x.kind == "server" and not x.error]
     ips = list(dict.fromkeys(x.ip for x in lines if x.ip))
@@ -32,7 +38,7 @@ async def check(cfg: Config, text: str, family: str = "ipv4") -> dict[str, Any]:
         notes += bnotes
         ips = found.get(hosts[0], [])
         if not ips:
-            notes.append(f"{hosts[0]} could not be looked up, so nothing could be asked.")
+            notes.append(f"Could not look up {hosts[0]}, so no lookup could be sent to it.")
     host = hosts[0] if hosts else ""
     if family == "ipv6":
         ordered = [ip for ip in ips if ":" in ip] or ips
@@ -43,9 +49,9 @@ async def check(cfg: Config, text: str, family: str = "ipv4") -> dict[str, Any]:
     async def one(proto: str) -> dict[str, Any]:
         port = ports.get(proto) or addresses.DEFAULT_PORTS[proto]
         if not ip:
-            return {"protocol": proto, "ok": False, "detail": "no address to ask"}
+            return {"protocol": proto, "ok": False, "detail": "There is no IP address to send the lookup to."}
         if proto in ("dot", "doh", "doh3", "doq") and not host:
-            return {"protocol": proto, "ok": False, "detail": "needs the server's name to check its certificate",
+            return {"protocol": proto, "ok": False, "detail": "The server's hostname is needed to check its certificate.",
                     "skipped": True}
         t = transports.make(proto, ip, port, host, path, TIMEOUT_S, 1.0)
         start = time.perf_counter()
@@ -56,12 +62,12 @@ async def check(cfg: Config, text: str, family: str = "ipv4") -> dict[str, Any]:
             # this PC, so it cannot be tested.
             rcode = r.parsed.rcode if r.ok and r.parsed else ""
             ok = bool(r.ok) and rcode in ("NOERROR", "NXDOMAIN")
-            detail = "" if ok else (f"answered {rcode}, so it does not resolve for this PC" if rcode
-                                    else transports.describe_error(r.error) if r.error and not r.detail
-                                    else r.detail or "no answer")
+            detail = "" if ok else (f"The server answered {rcode}, so it does not resolve lookups for this PC." if rcode
+                                    else " ".join(x for x in (_sentence(transports.describe_error(r.error)) if r.error else "",
+                                                              _sentence(r.detail)) if x) or "No answer.")
             ms = r.elapsed_ms if ok else None
         except Exception as e:  # noqa: BLE001 - one protocol failing must not hide the others
-            ok, detail, ms = False, f"{type(e).__name__}: {e}"[:160], None
+            ok, detail, ms = False, _sentence(f"{type(e).__name__}: {e}"[:160]), None
         finally:
             try:
                 await asyncio.wait_for(t.close(), 3)

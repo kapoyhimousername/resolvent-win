@@ -27,17 +27,18 @@ Card {
     readonly property real scaleMax: Math.max.apply(null, shown.map(function (u) { return u.score_ci[1] || u.score || 0 }).concat([1]))
     readonly property bool narrow: width < 700 * theme.text
     Layout.fillWidth: true
-    Heading { eyebrow: "Ranking"; title: "Score per resolver address"
-              helpBody: "The score is the average wait for one everyday lookup, in milliseconds, plus a cost for failed lookups and for answers that point farther away than the best answer. Lower is better. The shaded bar is the 95% range, and the upright mark the score. Bold rows are tied with the best: this test cannot tell them apart. The thin line marks your network's DNS. Pick a row to see what its score is made of." }
+    Heading { eyebrow: "Ranking"; title: "Score by server"
+              helpTitle: "How is the score calculated?"
+              helpBody: "The score is the average lookup time in milliseconds, plus a cost for failed lookups and for answers that send you to a more distant website server. Lower is better.\n\nThe shaded bar is the 95% range and the vertical mark is the score. Servers in bold are tied with the fastest, because their 95% ranges overlap, so this test cannot tell them apart. The thin line marks Automatic DNS. Select a row to see the parts of its score." }
     Flow {
         Layout.fillWidth: true; spacing: 12
         Seg { current: rc.proto; onPicked: function (id) { rc.proto = id }
-              items: [{id: "all", name: "All", tip: "Every protocol"}].concat(rc.protos.map(function (p) { return {id: p, name: rc.protoNames[p], tip: "Only " + rc.protoNames[p] } })) }
+              items: [{id: "all", name: "All", tip: "Show servers of every protocol"}].concat(rc.protos.map(function (p) { return {id: p, name: rc.protoNames[p], tip: "Show " + rc.protoNames[p] + " servers only" } })) }
         Seg { current: rc.sortBy; onPicked: function (id) { rc.sortBy = id }
-              items: [{id: "score", name: "By score", tip: "Best first"}, {id: "name", name: "By name", tip: "A to Z"},
-                      {id: "protocol", name: "By protocol", tip: "Grouped by protocol, best first in each"}] }
+              items: [{id: "score", name: "By score", tip: "Lowest score first"}, {id: "name", name: "By name", tip: "Alphabetical"},
+                      {id: "protocol", name: "By protocol", tip: "Grouped by protocol, lowest score first in each group"}] }
     }
-    Para { visible: rc.shown.length === 0; small: true; text: "No ranked address uses this protocol in this test." }
+    Para { visible: rc.shown.length === 0; small: true; text: "No ranked server uses this protocol in this test." }
     Repeater {
         model: rc.shown
         delegate: AbstractButton {
@@ -51,7 +52,7 @@ Card {
             focusPolicy: Qt.StrongFocus
             Accessible.name: u.label + ", rank " + u.rank + ", score " + u.score + " ms"
             ToolTip.visible: hovered; ToolTip.delay: 600
-            ToolTip.text: "Score " + u.score.toFixed(1) + " ms (95% range " + u.score_ci[0].toFixed(1) + " to " + u.score_ci[1].toFixed(1) + "). Select for the details."
+            ToolTip.text: "Score " + u.score.toFixed(1) + " ms, 95% range " + u.score_ci[0].toFixed(1) + " to " + u.score_ci[1].toFixed(1) + " ms. Select to see the parts of the score."
             onClicked: rc.pick(u.uid)
             background: Rectangle { radius: 4; color: rc.selected === row.u.uid ? theme.c.accBg : row.hovered ? theme.c.track : "transparent"
                                     FocusRing { control: row; round: 4 } }
@@ -61,7 +62,7 @@ Card {
                 columnSpacing: 10; rowSpacing: 2
                 Text { text: row.u.rank; color: theme.c.tx3; font.pixelSize: Math.round(12 * theme.text)
                        Layout.preferredWidth: Math.max(Math.ceil(22 * theme.text), implicitWidth); horizontalAlignment: Text.AlignRight }
-                Clip { text: row.u.label + (row.u.baseline ? "  (your network's DNS)" : "")
+                Clip { text: row.u.label + (row.u.baseline ? "  (Automatic DNS)" : "")
                        color: theme.c.tx; font.pixelSize: Math.round(12 * theme.text); font.weight: row.u.tied_best ? Font.DemiBold : Font.Normal
                        Layout.columnSpan: rc.narrow ? 2 : 1
                        Layout.fillWidth: rc.narrow
