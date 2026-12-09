@@ -104,7 +104,7 @@ def run(out_path: str | None = None) -> int:
     QMetaObject.invokeMethod(page, "refresh")
     step("the estimate updates for the choices",
          _until(app, lambda: bool(page.property("est")) and bool(page.property("canStart")), 20))
-    if not step("Start the test opens the safety checks", _click(app, main, "Start the test")):
+    if not step("Start the test opens the safety checks", _click(app, main, "Start test")):
         return finish()
 
     checks = need(main, "safetyChecks")
@@ -114,7 +114,7 @@ def run(out_path: str | None = None) -> int:
                 "No ad blocker or filter is running on this PC", "No DNS app is running"]
     dialog = need(main, "safetyDialog")
     for i, confirm in enumerate(confirms):
-        nxt = "Continue" if i < 3 else "Start the test"
+        nxt = "Continue" if i < 3 else "Start test"
         locked_before = not any(b.property("enabled") for b in _buttons(main, nxt, dialog))
         step(f"safety check {i + 1}: {nxt} is off until the box is ticked", locked_before)
         if not step(f"safety check {i + 1}: tick the box", _click(app, main, confirm, within=dialog)):
@@ -131,7 +131,7 @@ def run(out_path: str | None = None) -> int:
     done = _until(app, lambda: running.property("state") in ("finished", "failed"), 600)
     step("the test finishes", done and running.property("state") == "finished", str(running.property("detail") or ""))
 
-    if not step("Open the results", _click(app, main, "Open the results")):
+    if not step("Open the results", _click(app, main, "View results")):
         return finish()
     results = need(main, "resultsPage")
 
