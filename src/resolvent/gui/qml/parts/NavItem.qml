@@ -15,10 +15,10 @@ AbstractButton {
     ToolTip.visible: compact && hovered
     ToolTip.text: text
     background: Rectangle {             // the sidebar draws the selection pill; this is the hover only
-        radius: 6
+        radius: height / 2
         color: !n.current && n.hovered ? theme.c.track : "transparent"
         Behavior on color { enabled: motion.on; ColorAnimation { duration: motion.fast } }
-        FocusRing { control: n; round: 6 }
+        FocusRing { control: n; round: n.height / 2 }
     }
     // the icon gives a small wiggle when the pointer arrives, and a hop when the page is chosen
     onHoveredChanged: if (hovered && motion.on && !wiggle.running) wiggle.restart()

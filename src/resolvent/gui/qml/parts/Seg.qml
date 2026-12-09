@@ -33,9 +33,9 @@ Item {
         return null
     }
     Timer { id: intentTimer; interval: 600; onTriggered: seg.intent = false }
-    Rectangle {                     // the recessed track
+    Rectangle {                     // the recessed track: a capsule (rounded ends), as are the thumb and the hover
         anchors.fill: parent
-        radius: 9
+        radius: Math.min(height / 2, 20)
         color: theme.c.well
         border.width: 1; border.color: theme.c.stroke
     }
@@ -58,13 +58,13 @@ Item {
         y: seg.currentButton ? flow.y + seg.currentButton.y : 0
         width: Math.max(8, seg.eR - seg.eL)
         height: seg.currentButton ? seg.currentButton.height : 0
-        radius: 6
+        radius: height / 2
         color: theme.dark ? Qt.alpha(theme.c.acc, 0.20) : theme.c.solid
         border.width: 1; border.color: Qt.alpha(theme.c.acc, theme.dark ? 0.55 : 0.45)
 
         Rectangle {                 // the top highlight on the thumb
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 1 }
-            height: parent.height / 2; radius: 5
+            height: parent.height / 2; radius: height
             gradient: Gradient {
                 GradientStop { position: 0; color: Qt.rgba(1, 1, 1, theme.dark ? 0.12 : 0.9) }
                 GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) }
@@ -94,9 +94,9 @@ Item {
                 ToolTip.visible: (modelData.tip || "") !== "" && hovered; ToolTip.delay: 500; ToolTip.text: modelData.tip || ""
                 onClicked: { seg.intent = true; intentTimer.restart(); seg.picked(modelData.id) }
                 background: Rectangle {
-                    radius: 6
+                    radius: height / 2
                     color: !sb.on && sb.hovered ? theme.c.track : "transparent"
-                    FocusRing { control: sb; round: 6 }
+                    FocusRing { control: sb; round: height / 2 }
                 }
                 contentItem: Text {
                     text: sb.modelData.name; color: sb.on ? theme.c.acc : theme.c.tx2

@@ -54,11 +54,11 @@ AbstractButton {
     onPressed: if (motion.on) { echo.cx = b.pressX; echo.cy = b.pressY; echoAnim.restart() }
     background: Item {
         opacity: b.enabled ? 1 : 0.45
-        readonly property int radius: 6
+        readonly property real radius: Math.min(height / 2, 16)   // a capsule, the shape that says "press me"
         GlassSurface {                 // the other buttons: a small pane of glass
             anchors.fill: parent
             visible: !b.accent
-            level: 2; round: 6; leaf: false
+            level: 2; round: parent.radius; leaf: false
             hovered: b.hovered && b.enabled; pressed: b.down
             light: hov.point.position; lightOn: b.hovered
         }
@@ -114,7 +114,7 @@ AbstractButton {
                 onStopped: echo.k = 0
             }
         }
-        FocusRing { control: b; round: 6 }
+        FocusRing { control: b; round: Math.min(b.height / 2, 16) }
     }
     contentItem: Item {
         // A plain Row, not a RowLayout: a label that wraps changes its own height, which a layout would

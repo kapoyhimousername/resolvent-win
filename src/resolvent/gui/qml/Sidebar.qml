@@ -33,11 +33,9 @@ Item {
         x: col.x; width: side.currentItem ? side.currentItem.width : 0
         y: side.eTop
         height: Math.max(8, side.eBot - side.eTop)
-        radius: 6
+        radius: Math.min(width, height) / 2      // a capsule that stretches into a drop as it travels
         color: theme.c.accBg
         border.width: 1; border.color: Qt.alpha(theme.c.acc, theme.dark ? 0.22 : 0.18)
-        Rectangle { width: 3; height: 16; radius: 2; color: theme.c.acc
-                    anchors.left: parent.left; anchors.leftMargin: 2; anchors.verticalCenter: parent.verticalCenter }
     }
 
     ColumnLayout {
