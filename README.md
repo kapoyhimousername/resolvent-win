@@ -8,7 +8,7 @@
 
 Resolvent is a Windows 11 app that measures DNS resolvers on the network your PC is connected to and recommends what to set on each of your devices. It tests every resolver the way phones, consoles, and laptops actually use it, and it reports each result as a time in milliseconds with a 95% range.
 
-> **Status:** Resolvent 2.0.0 is complete and in its last stage: signing and release. Work is on the [`dev` branch](https://github.com/kapoyhimousername/resolvent-win/tree/dev), and the `main` branch receives only tested releases. The [user manual](https://github.com/kapoyhimousername/resolvent-win/blob/dev/docs/MANUAL.md) describes the app.
+> **Status:** Resolvent 2.0.0 is released. Download the signed installer from [Releases](https://github.com/kapoyhimousername/resolvent-win/releases). The `main` branch holds tested releases, and later work goes to the `dev` branch. The [user manual](https://github.com/kapoyhimousername/resolvent-win/blob/main/docs/MANUAL.md) describes the app.
 
 ## What Resolvent does
 

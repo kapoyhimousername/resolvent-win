@@ -26,10 +26,11 @@ A few words have one meaning each in the app and in this manual:
 
 You need Windows 11 (64-bit).
 
-1. Run `Resolvent-2.0.0-win-x64-setup.exe`.
-2. Development builds are not signed yet. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**.
+1. Download `Resolvent-2.0.0-win-x64-setup.exe` from the [Releases page](https://github.com/kapoyhimousername/resolvent-win/releases) and run it.
+2. Resolvent is signed by Vince Retutal with a self-signed certificate, not one bought from a certificate authority, so Windows does not know the publisher yet. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**.
 3. The installer asks who Resolvent is for. Keep **Only for me** unless other Windows accounts on this PC need it. "Only for me" needs no administrator rights.
-4. Finish the installer. Resolvent appears in the Start menu as **Resolvent**.
+4. Keep **Trust the publisher certificate on this PC** ticked. Windows then knows that Resolvent comes from Vince Retutal and has not been changed. For an install only for you, Windows asks you to confirm the certificate. To check later, open `Resolvent.exe`'s **Properties** > **Digital Signatures**, select **Vince Retutal**, and select **Details**: it says "This digital signature is OK."
+5. Finish the installer. Resolvent appears in the Start menu as **Resolvent**.
 
 To remove Resolvent, open Settings > Apps > Installed apps, find **Resolvent**, and choose **Uninstall**. Your results in `Documents\Resolvent` and your settings in `%APPDATA%\Resolvent` stay on the PC. Delete those 2 folders yourself if you want them gone.
 
@@ -528,6 +529,7 @@ These are not in 2.0.0. Each is described, with what has to be settled first, in
 
 - Testing on the Converge and Flint 2 network (testing is turned off there in 2.0.0).
 - One installer for Windows and Linux, where choosing Linux asks for the OpenWrt password to decide which Linux version to install.
+- The Resolvent icon on the taskbar button the first time Resolvent is started from the installer's last page (in 2.0.0 that first start shows a blank icon, and every later start shows the right one).
 
 ## About
 

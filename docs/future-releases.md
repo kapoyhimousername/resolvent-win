@@ -37,6 +37,16 @@ When the user chooses Linux, the installer offers two choices:
 - **The password itself is never stored in the installer or the repository.** The installer only uses it once, to decide which version to install. Where Resolvent keeps it afterwards is the same question as in section 1.
 - **The repository is public.** The Flint 2 version's code shows details of the home network (addresses, ports, the router's design). A choice to make: keep that version in a private repository or a private release, or accept that it is public. The password prompt hides the option in the installer, not in the published code.
 
+## 3. Taskbar icon on the first start from the installer
+
+- **What was asked (10 December 2026):** when Resolvent is started from the installer's last page ("Start Resolvent"), its taskbar button shows a blank, generic icon. Every later start, from the Start menu, the desktop or the exe, shows the Resolvent icon. Left for a later release, because only that first start is affected.
+- **What 2.0.0 does:** the process sets its AppUserModelID before the first window, the Start menu and desktop shortcuts carry the same ID, and the window itself carries the ID, the relaunch icon (the exe's first icon) and the relaunch name (`winshell.set_window_identity`, checked by the Windows UI test). The blank icon still appears on that first start, so the window's own values are not what Windows reads at that moment.
+- **What is needed:** find what the taskbar reads for a process started by the installer. Ideas to test, none verified yet:
+  - Start Resolvent through its new Start menu shortcut instead of the exe (Inno Setup `[Run]` with the shortcut and the `shellexec` flag), so Windows links the window to the shortcut it just created.
+  - Tell the shell about the new shortcut before starting the app (`SHChangeNotify`, or Inno Setup's `ChangesAssociations`).
+  - Check whether the installer's process (and the access token it passes on) changes how the taskbar finds the icon, for example by starting the app with Inno Setup's `runasoriginaluser` flag.
+- **To settle first:** a way to reproduce it on a Windows runner, so a fix can be checked without a manual install.
+
 ## How this file is kept
 
 When a later request is moved here, it gets its own numbered section with the same four parts: what was asked, what the current release does, what is needed, and what has to be settled first. When a release delivers an entry, the entry moves to that release's notes in `docs/MANUAL.md`.

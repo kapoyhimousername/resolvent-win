@@ -80,16 +80,16 @@ Last checked: 6 December 2026, during Stage 1. The engine's share of each "In pr
 
 | ID | Requirement | Stage | Status |
 | --- | --- | --- | --- |
-| R50 | PyInstaller one-folder build and an Inno Setup installer | 0, 2 | In progress |
-| R51 | Installer asks: "Only for me" (preselected) or all users | 0, 2 | In progress |
-| R52 | Reports in `Documents\Resolvent`, settings in `%APPDATA%\Resolvent` | 1, 2 | In progress |
-| R53 | Self-signed code signing: `CN=Vince Retutal, L=Cebu, C=PH, E=...`, RSA 4096, SHA-256, 10 years, DigiCert timestamp with Sectigo fallback | 2, 3 | In progress |
-| R54 | Installer option to trust the publisher certificate on any PC | 2 | In progress |
-| R55 | Verbatim, numbered procedures for every step the user performs | 0 to 3 | In progress |
+| R50 | PyInstaller one-folder build and an Inno Setup installer | 0, 2 | Done |
+| R51 | Installer asks: "Only for me" (preselected) or all users | 0, 2 | Done |
+| R52 | Reports in `Documents\Resolvent`, settings in `%APPDATA%\Resolvent` | 1, 2 | Done |
+| R53 | Self-signed code signing: `CN=Vince Retutal, L=Cebu, C=PH, E=...`, RSA 4096, SHA-256, 10 years, DigiCert timestamp with Sectigo fallback | 2, 3 | Done |
+| R54 | Installer option to trust the publisher certificate on any PC | 2 | Done |
+| R55 | Verbatim, numbered procedures for every step the user performs | 0 to 3 | Done |
 | R56 | Every build is compiled, installed, self-tested, and uninstalled on a Windows runner before it reaches the user | 0 | Done |
-| R57 | Public repository `kapoyhimousername/resolvent-win` with a full description and README. Work goes to `dev`, tested releases to `main` | 0 | In progress |
-| R58 | The finished app is committed and pushed to the repository | 3 | Planned |
-| R59 | No invented facts or check results. Every check reported as run was run | All | In progress |
+| R57 | Public repository `kapoyhimousername/resolvent-win` with a full description and README. Work goes to `dev`, tested releases to `main` | 0 | Done |
+| R58 | The finished app is committed and pushed to the repository | 3 | Done |
+| R59 | No invented facts or check results. Every check reported as run was run | All | Done |
 
 ## Stage 1 notes
 
@@ -215,3 +215,9 @@ Last checked: 6 December 2026, during Stage 1. The engine's share of each "In pr
 - Stage 3 first signing (9 December 2026): signing on the owner's PC worked (Resolvent.exe and the installer signed and timestamped). Two findings, fixed:
   - Started from the installer's last page, the window's taskbar button had a blank, generic icon until the next start. The window now carries its own taskbar ID, icon and relaunch name (`winshell.set_window_identity`), so the button no longer depends on Windows having read the new Start menu shortcut. The Windows UI test checks it.
   - The signing guide now says to select the signer row before **Details** (the button stays gray until then), and that Inno Setup 6 is needed, not 7.
+
+### Stage 3, 10 December 2026: signing and release
+
+- The owner signed the CI build of commit `1938467` on his PC with the self-signed certificate (`Sign-Release.ps1`): Resolvent.exe and the installer are signed and timestamped by DigiCert, and Windows reported both as Valid. He installed it for all users with "Trust the publisher" ticked, and Resolvent.exe's Digital Signatures details read "This digital signature is OK."
+- The blank taskbar icon on the first start from the installer's last page remains and moves to `docs/future-releases.md`, section 3. Later starts show the right icon.
+- `dev` was merged into `main` and tagged `v2.0.0`. A draft GitHub Release holds the notes, and the owner attaches the signed installer and publishes it (the signed file never leaves his PC through this project).
