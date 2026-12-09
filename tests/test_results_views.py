@@ -64,13 +64,13 @@ def test_compare_names_the_network_provider_and_warm_tests(tmp_path, monkeypatch
 def test_the_report_has_every_view_and_reads_old_summaries(tmp_path, monkeypatch):
     made, sums = _samples(tmp_path, monkeypatch)
     page = report.html_report(sums[3], report.network_decision(sums[3]))
-    for words in ("Best for this network", "Evidence when this report was written", "Score per resolver address", "What each score is made of",
-                  "Answer times during the test", "Steady or jumpy", "The best of each protocol",
-                  "Which sites each resolver is slow for", "Table of every address", "Left out, and other things to know"):
+    for words in ("Fastest server", "Evidence when this report was written", "Score by server", "Score parts by server",
+                  "Lookup times during the test", "Consistency", "Fastest server for each protocol",
+                  "Lookup time by domain", "All servers", "Notes on this result"):
         assert words in page, words
     assert "<script src" not in page and "http://" not in page.split("<style>")[0]     # nothing loaded from outside
     # a summary from an older version (or imported from 1.2.0) lacks the new fields: the page still builds
     old = {k: sums[0][k] for k in ("analyzed_by", "run_id", "started", "profile", "profile_title", "time_of_day",
                                    "network", "headline", "devices", "local", "events")}
     old["units"] = [{k: v for k, v in u.items() if k not in ("timeline", "baseline")} for u in sums[0]["units"]]
-    assert "Score per resolver address" in report.html_report(old)
+    assert "Score by server" in report.html_report(old)

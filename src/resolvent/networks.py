@@ -306,13 +306,13 @@ def save(net: Network, saved: dict[str, dict[str, Any]] | None = None, named: bo
     os.replace(tmp, p)
 
 
-LOCK_REASON = ("This is the Converge network with the Flint 2 router. Its DNS is tested with the Linux tool on "
-               "the ThinkBook, so testing is turned off here.")
+LOCK_REASON = ("This is the Converge network with the Flint 2 router. Its DNS is tested with the Linux version of "
+               "Resolvent on the ThinkBook, so testing is turned off here.")
 
 
 UNSURE_REASON = ("This network uses the same router address as the Converge and Flint 2 network, and Resolvent "
                  "could not read the router's MAC address or the internet provider to tell them apart. Testing "
-                 "stays off until it can. Click Scan again in a moment.")
+                 "stays off until it can. Select Detect again in a moment.")
 
 
 def lock_state(snap: winnet.Snapshot, asn: str) -> tuple[bool, str]:

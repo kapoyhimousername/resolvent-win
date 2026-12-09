@@ -185,15 +185,15 @@ def write_csv(p: Path, summary: dict[str, Any]) -> None:
 
 
 def text_summary(summary: dict[str, Any]) -> str:
-    lines = [f"Resolvent {summary['analyzed_by']}: {summary['profile_title']} run {summary['run_id']}",
-             f"Network: {summary['network'].get('name') or 'unknown'} ({summary['time_of_day'] or 'time unknown'})", ""]
+    lines = [f"Resolvent {summary['analyzed_by']}: {summary['profile_title']} test {summary['run_id']}",
+             f"Network: {summary['network'].get('name') or 'Unknown'} ({summary['time_of_day'] or 'time unknown'})", ""]
     if summary["stop_reason"]:
         lines += [f"The test ended early because {summary['stop_reason']}. The results cover what was measured until then.", ""]
     lines += summary["headline"] + [""]
     if excluded_note(summary):
         lines.append(excluded_note(summary))
     lines.append("")
-    lines.append(f"{'#':>3}  {'Resolver':<46} {'Score':>8} {'Range':>17} {'Typical':>8} {'OK':>7}")
+    lines.append(f"{'#':>3}  {'Server':<46} {'Score':>8} {'95% range':>17} {'Median':>8} {'Correct':>7}")
     for u in summary["units"]:
         if not u["eligible"]:
             continue
@@ -203,12 +203,12 @@ def text_summary(summary: dict[str, Any]) -> str:
                      f"{fmt_ms(u['everyday']):>8} {fmt_pct(u['success'], 1):>7}{tie}")
     bad = [u for u in summary["units"] if not u["eligible"]]
     if bad:
-        lines += ["", "Not ranked:"] + [f"  {u['label']}: {u['why_not']}" for u in bad]
+        lines += ["", "Not ranked:"] + [f"  {u['label']}: {u['why_not'] or 'Too few correct answers to rank.'}" for u in bad]
     for d in summary["devices"]:
         lines += ["", f"{d['name']}: {d['verdict']}"] + [f"  {x}" for x in d["lines"]]
-    lines += ["", "Score: the average wait for one everyday lookup in milliseconds, plus a cost for failed lookups "
-              "and for answers that point farther away than the best answer. Lower is better. "
-              "'=' marks results tied with the best within the measurement range.", "", footer(summary)]
+    lines += ["", "Score: the average lookup time in milliseconds, plus a cost for failed lookups and for answers that "
+              "send you to a more distant website server. Lower is better. Median: the typical lookup time. "
+              "'=' marks servers tied with the fastest, because their 95% ranges overlap.", "", footer(summary)]
     return "\n".join(lines) + "\n"
 
 

@@ -229,7 +229,7 @@ ScrollView {
                         }
                         contentItem: ColumnLayout {
                             spacing: 2
-                            Text { text: pg.estimates[pb.modelData.name] ? "About " + pg.minutes(pg.estimates[pb.modelData.name].total_s) : "Estimating"
+                            Text { text: pg.estimates[pb.modelData.name] ? "About " + pg.minutes(pg.estimates[pb.modelData.name].total_s) : "Estimating…"
                                    color: theme.c.tx; font.pixelSize: Math.round(17 * theme.text); font.weight: Font.Bold; Layout.fillWidth: true; wrapMode: Text.Wrap }
                             Text { text: pb.modelData.title; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold }
                             Text { text: pb.modelData.rounds > 1 ? pb.modelData.rounds + " rounds, 1 every " + pb.modelData.round_interval_min + " minutes"
@@ -264,7 +264,7 @@ ScrollView {
                     contentItem: Text {
                         id: cbText
                         wrapMode: Text.Wrap; color: theme.c.tx2; font.pixelSize: Math.round(12 * theme.text)
-                        text: "<b>Custom</b>, " + (pg.estimates.custom ? "about " + pg.minutes(pg.estimates.custom.total_s) : "estimating")
+                        text: "<b>Custom</b>, " + (pg.estimates.custom ? "about " + pg.minutes(pg.estimates.custom.total_s) : "estimating…")
                               + ". Does not count toward a recommendation, because its length can differ from test to test."
                         textFormat: Text.StyledText
                     }
@@ -326,7 +326,7 @@ ScrollView {
                 helpBody: "Each selected resolver is tested over every protocol it supports from the ones selected above. Automatic DNS, the servers your router gives devices, is always included, because every other server is compared with it."
             }
             BtnRow {
-                Btn { text: "Select defaults"; tip: "The 12 resolvers most used in the Philippines and worldwide"; onClicked: { pg.picked = pg.cat.resolvers.filter(function (r) { return r["default"] }).map(function (r) { return r.id }); pg.refresh() } }
+                Btn { text: "Select defaults"; tip: "Automatic DNS and 11 widely used public resolvers"; onClicked: { pg.picked = pg.cat.resolvers.filter(function (r) { return r["default"] }).map(function (r) { return r.id }); pg.refresh() } }
                 Btn { text: "Clear selection"; onClicked: { pg.picked = []; pg.refresh() } }
             }
             GridLayout {
@@ -401,7 +401,7 @@ ScrollView {
                     Para { small: true; visible: pg.skipped.length > 0
                            text: (pg.skipped.length === 1 ? "1 resolver and protocol combination is not tested. "
                                                            : pg.skipped.length + " resolver and protocol combinations are not tested. For example, ")
-                                 + (pg.skipped.length ? pg.skipped[0].name + " over " + pg.protoName(pg.skipped[0].protocol) + ": " + pg.skipped[0].reason : "")
+                                 + (pg.skipped.length ? pg.skipped[0].name + " over " + pg.protoName(pg.skipped[0].protocol) + ". " + pg.skipped[0].reason : "")
                                  + (pg.skipped.length && !/[.]$/.test(pg.skipped[0].reason) ? "." : "") }
                 }
                 Btn {

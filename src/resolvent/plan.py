@@ -198,23 +198,23 @@ def build(cfg: Config, prof: Profile, choices: Choices, *, network_dns: list[str
                 usable = [ip for ip in network_dns if _usable_dns(ip)]
                 ips = [ip for ip in usable if (ip, ep.protocol, ep.effective_port()) not in listed]
                 if not usable:
-                    skipped.append(Skipped(r.id, r.name, ep.protocol, "Windows lists no DNS server for this network"))
+                    skipped.append(Skipped(r.id, r.name, ep.protocol, "Windows lists no DNS server for this network."))
                     continue
                 if not ips:
                     twins = ", ".join(f"{ip} ({listed[(ip, ep.protocol, ep.effective_port())]})" for ip in usable)
                     skipped.append(Skipped(r.id, r.name, ep.protocol,
-                                           f"the network hands out only servers that are tested under their own names: {twins}"))
+                                           f"The network gives out only servers that are tested under their own names: {twins}."))
                     continue
             if not ips and ep.host:     # given by name: looked up through the bootstrap DoH servers
                 ips = bootstrap.get(ep.host, [])
                 if not ips:
                     skipped.append(Skipped(r.id, r.name, ep.protocol,
-                                           f"could not look up {ep.host} through the bootstrap DoH servers"))
+                                           f"Could not look up {ep.host} through the bootstrap DNS over HTTPS servers."))
                     continue
             chosen = _pick_ips(ips, choices.family, prof.ip_policy.get(ep.protocol, "first"))
             if not chosen:
                 fam = {"ipv4": "IPv4", "ipv6": "IPv6"}.get(choices.family, "IPv4 or IPv6")
-                skipped.append(Skipped(r.id, r.name, ep.protocol, f"has no {fam} address in the catalog"))
+                skipped.append(Skipped(r.id, r.name, ep.protocol, f"It has no {fam} address in the resolver list."))
                 continue
             for ip in chosen:
                 uid = unit_uid(r.id, ip, ep.port, ep.protocol)

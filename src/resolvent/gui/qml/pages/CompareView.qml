@@ -127,7 +127,7 @@ ScrollView {
                    text: cv.result ? "The internet provider's network number changed between these tests (" + cv.result.provider_numbers.join(", ") + "). The internet provider moved the line between its own networks, so the tests still describe one network." : "" }
             Para { small: true; visible: !!cv.result && cv.result.runs.some(function (r) { return r.warm })
                    text: cv.result ? "Router cache may be warm in " + cv.result.runs.filter(function (r) { return r.warm }).map(function (r) { return cv.label(r) + " (" + Math.round(r.gap_minutes) + " min after the previous test)" }).join(", ")
-                         + ". These started within 6 hours of the previous test on the network, so the router may have answered from its cache. That makes your network's DNS look faster than usual." : "" }
+                         + ". These started within 6 hours of the previous test on the network, so the router may have answered from its cache. That makes Automatic DNS look faster than usual." : "" }
             Para { small: true; visible: !!cv.result && cv.result.runs.some(function (r) { return !r.counted })
                    text: cv.result ? "Not counted toward a recommendation: " + cv.result.runs.filter(function (r) { return !r.counted }).map(function (r) { return cv.label(r) + " (" + (r.imported ? "imported" : r.profile_title || r.profile) + ")" }).join(", ") + ". These tests can still be compared." : "" }
         }

@@ -1,7 +1,7 @@
 # Resolvent default domain sets. Add your own names in the app. They are saved to %APPDATA%\Resolvent\domains.toml.
 [[set]]
 id = "cdn"
-description = "CDN and static asset hosts. Answers differ by resolver (steered), so these also feed the answer-quality test."
+description = "Content delivery networks and static file hosts. Answers differ by server, so these also feed the answer distance check."
 steered = true
 names = [
     "fonts.gstatic.com",
@@ -45,7 +45,7 @@ default = true
 
 [[set]]
 id = "ph-local"
-description = "Philippine sites: news, telcos, banks, e-wallets, government, shopping."
+description = "Philippine websites: news, internet providers, banks, e-wallets, government and shopping."
 steered = true
 names = [
     "shopee.ph",
@@ -88,7 +88,7 @@ default = true
 
 [[set]]
 id = "app-backends"
-description = "API and push hosts that phone apps call in the background (Shopee, Lazada, Grab, foodpanda, Meta, Google)."
+description = "Background services that phone apps contact (Shopee, Lazada, Grab, foodpanda, Meta, Google)."
 steered = true
 names = [
     "mall.shopee.ph",
@@ -114,7 +114,7 @@ default = true
 
 [[set]]
 id = "global"
-description = "Popular global sites and apps."
+description = "Popular websites and apps worldwide."
 steered = true
 names = [
     "google.com",
@@ -161,7 +161,7 @@ default = true
 
 [[set]]
 id = "work"
-description = "Work-from-home services: mail, office, meetings."
+description = "Work-from-home services: email, office apps and meetings."
 steered = true
 names = [
     "office.com",
@@ -195,7 +195,7 @@ default = true
 
 [[set]]
 id = "adult-misc"
-description = "Adult and torrent sites from your old list. Filtering resolvers and AdGuard Home often block these, so they mostly measure blocking behaviour."
+description = "Adult and torrent websites. Filtering servers often block these, so they mostly measure blocking."
 steered = true
 names = [
     "nhentai.net",
@@ -214,7 +214,7 @@ default = true
 
 [[set]]
 id = "legacy"
-description = "The 2008-era top-sites list carried over from the old tool (GRC style). Several of these are dead or parked. Domains that fail on every resolver are excluded from scoring automatically."
+description = "Top websites from 2008, carried over from older DNS benchmarks. Some are gone or parked. Domains that no server answers are excluded from scores."
 steered = false
 names = [
     "msn.com",
@@ -263,7 +263,7 @@ default = false
 [[set]]
 id = "switch2"
 steered = true
-description = ""
+description = "Nintendo Switch 2 online services."
 names = [
     "ctest-dl.p01.lp1.ctest.srv.nintendo.net",
     "receive.p01.lp1.dg.srv.nintendo.net",

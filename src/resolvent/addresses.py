@@ -31,8 +31,8 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
-NAMES = {"udp": "plain DNS over UDP", "tcp": "plain DNS over TCP", "dot": "DNS over TLS (DoT)",
-         "doh": "DNS over HTTPS (DoH, HTTP/2)", "doh3": "DNS over HTTPS over HTTP/3 (DoH3)", "doq": "DNS over QUIC (DoQ)"}
+NAMES = {"udp": "unencrypted DNS over UDP", "tcp": "unencrypted DNS over TCP", "dot": "DNS over TLS (DoT)",
+         "doh": "DNS over HTTPS (DoH, HTTP/2)", "doh3": "DNS over HTTPS on HTTP/3 (DoH3)", "doq": "DNS over QUIC (DoQ)"}
 DEFAULT_PORTS = {"udp": 53, "tcp": 53, "dot": 853, "doh": 443, "doh3": 443, "doq": 853}
 SCHEMES = {"udp": ["udp"], "tcp": ["tcp"], "tls": ["dot"], "https": ["doh"], "h3": ["doh3"], "quic": ["doq"]}
 _LABEL = re.compile(r"^(?!-)[a-z0-9_-]{1,63}(?<!-)$")
@@ -77,11 +77,11 @@ def _host_port(text: str) -> tuple[str, str, int | None, str]:
     if t.startswith("["):
         end = t.find("]")
         if end < 0:
-            return "", "", None, "An IPv6 address in brackets needs its closing bracket, as in [2a10:50c0::1:ff]:53."
+            return "", "", None, "Add the closing bracket, as in [2a10:50c0::1:ff]:53."
         addr, rest = t[1:end], t[end + 1:]
         if rest:
             if not rest.startswith(":") or not rest[1:].isdigit():
-                return "", "", None, "After the closing bracket only a port can follow, as in [2a10:50c0::1:ff]:53."
+                return "", "", None, "Only a port can follow the closing bracket, as in [2a10:50c0::1:ff]:53."
             port = int(rest[1:])
         if not _ip(addr) or ":" not in addr:
             return "", "", None, f"{addr} is not an IPv6 address."
@@ -91,18 +91,18 @@ def _host_port(text: str) -> tuple[str, str, int | None, str]:
     if t.count(":") == 1:
         t, p = t.split(":")
         if not p.isdigit():
-            return "", "", None, f"'{p}' is not a port number."
+            return "", "", None, f"Enter a port number after the colon, not '{p}'."
         port = int(p)
     if _ip(t):
         return _ip(t), "", port, ""
     if is_hostname(t):
         return "", t.rstrip(".").lower(), port, ""
-    return "", "", None, f"'{t}' is neither an IP address nor a valid server name."
+    return "", "", None, f"Enter an IP address or hostname. '{t}' is neither an IP address nor a valid hostname."
 
 
 def _check_port(port: int | None) -> str:
     if port is not None and not 1 <= port <= 65535:
-        return f"Port {port} is not between 1 and 65535."
+        return f"Enter a port from 1 to 65535. {port} is outside that range."
     return ""
 
 
@@ -119,13 +119,13 @@ def _stamp(text: str) -> Line:
         return line
     kind = raw[0]
     if kind == 0x01:
-        line.error = "This is a DNSCrypt stamp. Resolvent does not test DNSCrypt."
+        line.error = "This is a DNSCrypt stamp. Resolvent cannot test DNSCrypt."
         return line
     if kind in (0x05, 0x81, 0x85):
-        line.error = "This stamp is for a relay or an Oblivious DoH server. Resolvent tests resolvers you ask directly."
+        line.error = "This stamp is for a relay or an Oblivious DoH server. Resolvent tests only servers that answer directly."
         return line
     if kind not in (0x00, 0x02, 0x03, 0x04):
-        line.error = "This DNS stamp has a type Resolvent does not know."
+        line.error = "Resolvent does not recognize this type of DNS stamp."
         return line
     pos = 9                                                # the type byte and 8 bytes of properties
 
@@ -153,7 +153,7 @@ def _stamp(text: str) -> Line:
         if kind == 0x00:
             ip, host, port, err = _host_port(addr)
             if err or not ip:
-                line.error = err or "A plain DNS stamp needs an IP address."
+                line.error = err or "An unencrypted DNS stamp needs an IP address."
                 return line
             line.protocols, line.ip, line.port = ["udp", "tcp"], ip, port or 0
         else:
@@ -168,7 +168,7 @@ def _stamp(text: str) -> Line:
                     return line
             _, host, port, err = _host_port(hostport) if hostport else ("", "", None, "")
             if err or not host:
-                line.error = err or "This stamp has no server name, which encrypted DNS needs."
+                line.error = err or "This stamp has no hostname, which encrypted DNS needs."
                 return line
             # The stamp format's default port for DoH, DoT and DoQ is 443.
             line.protocols = [{0x02: "doh", 0x03: "dot", 0x04: "doq"}[kind]]
@@ -186,12 +186,12 @@ def parse_line(text: str) -> Line:
     if not t:
         return Line(text, kind="blank")
     if t.startswith("#"):
-        return Line(text, kind="comment", explain="A comment. It is ignored.")
+        return Line(text, kind="comment", explain="A note. It is ignored.")
     if t.startswith("[/"):
-        return Line(text, error="A [/domain/] rule sends some names to a server. It is a routing rule, not a server "
-                                "to test. Write the server's address alone.")
+        return Line(text, error="A [/domain/] rule sends some domains to a server, so it is a routing rule rather than "
+                                "a server to test. Write the server's address alone.")
     if " " in t or "\t" in t:
-        return Line(text, error="One server per line. Put each address on a line of its own.")
+        return Line(text, error="Write one server per line.")
     if t.lower().startswith("sdns://"):
         line = _stamp(t)
     else:
@@ -200,24 +200,24 @@ def parse_line(text: str) -> Line:
             scheme, rest = t.split("://", 1)
             scheme = scheme.lower()
             if scheme not in SCHEMES:
-                line.error = (f"'{scheme}://' is not a protocol Resolvent tests. Use udp://, tcp://, tls://, https://, "
-                              "h3://, quic://, or sdns://.")
+                line.error = (f"Resolvent cannot test {scheme}://. Use udp://, tcp://, tls://, https://, h3://, quic:// "
+                              "or sdns://.")
                 return line
             line.protocols = list(SCHEMES[scheme])
             if scheme in ("https", "h3"):
                 u = urlsplit("https://" + rest)
                 if u.query or u.fragment:
-                    line.error = "Leave out anything after '?' or '#'. Resolvent adds the query itself."
+                    line.error = "Remove the part after ? or #. Resolvent adds the query itself."
                     return line
                 hostport = u.netloc
                 line.path = u.path or ""
                 if not line.path:
-                    line.error = "DNS over HTTPS needs a path, as in https://dns.example/dns-query."
+                    line.error = "Add the path, as in https://dns.example/dns-query. DNS over HTTPS needs it."
                     return line
             else:
                 hostport = rest
                 if "/" in hostport:
-                    line.error = f"{scheme}:// takes an address or a name and an optional port, without a path."
+                    line.error = f"Remove the path. {scheme}:// takes an address or hostname and an optional port."
                     return line
             ip, host, port, err = _host_port(hostport)
             if err:
@@ -225,9 +225,9 @@ def parse_line(text: str) -> Line:
                 return line
             line.ip, line.host, line.port = ip, host, port or 0
             if line.protocols[0] in ("dot", "doh", "doh3", "doq") and ip and not host:
-                line.error = (f"Encrypted DNS needs the server's name, to check its certificate. Write the name "
-                              f"instead of {ip}, as in {scheme}://one.one.one.one for Cloudflare. Resolvent looks "
-                              "the name up when a test starts.")
+                line.error = (f"Write the server's hostname instead of {ip}, as in {scheme}://one.one.one.one for "
+                              "Cloudflare. Encrypted DNS checks the server's certificate against its hostname. Resolvent "
+                              "looks the hostname up when a test starts.")
                 return line
         else:
             ip, host, port, err = _host_port(t)
@@ -235,8 +235,8 @@ def parse_line(text: str) -> Line:
                 line.error = err
                 return line
             if host and not ip:
-                line.error = (f"'{host}' alone is ambiguous. For plain DNS by name write udp://{host} or tcp://{host}, "
-                              f"or give the protocol, as in tls://{host}.")
+                line.error = (f"Add the protocol, as in tls://{host}. A hostname alone could mean any protocol. For "
+                              f"unencrypted DNS by hostname, write udp://{host} or tcp://{host}.")
                 return line
             line.protocols, line.ip, line.port = ["udp", "tcp"], ip, port or 0
     if line.error:
@@ -253,13 +253,13 @@ def explain(line: Line) -> str:
     where = line.ip or line.host
     port = line.port or DEFAULT_PORTS[line.protocols[0]]
     usual = port == DEFAULT_PORTS[line.protocols[0]]
-    what = " and ".join(NAMES[p] for p in line.protocols)
+    what = "unencrypted DNS over UDP and TCP" if line.protocols == ["udp", "tcp"] else " and ".join(NAMES[p] for p in line.protocols)
     text = f"{what[0].upper()}{what[1:]} to {where}"
     if line.path:
         text += f", path {line.path}"
-    text += f", port {port}" + (" (the usual port)" if usual else "")
+    text += f", port {port}" + (" (standard)" if usual else "")
     if line.host and not line.ip:
-        text += f". Resolvent looks {line.host} up through DNS over HTTPS when a test starts"
+        text += f". Resolvent looks up {line.host} over DNS over HTTPS when a test starts"
     return text + "."
 
 
@@ -282,11 +282,11 @@ def parse_pins(text: str, hosts: list[str] | None = None) -> list[dict[str, Any]
         parts = t.replace(",", " ").split()
         host, rest = parts[0].rstrip(".").lower(), parts[1:]
         if _ip(host):
-            row["error"] = "Start with the server's name, then its addresses, as in dns.quad9.net 9.9.9.9."
+            row["error"] = "Start with the server's hostname, then its addresses, as in dns.quad9.net 9.9.9.9."
         elif not is_hostname(host):
             row["error"] = f"{parts[0]} is not a valid server name."
         elif not rest:
-            row["error"] = "Add at least one address after the name."
+            row["error"] = "Add at least 1 address after the hostname."
         else:
             bad = [x for x in rest if not _ip(x)]
             if bad:
@@ -294,12 +294,12 @@ def parse_pins(text: str, hosts: list[str] | None = None) -> list[dict[str, Any]
             else:
                 row["host"], row["ips"] = host, list(dict.fromkeys(_ip(x) for x in rest))
                 if hosts is not None and host not in used:
-                    row["note"] = "No encrypted server line above uses this name, so these addresses are not used."
+                    row["note"] = "No encrypted server in the list above uses this hostname, so these addresses are not used."
         out.append(row)
     seen: set[str] = set()
     for row in out:
         if row["host"] and row["host"] in seen:
-            row["error"] = "This name already has a line. Put all its addresses on one line."
+            row["error"] = "This hostname already has a line. Put all its addresses on one line."
         seen.add(row["host"])
     return out
 

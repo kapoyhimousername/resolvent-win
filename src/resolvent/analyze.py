@@ -264,9 +264,11 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
 
     units: dict[str, UnitResult] = {}
     for u in meta["plan"]["units"]:
-        # The name is built from the server's details, so tests saved before the naming changed read the same.
-        label = unit_label(u["name"], u["protocol"], u["ip"], u.get("port")) if "port" in u else u["label"]
-        ur = UnitResult(u["uid"], label, u["resolver_id"], u["name"], u["operator"], u["kind"], u["filtering"],
+        # The name is built from the server's details, so tests saved before the naming changed read the same
+        # (their plans may lack the port: then only the standard ports were used, except in rare hand edits).
+        name = "Automatic DNS" if u["kind"] == "network" else u["name"]
+        label = unit_label(name, u["protocol"], u["ip"], u.get("port"))
+        ur = UnitResult(u["uid"], label, u["resolver_id"], name, u["operator"], u["kind"], u["filtering"],
                         u.get("ecs"), u["protocol"], u["ip"], u.get("host", ""), optional=u.get("optional", False))
         ur.family = int(u.get("family", 6 if ":" in u["ip"] else 4))
         ur.baseline = u["kind"] == "network"

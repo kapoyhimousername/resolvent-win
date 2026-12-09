@@ -107,7 +107,7 @@ async def run_test(profile: str, resolvers: str, protocols: str, family: str, bu
         prepared = await session.prepare(cfg, profile, choices, net, snap,
                                          safety={"report": rep.to_dict(), "intercept": icpt.to_dict()})
         for s in prepared.plan.skipped:
-            say(f"Skipped: {s.name} {plan.PROTO_LABEL.get(s.protocol, s.protocol)}: {s.reason}")
+            say(f"Not tested: {s.name} over {plan.PROTO_LABEL.get(s.protocol, s.protocol)}. {s.reason}")
         if not prepared.plan.units:
             return {"ok": False, "code": 1, "detail": "nothing to test after the checks"}
         e = prepared.plan.estimate

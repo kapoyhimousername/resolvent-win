@@ -1,5 +1,7 @@
 // A number with its label, the range it may take, and the reason when the typed value is outside it.
-// The value is checked as you type (the engine checks it again on save).
+// The value is checked as you type (the engine checks it again on save). With a guide (settingsrules
+// FIELD_GUIDE), it also says whether the setting is worth changing, how much it matters, what it controls,
+// and what raising or lowering it does.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -14,13 +16,15 @@ ColumnLayout {
     property int decimals: 0
     property string unit: ""
     property string error: ""         // a problem the caller found (for example from the engine's rules)
+    property var guide: null          // {advice, impact, what, higher, lower, advise}
+    property string approved: ""      // the approved (default) value as text, shown with the guide
     readonly property bool valid: own === "" && error === ""
     readonly property string own: {
         var t = field.text.trim()
-        if (t === "" || isNaN(Number(t))) return "Needs a number."
+        if (t === "" || isNaN(Number(t))) return "Enter a number."
         var v = Number(t)
-        if (decimals === 0 && v !== Math.round(v)) return "Needs a whole number."
-        if (v < from - 1e-9 || v > to + 1e-9) return "Allowed: " + fmt(from) + " to " + fmt(to) + (unit ? " " + unit : "") + "."
+        if (decimals === 0 && v !== Math.round(v)) return "Enter a whole number."
+        if (v < from - 1e-9 || v > to + 1e-9) return "Enter a value from " + fmt(from) + " to " + fmt(to) + (unit ? " " + unit : "") + "."
         return ""
     }
     signal changed(real v)
@@ -31,8 +35,20 @@ ColumnLayout {
     onValueChanged: if (!isNaN(value) && !field.activeFocus && Number(field.text) !== value) field.text = fmt(value)
     Layout.fillWidth: true
     spacing: 4
-    Text { text: nf.label; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold
-           Layout.fillWidth: true; wrapMode: Text.Wrap }
+    Flow {
+        Layout.fillWidth: true
+        spacing: 6
+        Text { text: nf.label; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold
+               width: Math.min(implicitWidth, parent.width); wrapMode: Text.Wrap; height: Math.max(implicitHeight, 24); verticalAlignment: Text.AlignVCenter }
+        Tag { visible: !!nf.guide
+              text: !nf.guide ? "" : ({leave: "Best left as is", adjust: "Worth adjusting", care: "Change with care"})[nf.guide.advice] || ""
+              tone: !nf.guide ? "mute" : nf.guide.advice === "adjust" ? "acc" : nf.guide.advice === "care" ? "warn" : "mute"
+              tip: !nf.guide ? "" : nf.guide.advise }
+        Tag { visible: !!nf.guide
+              text: !nf.guide ? "" : ({low: "Low impact", medium: "Medium impact", high: "High impact"})[nf.guide.impact] || ""
+              tone: "mute"
+              tip: !nf.guide ? "" : nf.guide.impact === "high" ? "Changes the results or the test length a lot" : nf.guide.impact === "medium" ? "Changes the results or the test length somewhat" : "Changes little" }
+    }
     RowLayout {
         Layout.fillWidth: true
         spacing: 8
@@ -55,6 +71,19 @@ ColumnLayout {
     }
     Text { visible: !nf.valid; text: nf.own || nf.error; color: theme.c.red; font.pixelSize: Math.round(12 * theme.text)
            Layout.fillWidth: true; wrapMode: Text.Wrap }
-    Text { visible: nf.help !== ""; text: nf.help; color: theme.c.tx3; font.pixelSize: Math.round(12 * theme.text)
+    Text { visible: nf.help !== "" || !!nf.guide
+           text: nf.guide ? nf.guide.what + (nf.approved !== "" ? " Default: " + nf.approved + (nf.unit ? " " + nf.unit : "") + "." : "") : nf.help
+           color: theme.c.tx3; font.pixelSize: Math.round(12 * theme.text)
            Layout.fillWidth: true; wrapMode: Text.Wrap; lineHeight: 1.3 }
+    // what raising and lowering it does, as two short lines with arrows
+    Repeater {
+        model: nf.guide ? [{g: "\uE70E", t: "Higher: " + nf.guide.higher}, {g: "\uE70D", t: "Lower: " + nf.guide.lower}] : []
+        delegate: RowLayout {
+            required property var modelData
+            Layout.fillWidth: true
+            spacing: 6
+            Glyph { code: modelData.g; size: 10; color: theme.c.tx3; Layout.alignment: Qt.AlignTop; Layout.topMargin: 3 }
+            Text { text: modelData.t; color: theme.c.tx3; font.pixelSize: Math.round(12 * theme.text); Layout.fillWidth: true; wrapMode: Text.Wrap; lineHeight: 1.3 }
+        }
+    }
 }

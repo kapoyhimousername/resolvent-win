@@ -168,7 +168,7 @@ class Engine:
         r = dict(msg["resolver"])
         rid = str(r.get("id", "")).strip()
         if not rid:
-            raise ValueError("The resolver needs an id.")
+            raise ValueError("The resolver needs an ID.")
         if rid == "network-default":
             raise ValueError("Automatic DNS is built in and cannot be replaced.")
         if msg.get("new"):
@@ -198,7 +198,7 @@ class Engine:
     async def cmd_resolver_hide(self, msg: dict[str, Any]) -> Any:
         rid, hide = msg["id"], bool(msg.get("hidden", True))
         if rid == "network-default" and hide:
-            raise ValueError("This network's DNS is the line to beat in every test, so it cannot be hidden.")
+            raise ValueError("Automatic DNS is the comparison point in every test, so it cannot be hidden.")
         user = self._user()
         rs = user.setdefault("resolvers.toml", {})
         hidden = [h for h in rs.get("hidden", []) if h != rid] + ([rid] if hide else [])
@@ -216,7 +216,7 @@ class Engine:
         names = [rconfig.norm_name(n) for n in msg.get("names", []) if str(n).strip()]
         names = list(dict.fromkeys(names))
         if len(names) > 500:
-            raise ValueError("Up to 500 names can be added.")
+            raise ValueError("Add 500 domains or fewer.")
         user = self._user()
         ds = user.setdefault("domains.toml", {})
         sets = [s for s in ds.get("set", []) if s.get("id") != self.YOUR_NAMES]
@@ -240,8 +240,8 @@ class Engine:
                             "changed": bool(umain.get("budget", {}).get(name))}
         std = dmain["profile"]["standard"]
         template = {k: std[k] for k in settingsrules.CUSTOM_RANGES}
-        template.update(title="Custom", description="Your own test length. It can be compared with other tests, "
-                        "but Decide does not count it.", domain_sets=[], answer_quality=True, http_probes=True,
+        template.update(title="Custom", description="A test length set in Settings. Custom tests can be compared with "
+                        "other tests but do not count toward a recommendation.", domain_sets=[], answer_quality=True, http_probes=True,
                         http_light_only=False, ip_policy={})
         custom = umain.get("profile", {}).get("custom")
         dsets = {x["id"] for x in defaults["domains.toml"].get("set", [])}
@@ -269,6 +269,7 @@ class Engine:
                 "analysis": {k: cfg.analysis[k] for k in settingsrules.ANALYSIS_RANGES},
                 "analysis_defaults": {k: dmain["analysis"][k] for k in settingsrules.ANALYSIS_RANGES},
                 "analysis_ranges": {k: list(v) for k, v in settingsrules.ANALYSIS_RANGES.items()},
+                "guide": settingsrules.FIELD_GUIDE,
                 "sets": sets, "targets": {"http": [dict(h) for h in defaults["targets.toml"].get("http", [])]
                                           if "targets.toml" not in user else user["targets.toml"].get("http", []),
                                           "uncached_zone": (user.get("targets.toml") or defaults["targets.toml"])
@@ -295,7 +296,7 @@ class Engine:
         reset=True goes back to the approved values."""
         name = msg["budget"]
         if name not in ("household", "mobile"):
-            raise ValueError("Speed limits are for home or mobile data.")
+            raise ValueError("Speed limits exist for home internet and mobile data only.")
         defaults, _ = rconfig.load_raw()
         approved = defaults["resolvent.toml"]["budget"][name]
         user = self._user()
@@ -332,7 +333,7 @@ class Engine:
             keep = ("title", "description", "domain_sets", "answer_quality", "http_probes", "http_light_only",
                     "ip_policy", *settingsrules.CUSTOM_RANGES)
             p = {k: p[k] for k in keep if k in p}
-            p["title"], p["description"] = "Custom", str(p.get("description") or "Your own test length.")[:200]
+            p["title"], p["description"] = "Custom", str(p.get("description") or "A test length set in Settings.")[:200]
             profiles["custom"] = p
         if not profiles:
             main.pop("profile", None)
@@ -377,17 +378,17 @@ class Engine:
             bad = next(x for x in checked["lines"] if x["error"])
             raise ValueError(f"Line {bad['line']}: {bad['error']}" if bad["line"] else bad["error"])
         if not checked["names"]:
-            raise ValueError("A list needs at least one name.")
+            raise ValueError("Add at least 1 domain to the list.")
         user = self._user()
         ds = user.setdefault("domains.toml", {})
         entry = {"id": sid, "description": str(s["description"]).strip()[:200], "steered": bool(s.get("steered", True)),
                  "default": bool(s.get("default", True)), "names": checked["names"]}
         if sid not in built_in and not is_new and sid not in {x.get("id") for x in ds.get("set", [])}:
-            raise ValueError(f"No list is called {sid}.")
+            raise ValueError(f"No domain list has the ID {sid}.")
         others_default = any(x.default for k, x in cfg.domain_sets.items() if k != sid)
         if not entry["default"] and not others_default:
-            raise ValueError("Keep at least one list in the standard tests. Quick, Standard and Thorough tests look "
-                             "up only those lists.")
+            raise ValueError("Keep Use in standard tests on for at least 1 list. Quick, Standard, Thorough and "
+                             "Overnight tests look up only those lists.")
         ds["set"] = [x for x in ds.get("set", []) if x.get("id") != sid] + [entry]
         return await self._save_then_settings(user)
 
@@ -399,7 +400,7 @@ class Engine:
         built_in = {x["id"] for x in defaults["domains.toml"].get("set", [])}
         custom = user.get("resolvent.toml", {}).get("profile", {}).get("custom") or {}
         if sid not in built_in and sid in custom.get("domain_sets", []):
-            raise ValueError("The Custom length uses this list. Take it out of the Custom length first.")
+            raise ValueError("The Custom test uses this list. Remove it from the Custom test first.")
         ds = user.setdefault("domains.toml", {})
         ds["set"] = [x for x in ds.get("set", []) if x.get("id") != sid]
         return await self._save_then_settings(user)
@@ -441,7 +442,7 @@ class Engine:
                             "current": list(d.get("current") or []), "filtering": list(d["filtering"]),
                             "selection": d.get("selection", "failover")})
             if not out:
-                raise ValueError("Keep at least one device, or the verdicts have nothing to be written for.")
+                raise ValueError("Keep at least 1 device, so results can recommend servers for it.")
             main["device"] = out
         if not main:
             user.pop("resolvent.toml")
@@ -474,14 +475,14 @@ class Engine:
             raise RuntimeError("the network has not been read yet")
         name = str(msg.get("name", net.name)).strip()
         if not name or len(name) > 60:
-            raise ValueError("A network name needs 1 to 60 characters.")
+            raise ValueError("Enter a network name of 1 to 60 characters.")
         kind = str(msg.get("kind", net.kind))
         if kind not in ("home", "mobile"):
-            raise ValueError("The network type must be home or mobile.")
+            raise ValueError("Choose Home or office, or Mobile data.")
         ph = msg.get("peak_hours", net.peak_hours)
         if (not isinstance(ph, list) or len(ph) != 2 or not all(isinstance(h, (int, float)) for h in ph)
                 or not 0 <= int(ph[0]) < int(ph[1]) <= 24):
-            raise ValueError("Peak hours must start before they end, between 0 and 24.")
+            raise ValueError("Set peak hours that start before they end, between 0 and 24.")
         net.name, net.kind, net.peak_hours = name, kind, [int(ph[0]), int(ph[1])]
         net.known = True
         await self.blocking(networks.save, net)
@@ -517,7 +518,7 @@ class Engine:
         prepared = await session.prepare(cfg, profile, choices, self.network, self.snapshot,
                                          safety=msg.get("safety"))
         if not prepared.plan.units:
-            raise ValueError("Nothing to test: every chosen resolver was skipped. See the reasons in the plan.")
+            raise ValueError("Nothing can be tested, because every selected resolver and protocol was skipped. The Test page lists the reasons.")
         self.session = session.Session(cfg, prepared, emit=lambda ev: self.send({"event": "run", "data": ev}))
         self.run_task = self.loop.create_task(self._run_session())
         return {"run_dir": str(self.session.outdir), "estimate": prepared.plan.estimate,

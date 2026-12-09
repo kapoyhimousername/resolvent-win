@@ -16,9 +16,10 @@ from pathlib import Path
 from typing import Any
 
 from resolvent import __version__, analyze, paths, report
+from resolvent.plan import unit_label
 
 RESOLVERS = [  # id, name, kind, ip, filtering, speed factor, how far its answers point (ms of extra distance)
-    ("network-default", "This network's DNS", "network", "94.140.14.49", "none", 1.00, 0),
+    ("network-default", "Automatic DNS", "network", "94.140.14.49", "none", 1.00, 0),
     ("cloudflare", "Cloudflare", "public", "1.1.1.1", "none", 0.86, 0),
     ("google", "Google Public DNS", "public", "8.8.8.8", "none", 0.92, 0),
     ("quad9", "Quad9 (9.9.9.9)", "public", "9.9.9.9", "security", 1.05, 6),
@@ -45,11 +46,12 @@ SITES = ["fonts.gstatic.com", "assets.nflxext.com", "shopee.ph"]
 def _plan_units() -> list[dict[str, Any]]:
     units = []
     for rid, name, kind, ip, filt, _speed, _far in RESOLVERS:
-        for proto, pname, _base in PROTOCOLS:
+        for proto, _pname, _base in PROTOCOLS:
             if kind == "network" and proto != "udp":
                 continue
-            port = " port 8443" if rid == "controld" and proto == "doh3" else ""
-            units.append({"uid": f"{rid}@{ip}/{proto}", "label": f"{name} [{pname} {ip}{port}]", "resolver_id": rid,
+            port = 8443 if rid == "controld" and proto == "doh3" else {"udp": 53, "dot": 853}.get(proto, 443)
+            units.append({"uid": f"{rid}@{ip}/{proto}", "label": unit_label(name, proto, ip, port), "port": port,
+                          "resolver_id": rid,
                           "name": name, "operator": name.split(" (")[0].replace(" for Families", ""), "kind": kind,
                           "filtering": filt, "ecs": None, "protocol": proto, "ip": ip,
                           "host": "" if proto == "udp" else f"dns.{rid}.example", "family": 4, "optional": False})
@@ -108,8 +110,9 @@ def _records(rng: random.Random, t0: float, dur: float, peak: bool, units: list[
             ip = f"203.0.113.{(zlib.crc32(s.encode()) % 50) + (100 if info[u['resolver_id']][6] > 20 else 0)}"
             probes.append({"type": "http", "host": s, "ip": ip, "unit": u["uid"], "ms": round(rng.uniform(30, 45) + (60 if "100" in ip else 0), 1),
                            "status": 200})
-    probes.append({"type": "event", "t": t0 + dur * 0.4, "what": "Pausing Tencent DNSPod [DoH3 1.12.12.12]",
-                   "detail": "At least 3 errors in 30 s. Paused for 60 s (possible rate limiting).", "level": "warn"})
+    probes.append({"type": "event", "t": t0 + dur * 0.4, "what": "Paused Tencent DNSPod 1.12.12.12 (DoH3)",
+                   "detail": "3 or more errors in 30 seconds, more than 5% of its answers. Testing resumes in 60 seconds. "
+                             "The DNS provider may limit how many lookups it answers.", "level": "warn"})
     return raw, probes
 
 

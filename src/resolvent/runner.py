@@ -446,8 +446,8 @@ class Runner:
             for u in live:
                 u.consecutive_fail = 0
                 u.backoff.cancel_recent(30)  # the errors that paused it were the network's
-            self.event("Network problem, pausing 30 s", f"{failing} of {len(live)} resolvers failed at the same "
-                       "time. Queries around it are left out of the results.", "warn")
+            self.event("Network problem, pausing 30 seconds", f"{failing} of {len(live)} servers failed at the same "
+                       "time. Lookups from that time are excluded for every server.", "warn")
 
     def _eligible(self, us: UnitState, now: float) -> int | None:
         if us.disabled or us.inflight >= self.budget.per_unit_inflight or us.backoff.paused() or not us.queue:
@@ -466,7 +466,7 @@ class Runner:
 
     async def _warmup(self) -> None:
         """Open every unit's connection (in parallel, still inside the global rate cap)."""
-        self.event("Opening connections", f"{len(self.units)} resolver addresses")
+        self.event("Connecting to servers", f"{len(self.units)} servers in this test")
 
         async def one(us: UnitState) -> None:
             err = ""
@@ -595,7 +595,7 @@ class Runner:
             return
         via = next((d for d in self.network_dns if ":" not in d and not d.startswith("127.")), "1.1.1.1")
         self.phase, self.owners_total, self.owners_done = "owners", len(ips), 0
-        self.event("Looking up network owners", f"{len(ips)} answer addresses (Team Cymru)")
+        self.event("Identifying answer networks", f"Looking up the network of {len(ips)} returned addresses through Team Cymru")
         bucket = Bucket(5.0)
         sem = asyncio.Semaphore(OWNER_PARALLEL)
 
@@ -617,7 +617,7 @@ class Runner:
     def request_stop(self, reason: str = "you stopped it") -> None:
         if not self.stop:
             self.stop, self.stop_reason = True, reason
-            self.event("Stopping", "Finishing the queries in flight. Partial results will be reported.")
+            self.event("Stopping", "Waiting for lookups already sent. Results will cover what was measured.")
 
     async def run(self) -> dict[str, Any]:
         self.started = time.monotonic()
@@ -635,7 +635,7 @@ class Runner:
                 target = round_start + rnd * self.prof.round_interval_min * 60
                 wait = target - time.monotonic()
                 if wait > 0:
-                    self.event(f"Round {rnd} done", f"The next round starts in {wait / 60:.0f} min.")
+                    self.event(f"Round {rnd} finished", f"The next round starts in {wait / 60:.0f} min.")
                     while wait > 0 and not self.stop:
                         await asyncio.sleep(min(1.0, wait))
                         wait = target - time.monotonic()

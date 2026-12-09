@@ -22,26 +22,116 @@ FILTERING = ("none", "security", "family", "ads")
 
 # field: (floor, step, what it is)
 LIMIT_FIELDS = {
-    "total_qps": (0.5, 0.5, "Lookups per second in total"),
-    "per_unit_qps": (0.1, 0.1, "Lookups per second to one resolver address"),
-    "per_zone_uncached_qps": (0.1, 0.1, "Lookups per second for names no cache holds, per test zone"),
-    "connect_probe_qps": (0.5, 0.5, "Connections per second to the addresses resolvers answer with"),
+    "total_qps": (0.5, 0.5, "Total lookups per second"),
+    "per_unit_qps": (0.1, 0.1, "Lookups per second per server"),
+    "per_zone_uncached_qps": (0.1, 0.1, "Uncached lookups per second per zone"),
+    "connect_probe_qps": (0.5, 0.5, "Connection checks per second"),
 }
 
 CUSTOM_RANGES = {
-    "sample_names": (0, 2000, "Names per round (0 means every name in the chosen lists)"),
-    "repeats": (0, 200, "Repeat asks, to time cached answers"),
-    "uncached": (0, 100, "Names no cache can hold"),
-    "fresh_connections": (0, 20, "Lookups on a brand-new connection"),
+    "sample_names": (0, 2000, "Common domains per round"),
+    "repeats": (0, 200, "Cached lookups per server"),
+    "uncached": (0, 100, "Uncached lookups per server"),
+    "fresh_connections": (0, 20, "Lookups on new connections per server"),
     "rounds": (1, 24, "Rounds"),
-    "round_interval_min": (10, 240, "Minutes between the starts of rounds"),
+    "round_interval_min": (10, 240, "Minutes between rounds"),
 }
 
 ANALYSIS_RANGES = {
-    "popular_weight": (0.5, 1.0, "Share of the score from names people visit (the rest is names no cache holds)"),
-    "reliability_floor": (0.90, 0.999, "Lowest share of correct answers to be ranked"),
-    "failure_cost_ms": (100.0, 5000.0, "What one failed lookup costs a device, in milliseconds"),
-    "min_samples": (10, 100, "Fewest timed lookups to be ranked"),
+    "popular_weight": (0.5, 1.0, "Weight of common domains"),
+    "reliability_floor": (0.90, 0.999, "Minimum share of correct answers"),
+    "failure_cost_ms": (100.0, 5000.0, "Cost of a failed lookup"),
+    "min_samples": (10, 100, "Minimum timed lookups"),
+}
+
+# How much each number setting matters, shown beside it in Settings: whether to change it ("leave": best left
+# as is, "adjust": worth adjusting, "care": change with care), how much it moves the results or the test
+# ("low", "medium", "high"), what it controls, and what raising or lowering it does.
+FIELD_GUIDE: dict[str, dict[str, str]] = {
+    "total_qps": {
+        "advice": "adjust", "impact": "medium",
+        "what": "How many DNS lookups per second the whole test sends, across all servers. This sets how long a test takes.",
+        "higher": "A shorter test. Too high can overload a home router or Wi-Fi and make every server look slower.",
+        "lower": "Gentler on the router and on other people using the network, but the test takes longer.",
+        "advise": "Lower it on a slow or busy connection. Otherwise keep it near the approved value."},
+    "per_unit_qps": {
+        "advice": "leave", "impact": "low",
+        "what": "The most lookups per second sent to any one server.",
+        "higher": "Little change in test length, because the total limit usually sets the pace. Too high can hit a DNS provider's rate limit, which pauses that server.",
+        "lower": "Fewer pauses from strict DNS providers, but a longer test when only a few servers are selected.",
+        "advise": "Keep the approved value unless a DNS provider keeps pausing."},
+    "per_zone_uncached_qps": {
+        "advice": "leave", "impact": "low",
+        "what": "The most uncached lookups per second sent under any one zone in Settings > Websites.",
+        "higher": "Uncached lookups finish a little sooner. Too high can look like abuse to that domain's name servers.",
+        "lower": "Gentler on those name servers. The test can take slightly longer.",
+        "advise": "Keep the approved value."},
+    "connect_probe_qps": {
+        "advice": "leave", "impact": "low",
+        "what": "How many connections per second are opened to the website addresses that servers return, to measure how distant each answer is.",
+        "higher": "The answer check after the lookups finishes sooner.",
+        "lower": "Fewer connections at once, for a slow or metered connection.",
+        "advise": "Keep the approved value."},
+    "sample_names": {
+        "advice": "adjust", "impact": "high",
+        "what": "How many domains from the selected lists each server looks up per round. 0 uses every domain in the lists.",
+        "higher": "Steadier scores with fewer ties, but a longer test that uses more data.",
+        "lower": "A shorter test, but scores vary more and more servers tie.",
+        "advise": "Standard uses every domain (0). Quick uses 70."},
+    "repeats": {
+        "advice": "leave", "impact": "low",
+        "what": "Lookups of domains a server has just answered, to time answers from its cache. Shown in the details, not part of the score.",
+        "higher": "A more precise cached-lookup time and a longer test.",
+        "lower": "A shorter test and a less precise cached-lookup time.",
+        "advise": "Standard uses 50."},
+    "uncached": {
+        "advice": "adjust", "impact": "medium",
+        "what": "Lookups of made-up domains that no cache holds, so the server must ask other name servers. They make up the uncached share of the score (20% by default).",
+        "higher": "A more precise uncached part of the score and a longer test.",
+        "lower": "A shorter test, but the uncached part of the score varies more.",
+        "advise": "Standard uses 24, Thorough 30."},
+    "fresh_connections": {
+        "advice": "leave", "impact": "low",
+        "what": "Lookups sent on a newly opened connection, to time the connection setup that encrypted DNS needs. Shown in the details, not part of the score.",
+        "higher": "A more precise new-connection time and a slightly longer test.",
+        "lower": "A slightly shorter test.",
+        "advise": "Standard uses 4."},
+    "rounds": {
+        "advice": "adjust", "impact": "medium",
+        "what": "How many times the test repeats. With more than 1 round, each round starts after the interval below.",
+        "higher": "Shows how servers change over the hours, as Overnight does. The test lasts much longer.",
+        "lower": "1 round finishes in one sitting.",
+        "advise": "Use 1, or 4 to 8 rounds to follow a whole evening or night."},
+    "round_interval_min": {
+        "advice": "adjust", "impact": "low",
+        "what": "Time from the start of one round to the start of the next.",
+        "higher": "The rounds cover a longer part of the day.",
+        "lower": "Rounds closer together. An interval shorter than one round makes rounds overlap.",
+        "advise": "Overnight uses 60 minutes."},
+    "popular_weight": {
+        "advice": "care", "impact": "high",
+        "what": "Share of the score that comes from common domains. The rest comes from uncached domains. 0.8 means 80%.",
+        "higher": "Favors servers with fast cached answers, which is what most browsing feels like.",
+        "lower": "Favors servers that resolve new domains quickly.",
+        "advise": "Keep 0.8 unless you mostly visit websites few other people use."},
+    "reliability_floor": {
+        "advice": "care", "impact": "high",
+        "what": "Servers that answer a smaller share of lookups correctly are not ranked. 0.98 means 98%.",
+        "higher": "Stricter. Occasional failures remove a server from the ranking.",
+        "lower": "More servers are ranked, including some that fail more often.",
+        "advise": "Keep 0.98."},
+    "failure_cost_ms": {
+        "advice": "care", "impact": "medium",
+        "what": "Time added to the score for each failed lookup, because a device then waits and retries.",
+        "higher": "Favors servers that rarely fail.",
+        "lower": "Favors raw speed over reliability.",
+        "advise": "Keep 1000 ms, which is how long Windows waits before it asks the next DNS server."},
+    "min_samples": {
+        "advice": "leave", "impact": "low",
+        "what": "Servers with fewer correct, timed lookups are not ranked.",
+        "higher": "Rankings rest on more data, but short tests rank fewer servers.",
+        "lower": "Short tests rank more servers, with less certain scores.",
+        "advise": "Keep 20."},
 }
 
 
@@ -73,14 +163,14 @@ def check_limits(values: dict[str, Any], approved: dict[str, Any]) -> list[dict[
     for f, r in ranges.items():
         v = _num(values.get(f))
         if v is None:
-            problems.append({"field": f, "error": f"{r['label']} needs a number."})
+            problems.append({"field": f, "error": f"Enter a number for {r['label'].lower()}."})
         elif v < r["min"]:
-            problems.append({"field": f, "error": f"{r['label']} can go down to {r['min']:g}, no lower, so a test can still finish."})
+            problems.append({"field": f, "error": f"Enter {r['min']:g} or more for {r['label'].lower()}, so a test can still finish."})
         elif v > r["max"] + 1e-9:
-            problems.append({"field": f, "error": f"{r['label']} can go up to {r['max']:g} (20% above the approved {r['approved']:g}), no higher."})
+            problems.append({"field": f, "error": f"Enter {r['max']:g} or less for {r['label'].lower()}. That is 20% above the approved value of {r['approved']:g}."})
     t, u = _num(values.get("total_qps")), _num(values.get("per_unit_qps"))
     if t is not None and u is not None and u > t:
-        problems.append({"field": "per_unit_qps", "error": "One resolver cannot get more lookups per second than the total."})
+        problems.append({"field": "per_unit_qps", "error": "Enter a value no higher than the total lookups per second."})
     return problems
 
 
@@ -93,22 +183,22 @@ def check_custom(p: dict[str, Any], set_ids: set[str], check_sets: bool = True) 
             continue
         v = _num(p.get(f))
         if v is None or v != int(v):
-            problems.append({"field": f, "error": f"{what} needs a whole number."})
+            problems.append({"field": f, "error": f"Enter a whole number for {what.lower()}."})
         elif not lo <= v <= hi:
-            problems.append({"field": f, "error": f"{what} must be {lo} to {hi}."})
+            problems.append({"field": f, "error": f"Enter a value from {lo} to {hi} for {what.lower()}."})
     sets = p.get("domain_sets", [])
     if not isinstance(sets, list):
-        problems.append({"field": "domain_sets", "error": "Pick the lists of names, or none for the usual ones."})
+        problems.append({"field": "domain_sets", "error": "Select domain lists, or none to use the lists in standard tests."})
     elif check_sets:
         unknown = [s for s in sets if s not in set_ids]
         if unknown:
-            problems.append({"field": "domain_sets", "error": f"No list is called {', '.join(unknown)}."})
+            problems.append({"field": "domain_sets", "error": f"No domain list has the ID {', '.join(unknown)}."})
     for f in ("answer_quality", "http_probes", "http_light_only"):
         if f in p and not isinstance(p.get(f), bool):
-            problems.append({"field": f, "error": "Needs on or off."})
+            problems.append({"field": f, "error": "Set this to on or off."})
     pol = p.get("ip_policy") or {}
     if not isinstance(pol, dict) or any(k not in PROTOCOLS or v not in ("first", "all") for k, v in pol.items()):
-        problems.append({"field": "ip_policy", "error": "Each protocol tests its first address or all of them."})
+        problems.append({"field": "ip_policy", "error": "Set each protocol to test its first address or all addresses."})
     return problems
 
 
@@ -117,11 +207,11 @@ def check_analysis(a: dict[str, Any]) -> list[dict[str, str]]:
     for f, (lo, hi, what) in ANALYSIS_RANGES.items():
         v = _num(a.get(f))
         if v is None:
-            problems.append({"field": f, "error": f"{what} needs a number."})
+            problems.append({"field": f, "error": f"Enter a number for {what.lower()}."})
         elif not lo <= v <= hi:
-            problems.append({"field": f, "error": f"{what} must be {lo:g} to {hi:g}."})
+            problems.append({"field": f, "error": f"Enter a value from {lo:g} to {hi:g} for {what.lower()}."})
         elif f == "min_samples" and v != int(v):
-            problems.append({"field": f, "error": f"{what} needs a whole number."})
+            problems.append({"field": f, "error": f"Enter a whole number for {what.lower()}."})
     return problems
 
 
@@ -135,15 +225,15 @@ def norm_domain(text: str) -> tuple[str, str]:
         t = urlsplit(t).hostname or ""
     t = t.split("/")[0].strip().rstrip(".").lower()
     if t.startswith("*."):
-        return "", "Wildcards cannot be looked up. Write one real name, as in www.example.com."
+        return "", "Write one real domain, as in www.example.com. A wildcard cannot be looked up."
     if re.fullmatch(r"[0-9.]+|[0-9a-f:]+", t) and (t.count(".") == 3 or ":" in t):
-        return "", "This is an address, not a name to look up."
+        return "", "Write a domain to look up. This is an IP address."
     try:
         t = t.encode("idna").decode("ascii") if any(ord(c) > 127 for c in t) else t
     except UnicodeError:
-        return "", "This name cannot be written for DNS."
+        return "", "This domain cannot be written in the form DNS uses."
     if not is_hostname(t):
-        return "", "Not a valid name. A name has letters, digits and hyphens in parts separated by dots."
+        return "", "Write a valid domain: letters, numbers and hyphens in parts separated by dots."
     return t, ""
 
 
@@ -154,7 +244,7 @@ def check_names(lines: list[str], limit: int = 2000) -> dict[str, Any]:
         name, error = norm_domain(line)
         note = ""
         if name and name in seen:
-            note = "Already in this list. It is kept once."
+            note = "Already in this list, so it is kept once."
         elif name:
             seen.add(name)
             names.append(name)
@@ -162,7 +252,7 @@ def check_names(lines: list[str], limit: int = 2000) -> dict[str, Any]:
     errors = sum(1 for x in out if x["error"])
     if len(names) > limit:
         errors += 1
-        out.append({"line": 0, "text": "", "name": "", "error": f"A list holds up to {limit} names.", "note": ""})
+        out.append({"line": 0, "text": "", "name": "", "error": f"A list holds up to {limit} domains.", "note": ""})
     return {"lines": out, "names": names, "errors": errors}
 
 
@@ -170,11 +260,11 @@ def check_set(s: dict[str, Any], taken: set[str]) -> list[dict[str, str]]:
     problems = []
     sid = str(s.get("id", "")).strip()
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,39}", sid):
-        problems.append({"field": "id", "error": "A short id: lowercase letters, digits and hyphens, up to 40."})
+        problems.append({"field": "id", "error": "Enter an ID of lowercase letters, numbers and hyphens, up to 40 characters."})
     elif sid in taken:
-        problems.append({"field": "id", "error": "Another list already has this id."})
+        problems.append({"field": "id", "error": "Another list already has this ID."})
     if not str(s.get("description", "")).strip():
-        problems.append({"field": "description", "error": "Say in a few words what the list is for."})
+        problems.append({"field": "description", "error": "Enter a short description of the list."})
     return problems
 
 
@@ -183,50 +273,50 @@ def check_targets(t: dict[str, Any]) -> list[dict[str, str]]:
     https = t.get("http", [])
     zones = t.get("uncached_zone", [])
     if len(https) > 40:
-        problems.append({"field": "http", "error": "Up to 40 websites."})
+        problems.append({"field": "http", "error": "Keep 40 websites or fewer."})
     for i, h in enumerate(https):
         u = urlsplit(str(h.get("url", "")))
         if u.scheme != "https" or not u.hostname or not is_hostname(u.hostname):
-            problems.append({"field": f"http.{i}", "error": "A website address starts with https:// and a valid name."})
+            problems.append({"field": f"http.{i}", "error": "Enter a website address that starts with https:// followed by a valid domain."})
     if not zones:
-        problems.append({"field": "uncached_zone", "error": "Keep at least one zone, or nothing can time names no cache holds."})
+        problems.append({"field": "uncached_zone", "error": "Keep at least 1 zone, so uncached lookups can be timed."})
     if len(zones) > 20:
-        problems.append({"field": "uncached_zone", "error": "Up to 20 zones."})
+        problems.append({"field": "uncached_zone", "error": "Keep 20 zones or fewer."})
     seen = set()
     for i, z in enumerate(zones):
         name = str(z.get("zone", "")).strip().rstrip(".").lower()
         if not is_hostname(name):
-            problems.append({"field": f"uncached_zone.{i}", "error": "A zone is a domain such as wikipedia.org."})
+            problems.append({"field": f"uncached_zone.{i}", "error": "Enter a domain, such as wikipedia.org."})
         elif name in seen:
             problems.append({"field": f"uncached_zone.{i}", "error": "This zone is already in the list."})
         seen.add(name)
         if z.get("expect") not in ("nxdomain", "nodata"):
-            problems.append({"field": f"uncached_zone.{i}", "error": "Choose what a missing name returns there."})
+            problems.append({"field": f"uncached_zone.{i}", "error": "Choose what a made-up name returns in this zone."})
     return problems
 
 
 def check_device(d: dict[str, Any], unit_ids: set[str]) -> list[dict[str, str]]:
     problems = []
     if not str(d.get("name", "")).strip():
-        problems.append({"field": "name", "error": "Give the device a name."})
+        problems.append({"field": "name", "error": "Enter a name for the device."})
     protos = d.get("protocols") or []
     if not protos or any(p not in PROTOCOLS for p in protos):
-        problems.append({"field": "protocols", "error": "Tick at least one protocol the device can use."})
+        problems.append({"field": "protocols", "error": "Select at least 1 protocol the device supports."})
     # The window sends numbers as floats (3.0): a whole number counts, whatever its type.
     slots, mins = _whole(d.get("slots")), _whole(d.get("min_operators"))
     if not isinstance(slots, int) or not 1 <= slots <= 8:
-        problems.append({"field": "slots", "error": "A device takes 1 to 8 servers."})
+        problems.append({"field": "slots", "error": "Enter 1 to 8 DNS servers."})
     if not isinstance(mins, int) or not isinstance(slots, int) or not 1 <= mins <= slots:
-        problems.append({"field": "min_operators", "error": "Different companies: 1 up to the number of servers."})
+        problems.append({"field": "min_operators", "error": "Enter 1 up to the number of DNS servers."})
     filt = d.get("filtering") or []
     if not filt or any(f not in FILTERING for f in filt):
-        problems.append({"field": "filtering", "error": "Tick at least one kind of filtering the device may get."})
+        problems.append({"field": "filtering", "error": "Select at least 1 kind of filtering the device allows."})
     cur = d.get("current") or []
     unknown = [c for c in cur if c not in unit_ids]  # specs such as cloudflare@1.1.1.1/doh
     if unknown:
-        problems.append({"field": "current", "error": f"Not in the resolver list: {', '.join(unknown)}."})
+        problems.append({"field": "current", "error": f"These servers are not in the resolver list: {', '.join(unknown)}."})
     if isinstance(slots, int) and len(cur) > slots:
-        problems.append({"field": "current", "error": "More current servers than the device takes."})
+        problems.append({"field": "current", "error": "Remove a current server. The device has fewer DNS server fields than that."})
     if d.get("selection", "failover") not in ("failover", "race"):
-        problems.append({"field": "selection", "error": "One at a time, or all at once."})
+        problems.append({"field": "selection", "error": "Choose One at a time or All at once."})
     return problems

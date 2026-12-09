@@ -89,8 +89,8 @@ async def preflight(protocols: list[str], family: str) -> tuple[dict[str, str], 
     blocked: dict[str, str] = {}
     loop = asyncio.get_running_loop()
     target = "2606:4700:4700::1111" if family == "ipv6" else "1.1.1.1"
-    checks = {"dot": (853, "tcp", "DoT (TCP port 853)"), "doh": (443, "tcp", "HTTPS (TCP port 443)"),
-              "doq": (853, "udp", "DoQ (UDP port 853)"), "doh3": (443, "udp", "HTTP/3 (UDP port 443)")}
+    checks = {"dot": (853, "tcp", "DoT on TCP port 853"), "doh": (443, "tcp", "HTTPS on TCP port 443"),
+              "doq": (853, "udp", "DoQ on UDP port 853"), "doh3": (443, "udp", "HTTP/3 on UDP port 443")}
     for proto, (port, kind, what) in checks.items():
         if proto not in protocols:
             continue
@@ -98,7 +98,7 @@ async def preflight(protocols: list[str], family: str) -> tuple[dict[str, str], 
         st = await loop.run_in_executor(None, transports.preflight_socket, target, port, kind, 4.0)
         pre[proto] = f"{kind.upper()} {port} to {target}: {st}"
         if st == "refused":
-            blocked[proto] = f"{what} is refused on this network"
+            blocked[proto] = f"This network refuses {what}."
     return pre, blocked
 
 
@@ -134,7 +134,7 @@ async def prepare(cfg: Config, profile: str, choices: plan.Choices, net: Network
         for u in pl.units:
             if u.protocol in ("udp", "tcp") and u.kind != "network":
                 dropped.append(plan.Skipped(u.resolver_id, u.name, u.protocol,
-                                            "this network answers all plain DNS itself, so this cannot be measured"))
+                                            "This network answers all unencrypted DNS itself, so this server cannot be measured over it."))
             else:
                 keep.append(u)
         pl.units = keep

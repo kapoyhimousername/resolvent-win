@@ -48,6 +48,7 @@ ColumnLayout {
         property string budget: "household"
         property string title: ""
         property string help: ""
+        property string helpTitle: ""
         readonly property var info: lc.s.st ? lc.s.st.limits[budget] : null
         readonly property var approved: {
             var a = {}
@@ -56,7 +57,7 @@ ColumnLayout {
         }
         readonly property var probs: info ? lc.s.problems("limits", lc.s.lim[budget], approved) : []
         Layout.fillWidth: true
-        Heading { eyebrow: "Speed limits"; title: lc.title; helpBody: lc.help }
+        Heading { eyebrow: "Speed limits"; title: lc.title; helpTitle: lc.helpTitle; helpBody: lc.help }
         GridLayout {
             Layout.fillWidth: true
             columns: lc.s.twoCols ? 2 : 1
@@ -70,7 +71,8 @@ ColumnLayout {
                     label: r.label
                     from: r.min; to: r.max; decimals: 1; unit: "per second"
                     value: lc.s.lim[lc.budget][modelData] !== undefined ? lc.s.lim[lc.budget][modelData] : r.approved
-                    help: "Approved: " + r.approved
+                    guide: lc.s.st.guide ? lc.s.st.guide[modelData] : null
+                    approved: String(r.approved)
                     error: lc.s.errorFor(lc.probs, modelData)
                     onChanged: function (v) { lc.s.setLim(lc.budget, modelData, v) }
                     Connections { target: lc.s; function onRefreshFields() { f.reset(lc.s.lim[lc.budget][f.modelData]) } }
@@ -78,25 +80,28 @@ ColumnLayout {
             }
         }
         BtnRow {
-            Btn { text: "Save the limits"; accent: true; glyph: "\uE74E"; enabled: lc.s.dirty[lc.budget] && lc.probs.length === 0
+            Btn { text: "Save limits"; accent: true; glyph: "\uE74E"; enabled: lc.s.dirty[lc.budget] && lc.probs.length === 0
                   tip: "Tests from now on keep to these limits"
                   onClicked: lc.s.page.apply("limits_save", {budget: lc.budget, values: lc.s.lim[lc.budget]}, function (ok) { if (ok) lc.s.load(lc.budget) }) }
-            Btn { text: "Undo my edits"; enabled: lc.s.dirty[lc.budget]; tip: "Go back to what is saved"; onClicked: lc.s.load(lc.budget) }
-            Btn { visible: !!lc.info && lc.info.changed; text: "Put back the approved limits"; tip: "Your limits are deleted"
+            Btn { text: "Discard changes"; enabled: lc.s.dirty[lc.budget]; tip: "Returns to the saved limits"; onClicked: lc.s.load(lc.budget) }
+            Btn { visible: !!lc.info && lc.info.changed; text: "Restore approved limits"; tip: "Deletes your limits"
                   onClicked: lc.s.page.apply("limits_save", {budget: lc.budget, reset: true}, function () { lc.s.load(lc.budget) }) }
         }
     }
 
-    Limits { s: sec; budget: "household"; title: "On home internet"
-             help: "How fast a test may ask on fiber or DSL. Lower limits are kinder to the resolvers and to others on the network, and make a test take longer. Limits can go up by at most 20% over the approved values, so a test never loads a resolver or your network much more than agreed. A resolver that answers errors under load is paused by the test either way." }
-    Limits { s: sec; budget: "mobile"; title: "On mobile data and hotspots"
-             help: "The same limits for mobile data, a phone hotspot or a pocket Wi-Fi. They start at half the home values, because mobile networks are shared by many more people and data costs money." }
+    Limits { s: sec; budget: "household"; title: "Home and office internet"
+             helpTitle: "Why can limits go only 20% higher?"
+             help: "So a test never loads a DNS provider or your network much more than the approved values allow. Limits can go much lower. Lower limits are gentler on the servers and on other people using the network, but tests take longer. A server that answers with errors under load is paused either way." }
+    Limits { s: sec; budget: "mobile"; title: "Mobile data and hotspots"
+             helpTitle: "Why are mobile limits lower?"
+             help: "Mobile networks are shared by many more people, and mobile data often has a limit. These limits apply to networks set as Mobile data, such as a phone hotspot or pocket Wi-Fi. They start at half or less of the home values." }
 
     Card {
         Layout.fillWidth: true
-        Heading { eyebrow: "Test length"; title: "Custom"
-                  helpBody: "Quick, Standard, Thorough and Overnight stay fixed, so tests of one length can always be compared. Custom is your own length. Its tests show on the Results page and can be compared, but Decide does not count them, because their length differs from test to test." }
-        Para { small: true; text: sec.st && sec.st.custom_saved ? "Custom is on the Test page." : "Save to add Custom to the Test page. It starts from the Standard length." }
+        Heading { eyebrow: "Test length"; title: "Custom test"
+                  helpTitle: "Why does a Custom test not count?"
+                  helpBody: "Quick, Standard, Thorough and Overnight stay fixed, so tests of one length can always be compared. A Custom test's length can change between tests, so Custom tests can be compared but do not count toward a recommendation." }
+        Para { small: true; text: sec.st && sec.st.custom_saved ? "Custom is on the Test page." : "Save to show Custom on the Test page. The values start from the Standard test." }
         GridLayout {
             Layout.fillWidth: true
             columns: sec.twoCols ? 2 : 1
@@ -110,6 +115,7 @@ ColumnLayout {
                     visible: modelData !== "round_interval_min" || Number(sec.custom.rounds) > 1
                     label: r[2]; from: r[0]; to: r[1]; decimals: 0
                     unit: modelData === "round_interval_min" ? "minutes" : ""
+                    guide: sec.st.guide ? sec.st.guide[modelData] : null
                     value: sec.custom[modelData] || 0
                     error: sec.errorFor(sec.customProblems, modelData)
                     onChanged: function (v) { sec.setCustom(modelData, v) }
@@ -117,46 +123,47 @@ ColumnLayout {
                 }
             }
         }
-        Text { text: "Lists of names"; color: theme.c.tx; font.weight: Font.DemiBold; font.pixelSize: Math.round(13 * theme.text); Layout.fillWidth: true }
-        Para { small: true; text: "None picked means the lists used by default." }
+        Text { text: "Domain lists"; color: theme.c.tx; font.weight: Font.DemiBold; font.pixelSize: Math.round(13 * theme.text); Layout.fillWidth: true }
+        Para { small: true; text: "With none selected, the lists used in standard tests are looked up." }
         Flow {
             Layout.fillWidth: true; spacing: 8
             Repeater {
                 model: sec.st ? sec.st.sets : []
-                delegate: CheckChip { required property var modelData; title: modelData.description; sub: modelData.names.length + " names"
-                                      on: (sec.custom.domain_sets || []).indexOf(modelData.id) >= 0; tip: "Look up the names in this list"
+                delegate: CheckChip { required property var modelData; title: modelData.description; sub: modelData.names.length + " domains"
+                                      on: (sec.custom.domain_sets || []).indexOf(modelData.id) >= 0; tip: ""
                                       onFlip: { var a = (sec.custom.domain_sets || []).slice(), i = a.indexOf(modelData.id)
                                                 if (i >= 0) a.splice(i, 1); else a.push(modelData.id); sec.setCustom("domain_sets", a) } }
             }
         }
         Flow {
             Layout.fillWidth: true; spacing: 8
-            CheckChip { title: "Check the answers"; sub: "Which server each address leads to"; on: !!sec.custom.answer_quality
-                        tip: "Times a connection to the address each resolver answered with"; onFlip: sec.setCustom("answer_quality", !sec.custom.answer_quality) }
-            CheckChip { title: "Time the websites"; sub: "Over HTTPS, after the lookups"; on: !!sec.custom.http_probes
-                        tip: "Opens the websites in Settings at each resolver's address"; onFlip: sec.setCustom("http_probes", !sec.custom.http_probes) }
-            CheckChip { visible: !!sec.custom.http_probes; title: "Small requests only"; sub: "For a slow or metered connection"; on: !!sec.custom.http_light_only
-                        tip: "Every website gets only a small request"; onFlip: sec.setCustom("http_light_only", !sec.custom.http_light_only) }
+            CheckChip { title: "Check answer distance"; sub: "How far each answer's website server is"; on: !!sec.custom.answer_quality
+                        tip: "Times a connection to each website address a server returns, and adds a cost for distant answers to the score"; onFlip: sec.setCustom("answer_quality", !sec.custom.answer_quality) }
+            CheckChip { title: "Time websites"; sub: "Over HTTPS, after the lookups"; on: !!sec.custom.http_probes
+                        tip: "Connects to the websites in Settings > Websites at each server's answer and times the first byte"; onFlip: sec.setCustom("http_probes", !sec.custom.http_probes) }
+            CheckChip { visible: !!sec.custom.http_probes; title: "Small files only"; sub: "For a slow or metered connection"; on: !!sec.custom.http_light_only
+                        tip: "Times only the website addresses marked Small file in Settings > Websites"; onFlip: sec.setCustom("http_light_only", !sec.custom.http_light_only) }
         }
         Repeater {
             model: sec.customProblems.filter(function (p) { return ["domain_sets", "answer_quality", "http_probes", "http_light_only", "ip_policy"].indexOf(p.field) >= 0 })
             delegate: Para { required property var modelData; small: true; color: theme.c.red; text: modelData.error }
         }
         BtnRow {
-            Btn { text: sec.st && sec.st.custom_saved ? "Save Custom" : "Add Custom to the Test page"; accent: true; glyph: "\uE74E"
+            Btn { text: sec.st && sec.st.custom_saved ? "Save Custom" : "Show Custom on Test page"; accent: true; glyph: "\uE74E"
                   enabled: (sec.dirty.custom || (!!sec.st && !sec.st.custom_saved)) && sec.customProblems.length === 0
-                  tip: "Custom shows on the Test page with these settings"
+                  tip: sec.st && sec.st.custom_saved ? "" : "Saves these values and adds Custom to the Test page"
                   onClicked: sec.page.apply("custom_save", {profile: sec.custom}, function (ok) { if (ok) sec.load("custom") }) }
-            Btn { text: "Undo my edits"; enabled: sec.dirty.custom; tip: "Go back to what is saved"; onClicked: sec.load("custom") }
-            Btn { visible: !!sec.st && sec.st.custom_saved; text: "Remove Custom"; tip: "Custom leaves the Test page. Its tests stay on the Results page."
+            Btn { text: "Discard changes"; enabled: sec.dirty.custom; tip: "Returns to the saved Custom values"; onClicked: sec.load("custom") }
+            Btn { visible: !!sec.st && sec.st.custom_saved; text: "Remove Custom"; tip: "Removes Custom from the Test page. Custom tests stay on the Results page."
                   onClicked: sec.page.apply("custom_save", {remove: true}, function () { sec.load("custom") }) }
         }
     }
 
     Card {
         Layout.fillWidth: true
-        Heading { eyebrow: "Scoring"; title: "How tests are scored"
-                  helpBody: "These decide each resolver's score and rank. When you change them, every test is judged again by the new values the next time you open it, so all tests are ranked by the same rules. The approved values suit a household: change them only with a reason." }
+        Heading { eyebrow: "Scoring"; title: "Scoring rules"
+                  helpTitle: "What happens to earlier tests when scoring changes?"
+                  helpBody: "Each test is scored again with the new values the next time it is opened, so all tests are ranked by the same rules. The approved values suit a household. Change them only with a clear reason." }
         GridLayout {
             Layout.fillWidth: true
             columns: sec.twoCols ? 2 : 1
@@ -171,7 +178,8 @@ ColumnLayout {
                     decimals: modelData === "min_samples" ? 0 : modelData === "failure_cost_ms" ? 0 : modelData === "reliability_floor" ? 3 : 2
                     unit: modelData === "failure_cost_ms" ? "ms" : ""
                     value: sec.scoring[modelData] || 0
-                    help: "Approved: " + sec.st.analysis_defaults[modelData]
+                    guide: sec.st.guide ? sec.st.guide[modelData] : null
+                    approved: String(sec.st.analysis_defaults[modelData])
                     error: sec.errorFor(sec.scoringProblems, modelData)
                     onChanged: function (v) { sec.setScoring(modelData, v) }
                     Connections { target: sec; function onRefreshFields() { sf.reset(sec.scoring[sf.modelData] || 0) } }
@@ -179,12 +187,12 @@ ColumnLayout {
             }
         }
         BtnRow {
-            Btn { text: "Save the scoring"; accent: true; glyph: "\uE74E"; enabled: sec.dirty.scoring && sec.scoringProblems.length === 0
-                  tip: "Every test is judged again by these the next time it is opened"
+            Btn { text: "Save scoring"; accent: true; glyph: "\uE74E"; enabled: sec.dirty.scoring && sec.scoringProblems.length === 0
+                  tip: "Each test is scored again with these values the next time it is opened"
                   onClicked: sec.page.apply("analysis_save", {analysis: sec.scoring}, function (ok) { if (ok) sec.load("scoring") }) }
-            Btn { text: "Undo my edits"; enabled: sec.dirty.scoring; tip: "Go back to what is saved"; onClicked: sec.load("scoring") }
+            Btn { text: "Discard changes"; enabled: sec.dirty.scoring; tip: "Returns to the saved scoring values"; onClicked: sec.load("scoring") }
             Btn { visible: !!sec.st && JSON.stringify(sec.st.analysis) !== JSON.stringify(sec.st.analysis_defaults)
-                  text: "Put back the approved scoring"; tip: "Your scoring values are deleted"
+                  text: "Restore approved scoring"; tip: "Deletes your scoring values"
                   onClicked: sec.page.apply("analysis_save", {reset: true}, function () { sec.load("scoring") }) }
         }
     }

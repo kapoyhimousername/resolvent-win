@@ -5,12 +5,12 @@
 # IPv6 addresses here are tested over IPv4 only.
 [[resolver]]
 id = "network-default"
-name = "This network's DNS"
-operator = "Your network"
+name = "Automatic DNS"
+operator = "This network"
 kind = "network"
 filtering = "none"
 default = true
-notes = "The DNS servers this network hands out by DHCP. That is often the router's own address, but a router can be set to hand out other servers (for example AdGuard DNS), and then those are tested."
+notes = "The DNS servers this network gives devices through DHCP, usually the router's own address. A router can be set to give out other servers, such as AdGuard DNS, and then those are tested."
 endpoint = [
     { protocol = "udp" },
     { protocol = "tcp" },
@@ -965,7 +965,7 @@ kind = "isp"
 filtering = "none"
 default = false
 country = "PH"
-notes = "ISP resolvers often answer only their own customers. On another network they may time out."
+notes = "Internet provider DNS servers often answer only their own customers, so on another network they may not answer."
 
 [[resolver.endpoint]]
 protocol = "udp"
@@ -999,7 +999,7 @@ kind = "isp"
 filtering = "none"
 default = false
 country = "PH"
-notes = "ISP resolvers often answer only their own customers. On another network they may time out."
+notes = "Internet provider DNS servers often answer only their own customers, so on another network they may not answer."
 
 [[resolver.endpoint]]
 protocol = "udp"
@@ -1029,7 +1029,7 @@ kind = "isp"
 filtering = "none"
 default = false
 country = "PH"
-notes = "ISP resolvers often answer only their own customers. On another network they may time out."
+notes = "Internet provider DNS servers often answer only their own customers, so on another network they may not answer."
 
 [[resolver.endpoint]]
 protocol = "udp"
@@ -1057,7 +1057,7 @@ kind = "isp"
 filtering = "none"
 default = false
 country = "PH"
-notes = "ISP resolvers often answer only their own customers. On another network they may time out."
+notes = "Internet provider DNS servers often answer only their own customers, so on another network they may not answer."
 
 [[resolver.endpoint]]
 protocol = "udp"

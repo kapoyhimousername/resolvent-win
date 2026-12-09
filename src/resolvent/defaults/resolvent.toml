@@ -58,7 +58,7 @@ backoff_min_bad = 3
 
 [profile.quick]
 title = "Quick"
-description = "A short look at the resolvers you picked. Good for a first impression, too short to decide on."
+description = "Early results in a few minutes. Too short to count toward a recommendation."
 sample_names = 70
 repeats = 16
 uncached = 8
@@ -71,7 +71,7 @@ http_light_only = true
 
 [profile.standard]
 title = "Standard"
-description = "The run to decide with. Do two at peak and two off-peak, on two different days."
+description = "The test for most uses. A recommendation needs 4: 2 at peak hours and 2 off-peak, on 2 different days."
 sample_names = 0
 repeats = 50
 uncached = 24
@@ -84,7 +84,7 @@ http_light_only = false
 
 [profile.thorough]
 title = "Thorough"
-description = "Every popular name and every address of each resolver. Use it when Standard runs are close."
+description = "Every common domain and every address of each resolver. Use it when Standard tests are close."
 sample_names = 0
 repeats = 60
 uncached = 30
@@ -102,7 +102,7 @@ doh = "all"
 
 [profile.overnight]
 title = "Overnight"
-description = "A short round every hour for 8 hours, to see how each resolver changes through the night."
+description = "A short round every hour for 8 hours, to see how each server changes through the night."
 sample_names = 30
 repeats = 8
 uncached = 4
