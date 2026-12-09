@@ -1,26 +1,30 @@
-# Python
+# Every rule here is anchored to the place it is meant for. tools/check_ignored.py fails the commit and the
+# CI run when any file outside the list of build outputs below is ignored, so a rule cannot hide source files.
+
+# Python caches (anywhere)
 __pycache__/
 *.py[cod]
-*.egg-info/
-.venv/
-.mypy_cache/
-.ruff_cache/
-.pytest_cache/
+/.venv/
+/.mypy_cache/
+/.ruff_cache/
+/.pytest_cache/
+/src/*.egg-info/
 
 # Generated at build time
-src/resolvent/gui/resources_rc.py
-assets/resources.qrc
-build/
-dist/
-installer/output/
-*.log
-selftest*.json
+/src/resolvent/gui/resources_rc.py
+/assets/resources.qrc
+/build/
+/dist/
+/installer/output/
+/*.log
+/selftest*.json
 
-# Signing material must never be committed
+# Signing material must never be committed (anywhere)
 *.pfx
 *.p12
 *.key
 *.pem
 *.cer
-signing/
 .env
+# A private folder for signing material at the repository root (tools/signing holds only scripts)
+/signing/

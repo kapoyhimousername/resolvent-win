@@ -1,0 +1,32 @@
+"""Fixed identity values for Resolvent.
+
+Every place that shows the app's name, version, publisher, or taskbar ID reads it from here,
+so the exe's version resource, the installer, the window, and the About page always agree.
+The taskbar ID and the installer AppId must never change between versions.
+"""
+
+from __future__ import annotations
+
+APP_NAME = "Resolvent"
+VERSION = "2.0.0"
+VERSION_TUPLE = (2, 0, 0, 0)
+PUBLISHER = "Vince Retutal"
+AUTHOR_FULL_NAME = "Vince Andrei B. Retutal"
+COPYRIGHT = "© 2026 Vince Retutal"
+FILE_DESCRIPTION = "Resolvent"
+
+# Windows taskbar grouping ID (AppUserModelID). Fixed for every version.
+AUMID = "VinceRetutal.Resolvent"
+
+# Inno Setup AppId. Fixed for every version so upgrades replace the old install.
+INSTALLER_APP_ID = "{a6ce12dd-0642-445b-adda-65ae1f1db031}"
+
+CONTACT_EMAIL = "varetutalisawesome@gmail.com"
+CONTACT_FACEBOOK = "https://facebook.com/24.16.2vretutal5.7.4"
+CONTACT_DISCORD = "_vret"
+REPOSITORY_URL = "https://github.com/kapoyhimousername/resolvent-win"
+
+
+def version_string() -> str:
+    """Return the version shown to users, for example "2.0.0"."""
+    return VERSION

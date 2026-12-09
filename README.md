@@ -8,15 +8,15 @@
 
 Resolvent is a Windows 11 app that measures DNS resolvers on the network your PC is connected to and recommends what to set on each of your devices. It tests every resolver the way phones, consoles, and laptops actually use it, and it reports each result as a time in milliseconds with a 95% range.
 
-> **Status:** Resolvent 2.0.0 is in development and is built in stages. Work in progress is on the [`dev` branch](https://github.com/kapoyhimousername/resolvent-win/tree/dev), which currently holds Stage 0: the project setup, the Windows build and test pipeline, and the fake test network. The `main` branch receives only tested releases. The app is not ready to use yet.
+> **Status:** Resolvent 2.0.0 is released. Download the signed installer from [Releases](https://github.com/kapoyhimousername/resolvent-win/releases). The `main` branch holds tested releases, and later work goes to the `dev` branch. The [user manual](https://github.com/kapoyhimousername/resolvent-win/blob/main/docs/MANUAL.md) describes the app.
 
 ## What Resolvent does
 
 **Protocols and addresses**
 
-- Tests plain DNS over UDP and TCP, DNS over TLS (DoT), DNS over HTTPS (DoH), DNS over HTTP/3 (DoH3), and DNS over QUIC (DoQ).
+- Tests unencrypted DNS over UDP and TCP, DNS over TLS (DoT), DNS over HTTPS (DoH), DNS over HTTP/3 (DoH3), and DNS over QUIC (DoQ).
 - Tests over IPv4 only, IPv6 only, or both.
-- Marks a protocol as blocked on the current network when the network does not let it through, so a blocked port never counts against a resolver.
+- Skips a protocol the current network refuses, and says so, so a blocked port never counts against a resolver.
 
 **Network detection**
 
@@ -41,20 +41,24 @@ Resolvent is a Windows 11 app that measures DNS resolvers on the network your PC
 
 **Results and decisions**
 
-- Scores each resolver as the expected time of one everyday lookup, with failures counted as lost time, and marks resolvers whose ranges overlap as tied.
-- Recommends settings for your router (for example a TP-Link Deco or an ASUS ZenWiFi), iPhone, Android, and Windows, from either different companies (safer) or the same company (more consistent content servers).
-- Compares any runs you pick. It recommends a change only after at least four standard runs: two at peak hours and two off-peak, on at least two days.
-- Exports each run as JSON, CSV, and an HTML report.
+- Scores each resolver as the expected time of one everyday lookup, with failures counted as the time Windows loses to them and farther answers counted on every round trip to them. Resolvers whose 95% ranges overlap, or that are less than 3 ms or 5% slower, are tied: a difference too small to notice never leads to a change.
+- Recommends settings for your router (for example a TP-Link Deco or an ASUS ZenWiFi), iPhone, Android, and Windows, from either different DNS providers (safer) or the same DNS provider (more consistent content servers).
+- Compares any tests you pick. It recommends a change only after at least 4 Standard or Thorough tests: 2 at peak hours and 2 off-peak, on at least 2 days.
+- Saves each test as JSON, CSV, and an HTML report.
 
 **Windows design**
 
-- Uses the Windows 11 look with Mica, follows the light or dark setting, and stays readable at any window size, in every Snap Layout zone, and at display scaling from 100% to 200%.
+- Glass cards over Mica, with motion that follows the Windows Animation effects setting (or a choice in Settings), light or dark to match Windows, and layouts that stay readable at any window size, in every Snap Layout zone, at display scaling from 100% to 200%, and with text up to 225%.
 - Explains every control with a tooltip and every section with a help button.
 - Shows the test progress on its taskbar button.
 
 ## Privacy
 
-Resolvent has no account, no telemetry, and no update check. It sends only DNS queries to the resolvers in your list, one request to 1.1.1.1 that returns your public IP address and the nearest Cloudflare site, one DNS lookup to Team Cymru for the name of your internet provider, and pings to your router during a test.
+Resolvent has no account, no telemetry, and no update check. Besides the DNS queries to the resolvers you pick, it sends only these:
+
+- When it identifies the network: a DNS query to OpenDNS that returns your public address, a DNS query to Team Cymru (through 1.1.1.1) for the name of your internet provider, and a DNS query to 1.1.1.1 for the name of the nearest Cloudflare site.
+- Before a test: a TLS handshake with 1.1.1.1, 8.8.8.8, and 9.9.9.9 to check that nothing decrypts HTTPS on your PC, and DoH lookups through Cloudflare or Google for the addresses of encrypted resolvers that are listed by name.
+- During a test: one ping a second to your router, HTTPS connections to the addresses that resolvers return (to see which answer is nearest), and Team Cymru lookups for the owners of those addresses.
 
 ## System requirements
 
@@ -68,14 +72,15 @@ Each push to the `dev` or `main` branch runs [this workflow](https://github.com/
 2. The same tests on Windows Server 2025.
 3. A PyInstaller build of `Resolvent.exe`, followed by a check of its version information, icon sizes, and subsystem.
 4. An Inno Setup installer, installed silently for the current user, with checks of the Start menu shortcut and the Installed apps entry.
-5. The installed app's built-in self-test, which checks its identity, taskbar ID, icon resources, window, and test engine.
-6. A silent uninstall that must leave no files, shortcuts, or registry entries behind.
+5. The installed app's built-in self-test, which checks its identity, taskbar ID, icon resources, window, settings, and test engine, and sends one real DNS query over each of the six protocols.
+6. A real Quick test from the installed app against four public resolvers over all six protocols, which must produce ranked results and every report file.
+7. A silent uninstall that must leave no files, shortcuts, or registry entries behind.
 
 The installer and the logs from each run are kept as build artifacts for 14 days.
 
 ## Building from source
 
-You need Python 3.13 (64-bit) and, for the installer, Inno Setup 6.
+You need Python 3.13 (64-bit) and, for the installer, Inno Setup 6.5 or later (6.x).
 
 ```powershell
 python -m pip install -e ".[dev,build]"
@@ -87,7 +92,23 @@ python tools/check_exe.py dist/Resolvent/Resolvent.exe
 & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\resolvent.iss
 ```
 
-The installer appears in `installer\output`. Release builds are signed on the author's PC. The signing certificate never enters this repository.
+The installer appears in `installer\output`. Release builds are signed on the author's PC with a self-signed certificate, as described in [docs/signing.md](https://github.com/kapoyhimousername/resolvent-win/blob/dev/docs/signing.md). The certificate and its password never enter this repository. CI tests the signing scripts with a throwaway certificate on every build and deletes it afterwards.
+
+### Checking a build on your PC
+
+[docs/checking-a-build.md](https://github.com/kapoyhimousername/resolvent-win/blob/dev/docs/checking-a-build.md) walks through installing a development build, running its self-test and a Quick test, and what good and bad results look like.
+
+### Running a test without the window
+
+The installed app can run a test from PowerShell. It runs the same checks as the window first and refuses to start when the network is the locked Converge network or when something decrypts HTTPS.
+
+```powershell
+$exe = "$env:LOCALAPPDATA\Programs\Resolvent\Resolvent.exe"
+Start-Process $exe -ArgumentList '--test','--profile','quick','--out',"$HOME\quick.json",'--log',"$HOME\quick.log" -Wait
+Get-Content "$HOME\quick.log"
+```
+
+Options: `--profile` (quick, standard, thorough, overnight), `--resolvers` (default, all, or ids separated by commas), `--protocols` (udp, tcp, dot, doh, doh3, doq), `--family` (auto, ipv4, ipv6, both), and `--budget` (household or mobile). Results go to `Documents\Resolvent\runs`.
 
 ## Project layout
 
@@ -96,11 +117,12 @@ The paths below are on the `dev` branch until the first release.
 | Path | Contents |
 | --- | --- |
 | `src/resolvent` | The app: window, test engine, Windows helpers, self-test |
+| `src/resolvent/defaults` | The shipped settings, resolver catalog, domain sets, and HTTPS targets |
 | `tests` | The test suite and the fake network (`tests/fakenet`) |
 | `assets` | The app icon, PNG sizes from 16 to 1024 px, and brand images |
 | `installer` | The Inno Setup script |
-| `tools` | Build helpers: resources, version information, exe checks, icon builder |
-| `docs` | The requirements tracker |
+| `tools` | Build helpers: resources, version information, exe checks, icon builder. `tools/signing`: the signing scripts |
+| `docs` | The user manual, the requirements tracker, the build check procedure, and the signing guide |
 
 ## Author
 
