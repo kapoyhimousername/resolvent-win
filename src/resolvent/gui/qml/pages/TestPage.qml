@@ -248,11 +248,15 @@ ScrollView {
             }
             // Custom: your own length, under the four fixed ones. Its tests can be compared, but Decide does
             // not count them, because their length can change from test to test.
-            RowLayout {
+            // Beside each other when the text keeps room for a few words a line, otherwise the button goes
+            // under it (at large text in a narrow window the text would be squeezed to a sliver). The width
+            // tested is the card body's: the grid's own follows its columns.
+            GridLayout {
                 id: customRow
                 readonly property var prof: pg.cat ? pg.cat.profiles.filter(function (p) { return p.name === "custom" })[0] || null : null
                 Layout.fillWidth: true
-                spacing: 10
+                columns: parent && parent.width >= customBtn.implicitWidth + 280 * theme.text ? 2 : 1
+                columnSpacing: 10; rowSpacing: 8
                 AbstractButton {
                     id: cb
                     visible: !!customRow.prof
@@ -278,7 +282,7 @@ ScrollView {
                 }
                 Para { visible: !customRow.prof; small: true; Layout.fillWidth: true
                        text: "For a test length of your own, set up a Custom test in Settings. Custom tests can be compared with other tests, but they do not count toward a recommendation, because their length can differ from test to test." }
-                Btn { text: customRow.prof ? "Edit Custom test" : "Set up Custom test"; glyph: "\uE713"
+                Btn { id: customBtn; text: customRow.prof ? "Edit Custom test" : "Set up Custom test"; glyph: "\uE713"
                       tip: "Opens Settings, Limits and scoring"; onClicked: pg.app.openSettings("limits") }
             }
             Text { text: "Protocols"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold; Layout.topMargin: 6 }
