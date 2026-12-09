@@ -16,9 +16,9 @@ Card {
     readonly property var parts: u && u.score != null ? [
         // tests from before "expected" was saved used the typical lookup in its place
         {k: "Average lookup", v: u.expected != null ? u.expected : (u.everyday || 0), c: theme.c.s1,
-         tip: "Mean time per lookup, mixing common domains and uncached domains by the weights in Settings > Scoring. The slowest 1% are capped so one stall cannot dominate."},
+         tip: "Mean time per lookup, mixing common domains and uncached domains by the weights in Settings > Limits and scoring. The slowest 1% are capped so one stall cannot dominate."},
         {k: "Failed lookups", v: u.fail_cost || 0, c: theme.c.s2,
-         tip: "Share of lookups that failed, times the retry cost in Settings > Scoring. A device waits that long before it tries again."},
+         tip: "Share of lookups that failed, times the retry cost in Settings > Limits and scoring. A device waits that long before it tries again."},
         {k: "Distant answers", v: u.answer_excess || 0, c: theme.c.s4,
          tip: "Average extra ping time to the website addresses this server gave, compared with the nearest address any server gave for the same domain."}] : []
     readonly property real partSum: parts.reduce(function (a, p) { return a + p.v }, 0)

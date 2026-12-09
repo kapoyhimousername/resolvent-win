@@ -116,6 +116,9 @@ ColumnLayout {
                     label: r[2]; from: r[0]; to: r[1]; decimals: 0
                     unit: modelData === "round_interval_min" ? "minutes" : ""
                     guide: sec.st.guide ? sec.st.guide[modelData] : null
+                    // the Standard test's value, which Custom starts from (the interval has none: Standard has 1 round)
+                    approved: sec.st.custom_template && modelData !== "round_interval_min" ? String(sec.st.custom_template[modelData]) : ""
+                    approvedName: "Standard test"
                     value: sec.custom[modelData] || 0
                     error: sec.errorFor(sec.customProblems, modelData)
                     onChanged: function (v) { sec.setCustom(modelData, v) }

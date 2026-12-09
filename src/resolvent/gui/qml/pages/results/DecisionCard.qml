@@ -52,10 +52,12 @@ Rectangle {
             Text { text: dcd.d ? dcd.d.verdict : ""; color: theme.c.tx; font.pixelSize: Math.round(17 * theme.text); font.weight: Font.Bold
                    Layout.fillWidth: true; wrapMode: Text.Wrap }
         }
-        Text { visible: !!dcd.d && dcd.d.runs > 0
-               text: !dcd.d ? "" : (dcd.byChanges ? "CHANGE SUGGESTED IN " : "TIED WITH THE FASTEST IN ") + dcd.count + " OF " + dcd.d.runs
-                                   + " TESTS" + (dcd.d.need ? ", " + dcd.d.need + " NEEDED" : "")
-               color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text); font.weight: Font.DemiBold; font.letterSpacing: 0.5
+        // the verdict already gives the count, so this line names what the dots show and the rule's need
+        // (a "keep" verdict with current servers already states the need, so the line stays hidden there)
+        Text { visible: !!dcd.d && dcd.d.runs > 0 && !(dcd.byChanges && dcd.d.outcome === "keep")
+               text: !dcd.d ? "" : (dcd.byChanges ? "Tests that suggested a change" : "Tests where the first server tied with the fastest")
+                                   + (dcd.d.need ? ": " + dcd.d.need + " of " + dcd.d.runs + " needed" : "")
+               color: theme.c.tx3; font.pixelSize: Math.round(12 * theme.text); font.weight: Font.DemiBold
                Layout.fillWidth: true; wrapMode: Text.Wrap }
         SegDots { visible: !!dcd.d && dcd.d.runs > 0; total: dcd.d ? dcd.d.runs : 0; filled: dcd.count
                   Layout.preferredWidth: Math.min(280 * theme.text, col.width) }

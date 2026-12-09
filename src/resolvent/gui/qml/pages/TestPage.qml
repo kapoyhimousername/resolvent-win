@@ -329,7 +329,7 @@ ScrollView {
                 eyebrow: "Selection"
                 title: "Resolvers (" + pg.picked.length + " selected)"
                 helpTitle: "Which resolvers are tested?"
-                helpBody: "Each selected resolver is tested over every protocol it supports from the ones selected above. Automatic DNS, the servers your router gives devices, is always included, because every other server is compared with it."
+                helpBody: "Each selected resolver is tested over every protocol it supports from the ones selected above. Keep Automatic DNS, the servers your router gives devices, selected: every other server is compared with it, and without it the results cannot say how much a change would gain."
             }
             BtnRow {
                 Btn { text: "Select defaults"; tip: "Automatic DNS and 11 widely used public resolvers"; onClicked: { pg.picked = pg.cat.resolvers.filter(function (r) { return r["default"] }).map(function (r) { return r.id }); pg.refresh() } }

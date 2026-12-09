@@ -122,14 +122,14 @@ Item { visible: cv.runs.length < 2; Layout.fillWidth: true; Layout.preferredHeig
             Layout.fillWidth: true
             Heading { eyebrow: "Networks"; title: cv.result && cv.result.same_network ? "One network: " + cv.result.networks[0] : "Different networks"
                       helpTitle: "How does Resolvent recognize a network?"
-                      helpBody: "By the router, the Wi-Fi name and the internet provider, not by the network number (ASN). Philippine internet providers often move a line between their own network numbers and public addresses, so one home can show a different number from test to test and still be one network." }
+                      helpBody: "By the router's hardware (MAC) address, and on a phone hotspot or mobile adapter also by the internet provider. When Windows does not show it, by the router's address, the DNS servers it hands out and the internet provider. A different Wi-Fi name always means a different network. The network number (ASN) is not used: Philippine internet providers often move a line between their own network numbers and public addresses, so one home can show a different number from test to test and still be one network." }
             Para { small: true; visible: !!cv.result && !cv.result.same_network
                    text: cv.result ? "These tests come from " + cv.result.networks.length + " networks (" + cv.result.networks.join(", ") + "). Each score describes its own network, so a difference can come from the network rather than the server." : "" }
             Para { small: true; visible: !!cv.result && cv.result.same_network && cv.result.provider_numbers.length > 1
                    text: cv.result ? "The internet provider's network number changed between these tests (" + cv.result.provider_numbers.join(", ") + "). The internet provider moved the line between its own networks, so the tests still describe one network." : "" }
             Para { small: true; visible: !!cv.result && cv.result.runs.some(function (r) { return r.warm })
-                   text: cv.result ? "Router cache may be warm in " + cv.result.runs.filter(function (r) { return r.warm }).map(function (r) { return cv.label(r) + " (" + Math.round(r.gap_minutes) + " min after the previous test)" }).join(", ")
-                         + ". These started within 6 hours of the previous test on the network, so the router may have answered from its cache. That makes Automatic DNS look faster than usual." : "" }
+                   text: cv.result ? "Router cache may be warm for " + cv.result.runs.filter(function (r) { return r.warm }).map(function (r) { return cv.label(r) + " (" + Math.round(r.gap_minutes) + " min after the previous test)" }).join(", ")
+                         + ". A test that starts within 6 hours of the previous one on the same network can get answers from the router's cache, which makes Automatic DNS look faster than usual." : "" }
             Para { small: true; visible: !!cv.result && cv.result.runs.some(function (r) { return !r.counted })
                    text: cv.result ? "Not counted toward a recommendation: " + cv.result.runs.filter(function (r) { return !r.counted }).map(function (r) { return cv.label(r) + " (" + (r.imported ? "imported" : r.profile_title || r.profile) + ")" }).join(", ") + ". These tests can still be compared." : "" }
         }

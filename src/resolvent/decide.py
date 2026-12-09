@@ -239,7 +239,7 @@ def _device_decisions(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if not ready:
             outcome = "wait"
             so_far = (f"Changes were suggested in {changes} of {n} tests so far." if current
-                      else f"Picked most often so far: {names_of}, in {won} of {n} tests.")
+                      else f"Picked most often so far: {names_of}, in {counts.get(best, 0)} of {n} tests.")
             verdict = "No recommendation yet. " + so_far
         elif current:
             if changes >= need:
@@ -251,7 +251,8 @@ def _device_decisions(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
                            f"recommendation needs {need}.")
         elif won >= need:
             outcome = "use"
-            verdict = f"Use {names_of}. The first of them was tied with the fastest in {won} of {n} tests."
+            verdict = (f"Use {names_of}. It was" if len(best) == 1 else f"Use {names_of}, in that order. The first was") \
+                + f" tied with the fastest in {won} of {n} tests."
         else:
             outcome = "keep"
             verdict = ("No servers were tied with the fastest in 3 of every 4 tests, so no change is recommended. "

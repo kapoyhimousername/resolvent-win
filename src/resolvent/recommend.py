@@ -107,9 +107,9 @@ def _lines(picks: list[UnitResult]) -> list[str]:
         # Windows names the first two "Preferred DNS" and "Alternate DNS".
         role = "Preferred DNS" if i == 1 else ("Alternate DNS" if i == 2 else f"Server {i}")
         tie = " Tied with the fastest." if p.tied_best else ""
-        out.append(f"{role}: {p.label}{(', hostname ' + p.host) if p.host else ''}. Score {fmt_ms(p.score)} ms, "
-                   f"with a typical lookup of {fmt_ms(p.everyday)} ms. The slowest 10% of lookups of common domains took "
-                   f"{fmt_ms(p.p('popular', 90))} ms or more.{tie}")
+        out.append(f"{role}: {p.label}{(', hostname ' + p.host) if p.host else ''}. Score {fmt_ms(p.score)} ms. "
+                   f"A typical lookup, with common and uncached domains weighted together, took {fmt_ms(p.everyday)} ms. "
+                   f"For common domains alone, the slowest 10% of lookups took {fmt_ms(p.p('popular', 90))} ms or more.{tie}")
     return out
 
 

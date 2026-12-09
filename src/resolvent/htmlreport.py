@@ -17,7 +17,7 @@ from . import decide
 from .stats import fmt_ms, fmt_pct
 
 PROTO = {"udp": "UDP", "tcp": "TCP", "dot": "DoT", "doh": "DoH", "doh3": "DoH3", "doq": "DoQ"}
-PROTO_LONG = {"udp": "Plain DNS (UDP)", "tcp": "Plain DNS (TCP)", "dot": "DNS over TLS (DoT)", "doh": "DNS over HTTPS (DoH)",
+PROTO_LONG = {"udp": "Unencrypted DNS (UDP)", "tcp": "Unencrypted DNS (TCP)", "dot": "DNS over TLS (DoT)", "doh": "DNS over HTTPS (DoH)",
               "doh3": "DNS over HTTP/3 (DoH3)", "doq": "DNS over QUIC (DoQ)"}
 SERIES = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s7)"]
 

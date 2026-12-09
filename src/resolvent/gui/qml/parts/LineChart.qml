@@ -18,11 +18,16 @@ ColumnLayout {
         series.forEach(function (s) { s.points.forEach(function (p) { if (p[0] > m) m = p[0] }) })
         return m
     }
-    property real yMax: {
+    // The value axis runs from 0 in round steps (1, 2 or 5 times a power of ten), at most 4 of them, so the
+    // labels read 0, 10, 20, 30, 40 rather than 0, 13, 25, 38, 50.
+    readonly property real dataMax: {
         var m = 1
         series.forEach(function (s) { s.points.forEach(function (p) { if (p[1] != null && p[1] > m) m = p[1] }) })
-        return niceMax(m)
+        return m
     }
+    readonly property real yStep: niceMax(dataMax / 4)
+    readonly property int yTicks: Math.max(1, Math.ceil(dataMax / yStep - 1e-9))
+    property real yMax: yStep * yTicks
     property real hoverX: -1          // the x under the pointer (a point of the first series), or -1
     property var revealKey: undefined
     property real drawn: 1
@@ -82,7 +87,7 @@ ColumnLayout {
                 lc.bands.forEach(function (b) { var x0 = plot.px(b[0]), x1 = plot.px(b[1]); ctx.fillRect(x0, 6, Math.max(2, x1 - x0), plot.h) })
                 // grid: four lines, recessive
                 ctx.strokeStyle = theme.c.stroke; ctx.lineWidth = 1
-                for (var g = 0; g <= 4; ++g) { var gy = Math.round(plot.py(lc.yMax * g / 4)) + 0.5
+                for (var g = 0; g <= lc.yTicks; ++g) { var gy = Math.round(plot.py(lc.yStep * g)) + 0.5
                                                ctx.beginPath(); ctx.moveTo(plot.padL, gy); ctx.lineTo(plot.padL + plot.w, gy); ctx.stroke() }
                 // a soft area under the first series, fading toward the axis
                 if (lc.series.length && lc.series[0].points.length > 1) {
@@ -122,11 +127,11 @@ ColumnLayout {
         }
         // axis labels
         Repeater {
-            model: 5
+            model: lc.yTicks + 1
             delegate: Text { required property int index
                              x: 0; width: plot.padL - 6; horizontalAlignment: Text.AlignRight
-                             y: plot.py(lc.yMax * index / 4) - height / 2
-                             text: Math.round(lc.yMax * index / 4) + (index === 4 ? " " + lc.unit : "")
+                             y: plot.py(lc.yStep * index) - height / 2
+                             text: Number((lc.yStep * index).toPrecision(6)) + (index === lc.yTicks ? " " + lc.unit : "")
                              color: theme.c.tx3; font.pixelSize: Math.round(10 * theme.text) }
         }
         Text { x: plot.padL; y: plot.height - height; text: lc.xNames.length ? lc.xNames[0] : "0"; color: theme.c.tx3; font.pixelSize: Math.round(10 * theme.text) }

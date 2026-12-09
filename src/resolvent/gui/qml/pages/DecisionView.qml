@@ -15,7 +15,7 @@ ScrollView {
     clip: true
     // The width inside a card (the page column is at most 1000 wide).
     readonly property real inner: Math.min(availableWidth - 32, 1000) - 40
-    // Peak hours as set in Settings, for example "7 pm to 11 pm".
+    // Peak hours as set in Settings, for example "7 PM to 11 PM".
     function hour(h) { return h === 0 || h === 24 ? "midnight" : h === 12 ? "noon" : (h % 12) + (h < 12 ? " am" : " pm") }
     readonly property var peak: app && app.catalog && app.catalog.settings.peak_hours ? app.catalog.settings.peak_hours : [19, 23]
     readonly property string peakText: hour(peak[0]) + " to " + hour(peak[1])

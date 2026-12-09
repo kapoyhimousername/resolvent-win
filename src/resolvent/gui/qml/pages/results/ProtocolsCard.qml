@@ -9,7 +9,7 @@ Card {
     id: pc
     property var s: null
     property var ranked: []
-    readonly property var protoNames: ({udp: "Plain DNS (UDP)", tcp: "Plain DNS (TCP)", dot: "DNS over TLS (DoT)", doh: "DNS over HTTPS (DoH)",
+    readonly property var protoNames: ({udp: "Unencrypted DNS (UDP)", tcp: "Unencrypted DNS (TCP)", dot: "DNS over TLS (DoT)", doh: "DNS over HTTPS (DoH)",
                                         doh3: "DNS over HTTP/3 (DoH3)", doq: "DNS over QUIC (DoQ)"})
     readonly property var bestPer: ["udp", "tcp", "dot", "doh", "doh3", "doq"].map(function (p) {
         return {p: p, u: pc.ranked.filter(function (u) { return u.protocol === p })[0] || null} }).filter(function (x) { return !!x.u })

@@ -18,6 +18,7 @@ ColumnLayout {
     property string error: ""         // a problem the caller found (for example from the engine's rules)
     property var guide: null          // {advice, impact, what, higher, lower, advise}
     property string approved: ""      // the approved (default) value as text, shown with the guide
+    property string approvedName: "Default"   // what that value is called ("Standard test" for Custom)
     readonly property bool valid: own === "" && error === ""
     readonly property string own: {
         var t = field.text.trim()
@@ -34,6 +35,8 @@ ColumnLayout {
     // A NaN value is this field's own report of an invalid entry: the typed text stays for the user to fix.
     onValueChanged: if (!isNaN(value) && !field.activeFocus && Number(field.text) !== value) field.text = fmt(value)
     Layout.fillWidth: true
+    // in a two-column grid the shorter field of a row sits at the top, level with its neighbor's label
+    Layout.alignment: Qt.AlignTop
     spacing: 4
     Flow {
         Layout.fillWidth: true
@@ -72,7 +75,7 @@ ColumnLayout {
     Text { visible: !nf.valid; text: nf.own || nf.error; color: theme.c.red; font.pixelSize: Math.round(12 * theme.text)
            Layout.fillWidth: true; wrapMode: Text.Wrap }
     Text { visible: nf.help !== "" || !!nf.guide
-           text: nf.guide ? nf.guide.what + (nf.approved !== "" ? " Default: " + nf.approved + (nf.unit ? " " + nf.unit : "") + "." : "") : nf.help
+           text: nf.guide ? nf.guide.what + (nf.approved !== "" ? " " + nf.approvedName + ": " + nf.approved + (nf.unit ? " " + nf.unit : "") + "." : "") : nf.help
            color: theme.c.tx3; font.pixelSize: Math.round(12 * theme.text)
            Layout.fillWidth: true; wrapMode: Text.Wrap; lineHeight: 1.3 }
     // what raising and lowering it does, as two short lines with arrows

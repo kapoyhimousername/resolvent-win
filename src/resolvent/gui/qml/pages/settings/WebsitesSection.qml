@@ -92,7 +92,7 @@ ColumnLayout {
                     Field { Layout.fillWidth: true; text: zr.modelData.zone; placeholderText: "wikipedia.org"
                             bad: sec.problemFor("uncached_zone." + zr.index) !== ""; Accessible.name: "Zone " + (zr.index + 1)
                             onTextEdited: sec.setZone(zr.index, "zone", text.trim()) }
-                    Field { Layout.fillWidth: true; text: zr.modelData.operator || ""; placeholderText: "Name server operator"
+                    Field { Layout.fillWidth: true; text: zr.modelData.operator || ""; placeholderText: "Who runs it, for example Wikimedia"
                             Accessible.name: "Name server operator of zone " + (zr.index + 1)
                             onTextEdited: sec.setZone(zr.index, "operator", text) }
                     Seg { items: [{id: "nxdomain", name: "No such name", tip: "A made-up name returns NXDOMAIN, as on most domains"},

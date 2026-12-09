@@ -6,7 +6,8 @@ import QtQuick.Controls
 ComboBox {
     id: cb
     font.pixelSize: Math.round(13 * theme.text)
-    implicitHeight: Math.max(32, Math.ceil(19 * theme.text) + 14)
+    // a long server name wraps onto a second line instead of being shortened, so the box grows with it
+    implicitHeight: Math.max(32, Math.ceil(19 * theme.text) + 14, contentItem.implicitHeight + 12)
     hoverEnabled: true
     property string tip: ""
     ToolTip.visible: tip !== "" && hovered && !popup.visible; ToolTip.delay: 500; ToolTip.text: tip
@@ -17,7 +18,7 @@ ComboBox {
     contentItem: Text {
         leftPadding: 10; rightPadding: 30
         text: cb.displayText; font: cb.font; color: theme.c.tx
-        verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight
+        verticalAlignment: Text.AlignVCenter; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
     }
     background: Rectangle {
         radius: 4; color: cb.hovered ? theme.c.card : theme.c.card2

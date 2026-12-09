@@ -160,3 +160,16 @@ def test_m4_automatic_dns_blocking_is_a_block_and_casts_no_vote(tmp_path):
     net = next(u for u in a.units if u.kind == "network")
     assert net.blocked == 10 and net.failures == 0 and net.wrong_nx == 0, (net.blocked, net.failures, net.wrong_nx)
     assert not a.dead_names
+
+
+def test_verdict_names_its_count_correctly():
+    # one server: "It was tied", two: "in that order. The first was tied"
+    one = decide._device_decisions([_run(i, i % 2 == 0, [_dev(["a"], "use")]) for i in range(4)])[0]
+    assert one["verdict"] == "Use A. It was tied with the fastest in 4 of 4 tests.", one
+    two = decide._device_decisions([_run(i, i % 2 == 0, [_dev(["a", "b"], "use")]) for i in range(4)])[0]
+    assert two["verdict"] == "Use A and B, in that order. The first was tied with the fastest in 4 of 4 tests.", two
+    # not ready yet: "picked most often" counts the tests that picked those servers, not the ties of the first
+    runs = [_run(0, True, [_dev(["a", "b"], "use")]), _run(1, True, [_dev(["c"], "use")]),
+            _run(2, True, [_dev(["a", "b"], "use")])]
+    wait = decide._device_decisions(runs)[0]
+    assert wait["outcome"] == "wait" and "A and B, in 2 of 3 tests" in wait["verdict"], wait
