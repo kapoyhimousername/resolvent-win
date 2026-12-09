@@ -7,7 +7,7 @@ Read the steps in order. Steps 1 to 3 happen once. Step 4 happens for every rele
 ## What you need
 
 - A Windows 11 PC with Windows PowerShell (built in).
-- Inno Setup 6 (version 6.5 or later), free from [jrsoftware.org/isdl.php](https://jrsoftware.org/isdl.php). Install it with the default options. Only step 4 needs it.
+- Inno Setup 6 (version 6.5 or later, not Inno Setup 7), free from [jrsoftware.org/isdl.php](https://jrsoftware.org/isdl.php). Install it with the default options, so it goes to `C:\Program Files (x86)\Inno Setup 6`. Only step 4 needs it.
 - A copy of this repository on the PC. On the [repository page](https://github.com/kapoyhimousername/resolvent-win), choose the `dev` branch (or `main` for a release), then **Code**, then **Download ZIP**, and unzip it, for example to `Documents\resolvent-win`.
 
 ## 1. Create the certificate (once, about 2 minutes)
@@ -71,7 +71,7 @@ Run the signed installer. On the **Select Additional Tasks** page, **Trust the p
 - For **Only for me**, Windows shows a security warning about installing a certificate from "Vince Retutal". Click **Yes**. The certificate goes into your own stores only.
 - For **all users**, the installer runs as administrator and adds the certificate for every account on the PC without asking.
 
-To check, open Resolvent.exe's **Properties**, then **Digital Signatures**, then **Details**. It should say "This digital signature is OK."
+To check, open Resolvent.exe's **Properties**, then **Digital Signatures**. Select the row **Vince Retutal** in the list (the **Details** button stays gray until a row is selected), then select **Details**. It should say "This digital signature is OK."
 
 ## 6. On other PCs
 
@@ -88,6 +88,6 @@ Run `certmgr.msc` (for an install only for you) or `certlm.msc` (for all users).
 | Message | Meaning | What to do |
 | --- | --- | --- |
 | `The Resolvent signing certificate is not in your store` | This PC has no copy of the certificate | Step 3 |
-| `Inno Setup 6 is not installed` | ISCC.exe was not found | Install Inno Setup 6 with the default options |
+| `Inno Setup 6 is not installed (Inno Setup 7 is not used)` | ISCC.exe was not found in the Inno Setup 6 folder (Inno Setup 7 installs to another folder and is not used) | Install Inno Setup 6 with the default options |
 | `Could not sign ... with a timestamp` | Neither timestamp server answered | Check the internet connection and run step 4 again |
 | `A Resolvent signing certificate already exists` | Step 1 was already done | Nothing to do |

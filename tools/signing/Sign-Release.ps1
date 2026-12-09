@@ -44,7 +44,7 @@ if (-not $Thumbprint) {
 if (-not $Iscc) {
     $Iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") |
         Where-Object { Test-Path $_ } | Select-Object -First 1
-    if (-not $Iscc) { throw 'Inno Setup 6 is not installed. Get it from https://jrsoftware.org/isdl.php.' }
+    if (-not $Iscc) { throw 'Inno Setup 6 is not installed (Inno Setup 7 is not used). Get version 6 from https://jrsoftware.org/isdl.php.' }
 }
 
 if (-not $OutDir) { $OutDir = Join-Path $repo 'installer\output\signed' }

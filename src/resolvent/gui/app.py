@@ -141,6 +141,15 @@ class MainWindow:
         theme: Any = self.theme
         self.theme.set_mica(winfx.apply(self.window, bool(theme.dark)))
         self.motion.set_low_power(winfx.battery_saver_on())
+        # the taskbar button's icon and name come from the window itself, not from the Start menu shortcut
+        # (blank icon when started from the installer's last page, before Windows has read the new shortcut)
+        self.identity_ok: bool | None = None       # checked by the UI test on the installed app
+        if getattr(sys, "frozen", False):
+            try:
+                self.identity_ok = winshell.set_window_identity(int(self.window.winId()), identity.AUMID,
+                                                                sys.executable, identity.APP_NAME)
+            except OSError:
+                self.identity_ok = False
         self.theme.changed.connect(lambda: winfx.set_dark_title_bar(self.window, bool(theme.dark)))
         self._watch_backdrop()
         # Follow changes to the text size, transparency effects, and the wallpaper made in Settings while the

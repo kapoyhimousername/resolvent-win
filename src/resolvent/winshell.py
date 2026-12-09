@@ -87,3 +87,64 @@ def file_version_info(path: str) -> dict[str, str]:
         if query(buffer, prefix + name, ctypes.byref(pointer), ctypes.byref(length)) and length.value:
             result[name] = ctypes.wstring_at(pointer, length.value).rstrip("\x00")
     return result
+
+
+def set_window_identity(hwnd: int, aumid: str, exe_path: str, name: str) -> bool:
+    """Tell the taskbar which app a window belongs to and which icon and name its button uses.
+
+    Without this, Windows finds the icon through the Start menu shortcut that carries the same AppUserModelID.
+    Right after the installer creates that shortcut, Windows may not have read it yet, and a window opened
+    from the installer's last page gets a blank, generic icon until the app is started again. Setting the ID,
+    the icon (the exe's first icon) and the relaunch command on the window itself removes that dependency
+    (Microsoft: "Application User Model IDs", System.AppUserModel.RelaunchIconResource).
+
+    Returns True when every value was stored. Does nothing off Windows.
+    """
+    if not IS_WINDOWS:
+        return False
+
+    class GUID(ctypes.Structure):
+        _fields_ = [("d1", wintypes.DWORD), ("d2", wintypes.WORD), ("d3", wintypes.WORD), ("d4", ctypes.c_ubyte * 8)]
+
+    class PROPERTYKEY(ctypes.Structure):
+        _fields_ = [("fmtid", GUID), ("pid", wintypes.DWORD)]
+
+    class PROPVARIANT(ctypes.Structure):  # only the VT_LPWSTR case is used
+        _fields_ = [("vt", wintypes.USHORT), ("r1", wintypes.WORD), ("r2", wintypes.WORD), ("r3", wintypes.WORD),
+                    ("pwsz", wintypes.LPWSTR), ("pad", ctypes.c_void_p)]
+
+    def guid(text: str) -> GUID:
+        g = GUID()
+        ctypes.oledll.ole32.CLSIDFromString(text, ctypes.byref(g))
+        return g
+
+    fmtid = guid("{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}")      # the AppUserModel property set
+    VT_LPWSTR = 31
+    values = [(5, aumid),                                       # PKEY_AppUserModel_ID
+              (2, f'"{exe_path}"'),                             # PKEY_AppUserModel_RelaunchCommand
+              (4, name),                                        # PKEY_AppUserModel_RelaunchDisplayNameResource
+              (3, f"{exe_path},0")]                             # PKEY_AppUserModel_RelaunchIconResource
+    iid_store = guid("{886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99}")  # IID_IPropertyStore
+    store = ctypes.c_void_p()
+    get_store = ctypes.windll.shell32.SHGetPropertyStoreForWindow
+    get_store.argtypes = [ctypes.c_void_p, ctypes.POINTER(GUID), ctypes.POINTER(ctypes.c_void_p)]
+    get_store.restype = ctypes.c_long
+    if get_store(ctypes.c_void_p(hwnd), ctypes.byref(iid_store), ctypes.byref(store)) != 0 or not store:
+        return False
+    vtbl = ctypes.cast(ctypes.cast(store, ctypes.POINTER(ctypes.c_void_p))[0], ctypes.POINTER(ctypes.c_void_p))
+    # IPropertyStore: 0 QueryInterface, 1 AddRef, 2 Release, 3 GetCount, 4 GetAt, 5 GetValue, 6 SetValue, 7 Commit
+    set_value = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, ctypes.POINTER(PROPERTYKEY),
+                                   ctypes.POINTER(PROPVARIANT))(vtbl[6])
+    commit = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p)(vtbl[7])
+    release = ctypes.WINFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p)(vtbl[2])
+    ok = True
+    try:
+        # the relaunch values first: Windows reads them when the ID is set
+        for pid, text in sorted(values, key=lambda v: v[0] == 5):
+            key = PROPERTYKEY(fmtid, pid)
+            var = PROPVARIANT(vt=VT_LPWSTR, pwsz=text)
+            ok = set_value(store, ctypes.byref(key), ctypes.byref(var)) == 0 and ok
+        ok = commit(store) == 0 and ok
+    finally:
+        release(store)
+    return ok

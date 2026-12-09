@@ -87,6 +87,8 @@ def run(out_path: str | None = None) -> int:
         os._exit(0 if passed else 1)
 
     w = main.window
+    step("the taskbar button takes its icon and name from the window",
+         sys.platform != "win32" or not getattr(sys, "frozen", False) or main.identity_ok is True)
     if not step("the window reads the network", _until(app, lambda: not w.property("busy"), 90),
                 str(w.property("fatal") or "")):
         return finish()

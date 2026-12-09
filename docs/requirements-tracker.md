@@ -212,3 +212,6 @@ Last checked: 6 December 2026, during Stage 1. The engine's share of each "In pr
   - An answer pointing to a farther website copy counts 3 times its extra connect time (a page fetch makes at least 3 round trips to it). Setting: Weight of answer distance.
   - When Automatic DNS is among the servers tied with the fastest in 3 of every 4 tests, Decide says a change would make no noticeable difference in speed.
   - The manual explains how the score relates to real use. Kept as they were, with the reasons in the manual: 80/20 common and uncached weights, 1,000 ms failure cost, tail capped at the slowest 1%, 4 tests (2 peak, 2 off-peak, 2 days), 3 of every 4.
+- Stage 3 first signing (9 December 2026): signing on the owner's PC worked (Resolvent.exe and the installer signed and timestamped). Two findings, fixed:
+  - Started from the installer's last page, the window's taskbar button had a blank, generic icon until the next start. The window now carries its own taskbar ID, icon and relaunch name (`winshell.set_window_identity`), so the button no longer depends on Windows having read the new Start menu shortcut. The Windows UI test checks it.
+  - The signing guide now says to select the signer row before **Details** (the button stays gray until then), and that Inno Setup 6 is needed, not 7.
