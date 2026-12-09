@@ -100,8 +100,11 @@ Item {
 
     readonly property var ranked: summary ? summary.units.filter(function (u) { return u.rank })
                                             .sort(function (a, b) { return a.rank - b.rank }) : []
-    readonly property var base: summary ? summary.units.filter(function (u) { return u.baseline && u.score != null })
+    // the comparison point: the fastest ranked Automatic DNS server (one that failed the reliability checks
+    // is not a fair point to compare with, so it is named as unranked instead)
+    readonly property var base: summary ? summary.units.filter(function (u) { return u.baseline && u.eligible && u.score != null })
                                            .sort(function (a, b) { return a.score - b.score })[0] || null : null
+    readonly property bool baseUnranked: !!summary && !base && summary.units.some(function (u) { return u.baseline })
     property string pickedUid: ""
     // the test shown: a new value plays the cards' entrance, the count-ups and the chart draw-in once
     readonly property var revealKey: summary ? summary.run_id : undefined
@@ -200,13 +203,13 @@ Item { visible: pg.runs.length === 0 && pg.error === ""; Layout.fillWidth: true;
                 }
                 HeroCard {
                     visible: !!pg.summary
-                    s: pg.summary; ranked: pg.ranked; base: pg.base; dec: pg.netDecision; current: pg.current
+                    s: pg.summary; ranked: pg.ranked; base: pg.base; baseUnranked: pg.baseUnranked; dec: pg.netDecision; current: pg.current
                 }
                 Card {
                     visible: !!pg.summary && pg.summary.headline.length > 0
                     Layout.fillWidth: true
                     revealKey: pg.revealKey; order: 1
-                    Heading { eyebrow: "Summary"; title: "Key findings"
+                    Heading { eyebrow: "Summary"; title: "Main results"
                               helpTitle: "How is the score calculated?"
                               helpBody: "The score is the average lookup time in milliseconds, plus a cost for failed lookups and for answers that send you to a more distant website server. Lower is better. Servers whose 95% ranges overlap with the fastest one are tied with it, because this test cannot tell them apart." }
                     Repeater { model: pg.summary ? pg.summary.headline : []

@@ -84,7 +84,7 @@ ScrollView {
                 eyebrow: "Network"
                 title: pg.net ? pg.net.name : "Detecting network\u2026"
                 helpTitle: "How does Resolvent recognize a network?"
-                helpBody: "Resolvent identifies a network by its router's hardware (MAC) address. If that address cannot be read, it uses the router's IP address, the DNS servers and the internet provider together. Tests on the same network are grouped even when your internet provider changes your public IP address, which most Philippine providers do often."
+                helpBody: "By the router's hardware (MAC) address, and whether this PC uses Wi-Fi or a cable. On a phone hotspot or a mobile adapter, the internet provider counts too, because another SIM is another network. When the MAC address cannot be read, Resolvent uses the router's IP address, the DNS servers it hands out and the internet provider together. The network number (ASN) and the public IP address are not used, because Philippine internet providers often change both for the same home, and tests on one network should stay together."
             }
             Flow {
                 Layout.fillWidth: true
@@ -199,7 +199,7 @@ ScrollView {
                 eyebrow: "Test"
                 title: "Test settings"
                 helpTitle: "Which test length should I use?"
-                helpBody: "Use Standard for most tests. A recommendation needs 4 Standard or Thorough tests on the same network: 2 during peak hours and 2 off-peak, on at least 2 different days. Quick shows early results in a few minutes but does not count toward a recommendation. Thorough looks up every common domain at every address, which helps when Standard results are close. Overnight repeats a test every hour to show how servers change through the night."
+                helpBody: "Use Standard for most tests. A recommendation needs 4 Standard or Thorough tests on the same network: 2 during peak hours and 2 off-peak, on at least 2 different days. Quick shows early results in a few minutes but does not count toward a recommendation. Thorough adds more cached and uncached lookups and tests every address of each resolver over UDP, DoT and DoH, which helps when Standard results are close. Overnight runs a short round every hour for 8 hours to show how servers change through the night, and does not count toward a recommendation either."
             }
             Text { text: "Test length"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold }
             // Four tiles in a row when there is room, otherwise two by two (never three and one), all the
@@ -238,9 +238,10 @@ ScrollView {
                             Text { text: pg.estimates[pb.modelData.name] ? "About " + pg.minutes(pg.estimates[pb.modelData.name].total_s) : "Estimating…"
                                    color: theme.c.tx; font.pixelSize: Math.round(17 * theme.text); font.weight: Font.Bold; Layout.fillWidth: true; wrapMode: Text.Wrap }
                             Text { text: pb.modelData.title; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold }
-                            Text { text: pb.modelData.rounds > 1 ? pb.modelData.rounds + " rounds, 1 every " + pb.modelData.round_interval_min + " minutes"
+                            Text { text: pb.modelData.rounds > 1 ? pb.modelData.rounds + " rounds, 1 every " + pb.modelData.round_interval_min + " minutes, not counted"
                                          : pb.modelData.name === "quick" ? "Early results, not counted toward a recommendation" : "Counts toward a recommendation"
                                    color: theme.c.tx2; font.pixelSize: Math.round(12 * theme.text); Layout.fillWidth: true; wrapMode: Text.Wrap }
+                            Item { Layout.fillHeight: true }   // top-aligned, so the four titles line up whatever wraps below them
                         }
                     }
                 }
@@ -329,7 +330,7 @@ ScrollView {
                 eyebrow: "Selection"
                 title: "Resolvers (" + pg.picked.length + " selected)"
                 helpTitle: "Which resolvers are tested?"
-                helpBody: "Each selected resolver is tested over every protocol it supports from the ones selected above. Keep Automatic DNS, the servers your router gives devices, selected: every other server is compared with it, and without it the results cannot say how much a change would gain."
+                helpBody: "Each selected resolver is tested over every protocol it supports from the ones selected above. Keep Automatic DNS, the servers your router gives devices, selected. Every other server is compared with it, and without it the results cannot say how much a change would gain."
             }
             BtnRow {
                 Btn { text: "Select defaults"; tip: "Automatic DNS and 11 widely used public resolvers"; onClicked: { pg.picked = pg.cat.resolvers.filter(function (r) { return r["default"] }).map(function (r) { return r.id }); pg.refresh() } }
@@ -395,13 +396,13 @@ ScrollView {
             Layout.fillWidth: true
             GridLayout {
                 Layout.fillWidth: true
-                columns: width < 560 ? 1 : 2
+                columns: parent && parent.width >= 560 ? 2 : 1   // the card body's width: the grid's own follows its columns
                 columnSpacing: 16; rowSpacing: 12
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 2
                     Text { text: pg.est ? "About " + pg.minutes(pg.est.total_s) + ". " + pg.est.queries.toLocaleString(Qt.locale(), "f", 0)
-                                         + " lookups to " + pg.est.units + " servers, about " + pg.est.data_mb + " MB of data."
+                                         + (pg.est.queries === 1 ? " lookup to " : " lookups to ") + theme.count(pg.est.units, "server") + ", about " + pg.est.data_mb + " MB of data."
                                        : "Select at least 1 resolver and 1 protocol."
                            color: theme.c.tx; font.pixelSize: Math.round(14 * theme.text); font.weight: Font.DemiBold; wrapMode: Text.Wrap; Layout.fillWidth: true }
                     Para { small: true; visible: pg.skipped.length > 0

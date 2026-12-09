@@ -51,7 +51,9 @@ ScrollView {
                 readonly property real need: Math.max(l1.implicitWidth, l2.implicitWidth, l3.implicitWidth, l4.implicitWidth)
                                              + Math.max(b1.implicitWidth, b2.implicitWidth, b4.implicitWidth) + columnSpacing
                 Layout.fillWidth: true
-                columns: width >= need ? 2 : 1
+                // the card body's width (set by anchors), not the grid's own: the grid's width follows its columns,
+                // so testing it here would keep the first, one-column answer
+                columns: parent && parent.width >= need ? 2 : 1
                 columnSpacing: 16; rowSpacing: 8
                 Text { id: l1; text: "Email"; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text) }
                 Btn { id: b1; text: pg.me.email; glyph: "\uE715"; tip: "Opens a new message in your mail app"; onClicked: backend.openUrl("mailto:" + pg.me.email) }

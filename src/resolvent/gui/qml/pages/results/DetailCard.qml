@@ -6,6 +6,7 @@ import "../../parts"
 
 Card {
     id: dc
+    function lookups(n) { return n + (n === 1 ? " lookup" : " lookups") }
     property var u: null
     property var answers: []          // the summary's answer distance rows
     property var https: []            // the summary's HTTPS rows
@@ -17,9 +18,9 @@ Card {
         // tests from before "expected" was saved used the typical lookup in its place
         {k: "Average lookup", v: u.expected != null ? u.expected : (u.everyday || 0), c: theme.c.s1,
          tip: "Mean time per lookup, mixing common domains and uncached domains by the weights in Settings > Limits and scoring. The slowest 1% are capped so one stall cannot dominate."},
-        {k: "Failed lookups", v: u.fail_cost || 0, c: theme.c.s2,
+        {k: "Failed lookup cost", v: u.fail_cost || 0, c: theme.c.s2,
          tip: "Share of lookups that failed, times the retry cost in Settings > Limits and scoring. A device waits that long before it tries again."},
-        {k: "Distant answers", v: u.answer_excess || 0, c: theme.c.s4,
+        {k: "Distant answer cost", v: u.answer_excess || 0, c: theme.c.s4,
          tip: "Average extra ping time to the website addresses this server gave, compared with the nearest address any server gave for the same domain."}] : []
     readonly property real partSum: parts.reduce(function (a, p) { return a + p.v }, 0)
     Layout.fillWidth: true
@@ -72,13 +73,13 @@ Card {
                 {k: "First lookup on a new connection", v: dc.ms(dc.u.fresh_p50)},
                 {k: "Answered correctly", v: dc.pct(dc.u.success) + (dc.u.success_lo != null ? " (95% range starts at " + dc.pct(dc.u.success_lo) + ")" : "")},
                 {k: "Failed", v: dc.u.failures + " of " + dc.u.sent + (Object.keys(dc.u.failure_kinds || {}).length
-                    ? ": " + Object.keys(dc.u.failure_kinds).map(function (k) { return dc.u.failure_kinds[k] + " " + k }).join(", ") : "")},
-                {k: "Blocked by filtering", v: String(dc.u.filtered || 0) + " lookups"},
+                    ? " (" + Object.keys(dc.u.failure_kinds).map(function (k) { return dc.u.failure_kinds[k] + " " + k }).join(", ") + ")" : "")},
+                {k: "Blocked by filtering", v: dc.lookups(dc.u.filtered || 0)},
                 {k: "Reconnections", v: dc.u.protocol === "udp" || dc.u.protocol === "tcp" ? "Not applicable to unencrypted DNS"
                     : dc.u.reconnects + " of " + dc.u.reconnect_base + (dc.u.connect_p50 != null ? ", " + dc.ms(dc.u.connect_p50) + " to connect" : "")},
-                {k: "Excluded during router delays", v: String(dc.u.spike_set_aside || 0) + " lookups"},
-                {k: "Distant answers", v: dc.ans ? dc.ans.far + " of " + dc.ans.names + " domains pointed to a more distant server than the nearest one found" : "Not checked"},
-                {k: "Website response over HTTPS", v: dc.u.https_ttfb != null ? dc.ms(dc.u.https_ttfb) + " to the first byte, across " + dc.u.https_sites + " websites" : "Not timed"},
+                {k: "Excluded during router delays", v: dc.lookups(dc.u.spike_set_aside || 0)},
+                {k: "Distant answers", v: dc.ans ? dc.ans.far + " of " + theme.count(dc.ans.names, "domain") + " pointed to a more distant server than the nearest one found" : "Not checked"},
+                {k: "Website response over HTTPS", v: dc.u.https_ttfb != null ? dc.ms(dc.u.https_ttfb) + " to the first byte, across " + theme.count(dc.u.https_sites, "website") : "Not timed"},
                 {k: "Shared cache correction", v: dc.u.sibling_adjust_ms ? "+" + dc.u.sibling_adjust_ms.toFixed(1) + " ms added to lookups that another of its servers had already asked" : "None needed"}
             ] : []
             delegate: ColumnLayout {

@@ -55,8 +55,8 @@ ScrollView {
         if (!prog) return "Connecting to the servers…"
         if (prog.phase === "probes") return "Lookups finished. Timing connections to the website addresses each server returned…"
         if (prog.phase === "owners") return "Identifying the networks of the returned addresses… " + prog.owners_done + " of " + prog.owners_total + "."
-        return prog.queries.toLocaleString(Qt.locale(), "f", 0) + " of about " + prog.planned.toLocaleString(Qt.locale(), "f", 0) + " lookups sent"
-               + (prog.rounds > 1 ? ", round " + prog.round + " of " + prog.rounds : "") + "."
+        // the counts are in the Lookups tile, so this line says what the test is doing
+        return "Sending lookups to every server in a shuffled order" + (prog.rounds > 1 ? ", round " + prog.round + " of " + prog.rounds : "") + "."
     }
     function clock(sec) { sec = Math.max(0, Math.round(sec)); var m = Math.floor(sec / 60), x = sec % 60
                           return m + ":" + (x < 10 ? "0" : "") + x }
@@ -77,7 +77,7 @@ ScrollView {
                 title: pg.state === "finished" ? "Test finished" : pg.state === "failed" ? "Test stopped by an error"
                        : (pg.app && pg.app.detected ? pg.app.detected.network.name : "")
                 helpTitle: "How does Resolvent keep the test fair?"
-                helpBody: "It asks the servers in a shuffled order at a steady pace, so no server gets a quieter moment than another. It also pings the router every second, and lookups sent while the router was slow are excluded for every server alike."
+                helpBody: "It asks the servers in a shuffled order at an even pace, so no server gets a quieter moment than another. It also pings the router every second, and lookups sent while the router was slow are excluded for every server alike."
             }
             Para { visible: pg.state === "running" || pg.state === "stopping"; text: pg.phaseText() }
             // The gauge: time so far against the expected length on a radar dial, with the four numbers that
@@ -100,7 +100,8 @@ ScrollView {
                         progress: !pg.prog || pg.prog.phase !== "dns" ? (pg.prog ? 1 : 0) : pg.frac
                         arcColor: pg.state === "stopping" ? theme.c.amb : theme.c.acc
                         blips: pg.board.slice(0, 8).map(function (b, i) {
-                            return {a: (i * 0.137 + 0.05) % 1, r: b.median_ms ? 0.2 + 0.75 * b.median_ms / pg.boardMax : 0.95, good: i === 0} })
+                            // in the outer band, so no blip sits under the clock in the middle; faster is farther in
+                            return {a: (i * 0.137 + 0.05) % 1, r: b.median_ms ? 0.62 + 0.33 * b.median_ms / pg.boardMax : 0.95, good: i === 0} })
                     }
                     Column {
                         anchors.centerIn: parent
@@ -132,8 +133,8 @@ ScrollView {
                              tip: "Lookups with no answer or an error. A server with a burst of errors is paused for 60 seconds."},
                             {k: "Excluded time", v: pg.prog ? Math.round(pg.prog.set_aside_s || 0) + " s" : "0 s",
                              s: pg.prog && pg.prog.ping_ms != null ? "Router ping " + Math.round(pg.prog.ping_ms) + " ms" : "No router ping",
-                             tone: "", tip: "Time when the PC paused or most servers failed at once. Lookups from that time count for no server. Router delays are excluded too, when the test is analyzed."},
-                            {k: "Pace", v: pg.prog ? pg.prog.rate.toFixed(1) + " per s" : "", s: pg.prog ? pg.prog.units_live + " servers in the test" : "",
+                             tone: "", tip: "Time when the PC paused or most servers failed at once. Lookups from that time are not counted for any server. Router delays are excluded too, when the test is analyzed."},
+                            {k: "Pace", v: pg.prog ? pg.prog.rate.toFixed(1) + " per second" : "", s: pg.prog ? pg.prog.units_live + (pg.prog.units_live === 1 ? " server in the test" : " servers in the test") : "",
                              tone: "", tip: "Lookups per second, kept under the limits in Settings > Limits and scoring"}]
                         delegate: Rectangle {     // an inset well on the feature card
                             required property var modelData

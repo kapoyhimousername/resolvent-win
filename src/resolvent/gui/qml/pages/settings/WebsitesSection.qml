@@ -58,7 +58,7 @@ ColumnLayout {
                     Field { Layout.fillWidth: true; text: hr.modelData.url; placeholderText: "https://www.example.com/"
                             bad: sec.problemFor("http." + hr.index) !== ""; Accessible.name: "Website " + (hr.index + 1)
                             onTextEdited: sec.setHttp(hr.index, "url", text.trim()) }
-                    CheckChip { title: "Small file"; on: !!hr.modelData.light; tip: "A Custom test set to small files only times just the addresses marked this way"
+                    CheckChip { title: "Small file"; on: !!hr.modelData.light; tip: "A Custom test set to small files times only the addresses marked this way"
                                 onFlip: sec.setHttp(hr.index, "light", !hr.modelData.light) }
                     Btn { text: "Remove"
                           onClicked: { var a = sec.http.slice(); a.splice(hr.index, 1); sec.http = a; sec.dirty = true } }
@@ -115,7 +115,7 @@ ColumnLayout {
               onClicked: sec.page.apply("targets_save", {http: sec.http, uncached_zone: sec.zones}, function (ok) { if (ok) { sec.dirty = false; sec.load() } }) }
         Btn { text: "Discard changes"; enabled: sec.dirty; tip: "Returns to the saved websites and zones"; onClicked: sec.load() }
         Btn { visible: !!sec.page && !!sec.page.st && sec.page.st.targets_changed; text: "Restore built-in lists"
-              tip: "Deletes your websites and zones"; onClicked: sec.page.apply("targets_save", {reset: true}, function () { sec.dirty = false; sec.load() }) }
+              tip: "Replaces your websites and zones with the built-in ones"; onClicked: sec.page.apply("targets_save", {reset: true}, function () { sec.dirty = false; sec.load() }) }
     }
     Para { visible: sec.dirty && sec.problems.length > 0; small: true; color: theme.c.tx3; text: sec.problems.length + (sec.problems.length === 1 ? " field needs" : " fields need") + " a fix before saving. They are marked in red." }
 }

@@ -80,13 +80,14 @@ def lock_for(p: Path) -> threading.Lock:
         return _locks.setdefault(str(Path(p).resolve()), threading.Lock())
 
 
-def write_atomic(p: Path, text: str) -> None:
+def write_atomic(p: Path, text: str, encoding: str = "utf-8", newline: str | None = None) -> None:
     """Write a file whole or not at all: a temporary file with a unique name beside it, then a rename. On
-    Windows the rename fails while another program holds the file open, so it tries again for up to 2 s."""
+    Windows the rename fails while another program holds the file open, so it tries again for up to 2 s.
+    encoding and newline are as for open() (a CSV passes "utf-8-sig" and "")."""
     p = Path(p)
     fd, tmp = tempfile.mkstemp(dir=p.parent, prefix=f".{p.name}.", suffix=".tmp")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        with os.fdopen(fd, "w", encoding=encoding, newline=newline) as fh:
             fh.write(text)
         for attempt in range(20):
             try:

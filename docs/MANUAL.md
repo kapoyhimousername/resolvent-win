@@ -178,7 +178,7 @@ After the 4th check, **Start test** begins the test.
 
 While a test runs, the **Test** item in the sidebar shows it. The radar scope in the sidebar sweeps for as long as the test runs.
 
-The top card shows the network name and what the test is doing, for example "1,240 of about 4,800 lookups sent." After the lookups, it says it is timing connections to the website addresses each server returned, then identifying the networks of those addresses.
+The top card shows the network name and what the test is doing, for example "Sending lookups to every server in a shuffled order." (the counts are in the Lookups tile) After the lookups, it says it is timing connections to the website addresses each server returned, then identifying the networks of those addresses.
 
 - **The gauge** is a radar dial with the time so far against the expected length, for example "6:12 of 15:00", and the minutes left, for example "About 9 min left". The arc and the tick marks fill as the test goes. The dots on the dial are the fastest servers so far, and a dot nearer the center is faster.
 - **4 tiles** beside the gauge:
@@ -216,7 +216,7 @@ On the left (or at the top on a narrow window) is the **Tests** card with the li
 - A radar scope beside the card places the 10 fastest servers by speed, with faster servers nearer the center. Each server keeps the same direction on the scope in every test.
 - **Open report** opens the test as one page in your browser (below). **Open test folder** opens the test's files (section 8).
 
-**Key findings.** The fastest server and its score, the servers tied with it, and how many servers failed the reliability checks.
+**Main results.** The fastest server and its score, the servers tied with it, and how many servers failed the reliability checks.
 
 **Servers for each device.** One section per device in Settings > Devices. Each device gets only servers it can use: the protocols it supports, how many servers it takes, and the filtering allowed. The verdict names the servers, and the lines under it give each one's role (Preferred DNS, Alternate DNS), score, typical lookup time (common and uncached domains weighted together), and the slowest 10% of lookups of common domains. When a device takes 2 or more servers, 2 choices are offered:
 
@@ -235,7 +235,7 @@ When you entered the servers a device uses now, the verdict says whether to keep
 
 In each row, the shaded bar is the 95% range, the vertical mark is the score, and the thin line marks Automatic DNS. Servers in bold are tied with the fastest, because their 95% ranges overlap. Filter by protocol (All, UDP, DoT, DoH, and so on) and sort **By score**, **By name**, or **By protocol**. Select a row to see its details.
 
-**Details.** For the selected server: its score split into its 3 parts (Average lookup, Failed lookups, Distant answers) as one bar, then every other number. These are the score with its 95% range, the median, slowest 10%, and slowest 1% lookups of common domains, cached lookups, uncached domains, the first lookup on a new connection, the share answered correctly, failures by kind, lookups blocked by filtering, reconnections, lookups excluded during router delays, distant answers, website response over HTTPS, and any shared cache correction. Times are medians (the middle value) unless they say otherwise.
+**Details.** For the selected server: its score split into its 3 parts (Average lookup, Failed lookup cost, Distant answer cost) as one bar, then every other number. These are the score with its 95% range, the median, slowest 10%, and slowest 1% lookups of common domains, cached lookups, uncached domains, the first lookup on a new connection, the share answered correctly, failures by kind, lookups blocked by filtering, reconnections, lookups excluded during router delays, distant answers, website response over HTTPS, and any shared cache correction. Times are medians (the middle value) unless they say otherwise.
 
 **Lookup times during the test.** A line chart of the 3 fastest servers and Automatic DNS, with the router ping on its own chart below. Each point is the median lookup time in one interval. Shaded intervals were excluded for every server alike. Hover over a chart for the values at that moment. A note under the charts says what was excluded and why, for example "Router ping was usually 2 ms. 3 router delays were excluded for every server alike."
 
@@ -258,7 +258,7 @@ In each row, the shaded bar is the 95% range, the vertical mark is the score, an
 
 While a test is shown, the window's title names it, for example "PLDT Deco, 3 Dec 20:15 - Resolvent".
 
-**The report.** **Open report** opens `report.html` from the test folder in your browser, to read, print, or send. It has the same cards as the window, with the radar, the charts, and the grid. The **Score parts by server** section lists every server's details, and the buttons above the ranking filter it by protocol. Its evidence line is labeled "Evidence when this report was written". The page works offline and follows the browser's light or dark mode. Printing opens every details section, keeps rows whole across pages, and keeps the colors. The page ends with "Made with Resolvent 2.0.0 by Vince Retutal."
+**The report.** **Open report** opens `report.html` from the test folder in your browser, to read, print, or send. It has the same cards as the window, with the radar, the charts, and the grid. The **Score parts by server** section lists every server's details, and the buttons above the ranking filter it by protocol. Its evidence counts the tests saved when the report was written. The page works offline and follows the browser's light or dark mode. Printing opens every details section, keeps rows whole across pages, and keeps the colors. The page ends with "Made with Resolvent 2.0.0 by Vince Retutal."
 
 ### Compare
 
@@ -299,7 +299,7 @@ For each network, Decide shows a card with:
 
   The verdict gives the count, for example "Use Cloudflare 1.1.1.1 (UDP) and Google Public DNS 8.8.8.8 (UDP), in that order. The first was tied with the fastest in 4 of 4 tests." Under it, a row of dots shows the same count, one dot per test, with a line that says what the dots count and how many a recommendation needs, for example "Tests where the first server tied with the fastest: 3 of 4 needed" (or "Tests that suggested a change: …" when current servers are entered). Another line compares the first pick with Automatic DNS, for example "Cloudflare 1.1.1.1 (UDP) compared with Automatic DNS: −9 ms per lookup on average, from −11 to −7 ms across tests." A "Use" or "Change" verdict has an accent stripe on its left edge. Without current servers, the card reminds you that entering them in Settings > Devices gives a keep or change answer.
 - Notes on tests where the router cache may be warm (they still count), the internet provider, and the tests not counted.
-- **Results by test.** A grid of servers against the counted tests, oldest first. P marks a peak test, O an off-peak test, and * a test where the router cache may have been warm. Green means tied with the fastest, gray ranked but slower, and red not ranked. The number is the rank. Hover over a cell for the score.
+- **Results by test.** A grid of servers against the counted tests, oldest first. P marks a peak test, O an off-peak test, and * a test where the router cache may have been warm. Green means tied with the fastest, gray ranked but slower, and red with NR not ranked. The number is the rank, and a dash means the server was not in that test. Hover over a cell for the score.
 - **Tied with the fastest, by server.** How many of the counted tests each server was tied with the fastest in, most first, for up to 12 servers.
 
 When no test counts yet, Decide says "No tests count toward a recommendation yet", with **Go to Test page**.
@@ -349,7 +349,7 @@ The **Resolver list** shows every resolver, built in or added by you, with its D
 
 ### Domains
 
-The **Domain lists** are the domains a test looks up. The built-in lists cover websites, apps, and games commonly used in the Philippines and worldwide. Each list shows how many domains it has, whether it is in standard tests or Custom tests only, and where it comes from.
+The **Domain lists** are the domains a test looks up. The built-in lists cover websites, apps, and games commonly used in the Philippines and worldwide. Each list shows how many domains it has, whether it is in built-in tests or Custom tests only, and where it comes from.
 
 **Edit** opens a list, and **Add list** makes a new one, with these fields:
 
@@ -357,7 +357,7 @@ The **Domain lists** are the domains a test looks up. The built-in lists cover w
 | --- | --- |
 | List ID (new lists only) | Identifies the list in settings files and test results. Lowercase letters, numbers, and hyphens, up to 40. |
 | Description | Names the list in Settings and in the Custom test |
-| Use in standard tests | Quick, Standard, Thorough, and Overnight tests look up every list that has this on. Off means only a Custom test that selects the list uses it. At least 1 list must stay in standard tests. |
+| Use in built-in tests | Quick, Standard, Thorough, and Overnight tests look up every list that has this on. Off means only a Custom test that selects the list uses it. At least 1 list must stay in built-in tests. |
 | Location-dependent answers | Checks which website server each answer points to. Turn it on for websites served from content delivery networks, which is most large sites. |
 | Domains, one per line | Up to 2,000 domains |
 
@@ -395,7 +395,7 @@ For current DNS servers, only servers that match the device's protocols are offe
 
 **Guidance on each number.** Every number setting in this section shows, beside its name:
 
-- an advice tag: **Best left as is**, **Worth adjusting**, or **Change with care**. Hover over it for specific advice, such as "Keep the approved value unless a DNS provider keeps pausing."
+- an advice tag: **Best left as is**, **Worth adjusting**, or **Change with care**. Hover over it for specific advice, such as "Keep the default unless a DNS provider keeps pausing."
 - an impact tag: **Low impact**, **Medium impact**, or **High impact**, by how much the setting changes the results or the test length.
 
 Under the field, it says the range allowed, what the setting controls, and the value it starts from: the default for speed limits and scoring, the Standard test's value for Custom. 2 lines say what a higher value does and what a lower value does, including the cost of each.
@@ -409,7 +409,7 @@ Under the field, it says the range allowed, what the setting controls, and the v
 | Uncached lookups per second per zone | 1 | 0.5 | 0.1 |
 | Connection checks per second | 6 | 2 | 0.5 |
 
-Each limit can go down as far as a test can still finish, and up to at most 20% above the approved value (home: 12 lookups per second in total and 2.4 per server, mobile: 6 and 1.2), so a test never loads a DNS provider or your network much more than the approved values allow. The limit per server can never be higher than the total. Lower limits are gentler on the servers and on other people using the network, but tests take longer. **Save limits** saves them, and **Restore approved limits** goes back to the approved values.
+Each limit can go down as far as a test can still finish, and up to at most 20% above the default (home: 12 lookups per second in total and 2.4 per server, mobile: 6 and 1.2), so a test never loads a DNS provider or your network much more than the default values allow. The limit per server can never be higher than the total. Lower limits are gentler on the servers and on other people using the network, but tests take longer. **Save limits** saves them, and **Restore default limits** goes back to the default values.
 
 **Custom test.** A test length of your own. Its values start from the Standard test.
 
@@ -422,7 +422,7 @@ Each limit can go down as far as a test can still finish, and up to at most 20% 
 | Rounds | 1 to 24 |
 | Minutes between rounds (shown with more than 1 round) | 10 to 240 |
 
-Under them, select the **Domain lists** to look up (with none selected, the lists in standard tests are used), and choose **Check answer distance**, **Time websites**, and **Small files only**. **Show Custom on Test page** saves the values and adds Custom under the 4 fixed lengths. After that, the button is **Save Custom**. **Remove Custom** removes Custom from the Test page. Custom tests stay on the Results page.
+Under them, select the **Domain lists** to look up (with none selected, the lists in the built-in tests are used), and choose **Check answer distance**, **Time websites**, and **Small files only**. **Show Custom on Test page** saves the values and adds Custom under the 4 fixed lengths. After that, the button is **Save Custom**. **Remove Custom** removes Custom from the Test page. Custom tests stay on the Results page.
 
 **Scoring rules.**
 
@@ -431,9 +431,9 @@ Under them, select the **Domain lists** to look up (with none selected, the list
 | Weight of common domains (the rest of the score comes from uncached domains) | 0.8 | 0.5 to 1.0 |
 | Minimum share of correct answers | 0.98 | 0.90 to 0.999 |
 | Cost of a failed lookup | 1,000 ms | 100 to 5,000 ms |
-| Minimum timed lookups | 20 | 10 to 100 |
+| Minimum lookups to rank | 20 | 10 to 100 |
 
-When you change scoring, each test is scored again with the new values the next time it is opened, so all tests are ranked by the same rules. Saving the devices does the same. The approved values suit a household. Change them only with a clear reason. **Restore approved scoring** goes back to them.
+When you change scoring, each test is scored again with the new values the next time it is opened, so all tests are ranked by the same rules. Saving the devices does the same. The default values suit a household. Change them only with a clear reason. **Restore default scoring** goes back to them.
 
 **Editing the settings file by hand.** In your own `resolvent.toml`, only the 4 speed limits above can be changed for each budget, and only within the same limits as in the window. Other budget values (timeouts, intervals between new connections and website checks, and the pause rules) keep their tested values, and a file that changes them is refused with the reason.
 
@@ -487,7 +487,7 @@ Get-Content "$HOME\rv-test.log"
 | `--out` | The file for the short JSON result |
 | `--log` | The file for the progress lines |
 
-The log ends with the main findings, starting with a line such as "Fastest server: …". Exit code 0 means the test finished, 1 means it failed, and 3 means a check refused it (no network, the locked network, or HTTPS decryption). Results go to `Documents\Resolvent\runs`, like tests from the window.
+The log ends with the main findings, starting with a line such as "The fastest server is …". Exit code 0 means the test finished, 1 means it failed, and 3 means a check refused it (no network, the locked network, or HTTPS decryption). Results go to `Documents\Resolvent\runs`, like tests from the window.
 
 ## 10. Troubleshooting
 

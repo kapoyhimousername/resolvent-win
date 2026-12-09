@@ -17,6 +17,8 @@ Rectangle {
     // tests in which the first pick was tied with the fastest
     readonly property bool byChanges: !!d && d.current.length > 0
     readonly property int count: !d ? 0 : byChanges ? (d.changes || 0) : d.won
+    // the first pick uses DoT, DoH, DoH3 or DoQ (its uid ends with "/protocol")
+    readonly property bool encrypted: !!d && d.picks.length > 0 && ["dot", "doh", "doh3", "doq"].indexOf(String(d.picks[0]).split("/").pop()) >= 0
     Layout.fillWidth: true
     implicitHeight: col.implicitHeight + 36
     radius: 10
@@ -68,12 +70,13 @@ Rectangle {
                   : dcd.d.labels[0] + " compared with Automatic DNS: " + (dcd.d.delta_mean < 0 ? "−" : "+") + Math.abs(dcd.d.delta_mean).toFixed(0)
                     + " ms per lookup on average, from " + (dcd.d.delta_lo < 0 ? "−" : "+") + Math.abs(dcd.d.delta_lo).toFixed(0) + " to "
                     + (dcd.d.delta_hi < 0 ? "−" : "+") + Math.abs(dcd.d.delta_hi).toFixed(0) + " ms across tests."
-                    + (dcd.d.delta_mean > 0 ? " Encrypted DNS usually adds a few milliseconds, which buys privacy from the internet provider." : "")
+                    + (dcd.d.delta_mean > 0 && dcd.encrypted ? " Encrypted DNS usually takes a few milliseconds longer, and it hides lookups from the internet provider." : "")
         }
         Para { visible: !!dcd.d && dcd.d.labels.length > 0; small: true; color: theme.c.tx3
                text: !dcd.d ? "" : dcd.d.current.length
-                     ? "Uses now: " + (dcd.d.current_labels || dcd.d.current).join(" and ") + "."
-                       + (dcd.d.outcome === "change" || !dcd.d.changes ? "" : " Suggested most often when a change was suggested: " + dcd.d.labels.join(" and ") + ".")
-                     : "Picked most often: " + dcd.d.labels.join(" and ") + ". To get a keep or change answer, enter the servers this device uses now in Settings > Devices." }
+                     ? "It uses " + (dcd.d.current_labels || dcd.d.current).join(" and ") + " now."
+                       + (dcd.d.outcome === "change" || !dcd.d.changes ? "" : " When a change was suggested, it was most often to " + dcd.d.labels.join(" and ") + ".")
+                     : "These tests picked " + dcd.d.labels.join(" and ") + " most often."
+                       + (dcd.d.outcome === "keep" ? "" : " To get a keep or change answer, enter the servers this device uses now in Settings > Devices.") }
     }
 }

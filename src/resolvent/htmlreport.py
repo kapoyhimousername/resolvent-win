@@ -13,8 +13,8 @@ from datetime import datetime
 from html import escape as e
 from typing import Any
 
-from . import decide
-from .stats import fmt_ms, fmt_pct
+from . import decide, report
+from .stats import count, fmt_ms, fmt_pct
 
 PROTO = {"udp": "UDP", "tcp": "TCP", "dot": "DoT", "doh": "DoH", "doh3": "DoH3", "doq": "DoQ"}
 PROTO_LONG = {"udp": "Unencrypted DNS (UDP)", "tcp": "Unencrypted DNS (TCP)", "dot": "DNS over TLS (DoT)", "doh": "DNS over HTTPS (DoH)",
@@ -75,10 +75,14 @@ def line_svg(series: list[dict[str, Any]], bands: list[list[float]], unit: str =
     if not xs or not ys:
         return ""
     xmax = max(max(xs), 1)
-    ymax = _nice(max(ys))
+    # round steps from 0 (1, 2 or 5 times a power of ten), at most 4 of them, as in the window's charts
+    step = _nice(max(max(ys), 1) / 4)
+    ticks = max(1, math.ceil(max(max(ys), 1) / step - 1e-9))
+    ymax = step * ticks
 
     def px(x: float) -> float:
-        return left + pw * x / xmax
+        # clamped, so a bucket or band that starts before the test began stays inside the plot
+        return left + pw * min(max(x, 0), xmax) / xmax
 
     def py(y: float) -> float:
         return top + ph - ph * y / ymax
@@ -86,10 +90,10 @@ def line_svg(series: list[dict[str, Any]], bands: list[list[float]], unit: str =
     out = [f'<svg class=chart viewBox="0 0 {w} {h}" role="img" aria-label="Line chart">']
     for b in bands:
         out.append(f'<rect x="{px(b[0]):.1f}" y="{top}" width="{max(2, px(b[1]) - px(b[0])):.1f}" height="{ph}" class=band />')
-    for g in range(5):
-        y = py(ymax * g / 4)
+    for g in range(ticks + 1):
+        y = py(step * g)
         out.append(f'<line x1="{left}" x2="{left + pw}" y1="{y:.1f}" y2="{y:.1f}" class=grid />'
-                   f'<text x="{left - 6}" y="{y + 4:.1f}" text-anchor="end" class=axis>{ymax * g / 4:.0f}{" " + unit if g == 4 else ""}</text>')
+                   f'<text x="{left - 6}" y="{y + 4:.1f}" text-anchor="end" class=axis>{step * g:g}{" " + unit if g == ticks else ""}</text>')
     first = x_names[0] if x_names else "0"
     last = x_names[-1] if x_names else f"{round(xmax / 60)} min"
     out.append(f'<text x="{left}" y="{h - 4}" class=axis>{e(first)}</text>'
@@ -129,9 +133,10 @@ def _evidence_html(dec: dict[str, Any] | None, best: dict[str, Any] | None, prof
         return ""
     ev = decide.evidence(dec, best["uid"])
     dots = "".join(f'<i class="{"on" if i < ev["tied"] else ""}"></i>' for i in range(ev["total"]))
-    return (f'<p class=eyebrow>Evidence when this report was written</p>'
-            f'<div class=segs role="img" aria-label="Tied with the fastest in {ev["tied"]} of {ev["runs"]} tests">{dots}</div>'
-            f'<p class=small>{e(ev["note"])}</p>')
+    return (f'<p class=eyebrow>Evidence</p>'
+            f'<div class=segs role="img" aria-label="Tied with the fastest in {ev["tied"]} of {ev["runs"]} '
+            f'{"test" if ev["runs"] == 1 else "tests"}">{dots}</div>'
+            f'<p class=small>{e(ev["note"])} This counts the tests saved when this report was written.</p>')
 
 
 def html_report(summary: dict[str, Any], decision: dict[str, Any] | None = None) -> str:
@@ -140,8 +145,9 @@ def html_report(summary: dict[str, Any], decision: dict[str, Any] | None = None)
     net = (s.get("network") or {}).get("name") or "Unknown network"
     when = _when(s.get("started")) or s.get("run_id", "")
     ranked = sorted((u for u in units if u.get("eligible") and u.get("rank")), key=lambda u: u["rank"])
-    base = min((u for u in units if (u.get("baseline") or u.get("kind") == "network") and u.get("score") is not None),
-               key=lambda u: u["score"], default=None)
+    # the comparison point: the fastest ranked Automatic DNS server, as in the window
+    autos = [u for u in units if u.get("baseline") or u.get("kind") == "network"]
+    base = min((u for u in autos if u.get("eligible") and u.get("score") is not None), key=lambda u: u["score"], default=None)
     best = ranked[0] if ranked else None
     t0 = s.get("started") or 0
     # ---- hero
@@ -161,8 +167,15 @@ def html_report(summary: dict[str, Any], decision: dict[str, Any] | None = None)
                          f'<div class=track><span class="{cls}" style="width:{100 * v / mx:.1f}%"></span></div></div>')
             d = best["score"] - base["score"]
             pct = abs(100 * d / base["score"]) if base["score"] else 0
-            delta = (f'<p class="delta {"good" if d < 0 else "warn"}">{abs(d):.0f} ms {"faster" if d < 0 else "slower"} per lookup '
+            tied = bool(base.get("tied_best"))
+            delta = (f'<p class="delta {"" if tied else "good" if d < 0 else "warn"}">{abs(d):.0f} ms {"faster" if d < 0 else "slower"} per lookup '
                      f'than Automatic DNS ({pct:.0f}%)</p>')
+            if tied:
+                delta += ("<p class=small>Automatic DNS was tied with the fastest in this test. Their 95% ranges overlap, so "
+                          "this test cannot tell them apart.</p>")
+        elif not base and autos:
+            delta = ("<p class=small>Automatic DNS was in this test but failed the reliability checks, so it is listed under "
+                     "Not ranked and the scores are not compared with it.</p>")
         elif not base:
             delta = ("<p class=small>Automatic DNS was not in this test, so these scores cannot be compared with the DNS this "
                      "network uses now. Include it in the next test.</p>")
@@ -183,7 +196,7 @@ def html_report(summary: dict[str, Any], decision: dict[str, Any] | None = None)
                 f'<p class=tags>{tags}</p></div></section>')
     ended = (f"<p class=warn>The test ended early because {e(s['stop_reason'])}. The results cover what was measured until "
              "then, and the test does not count toward a recommendation.</p>") if s.get("stop_reason") else ""
-    head = (f'<section class=card><p class=eyebrow>{e(str(s.get("profile_title") or ""))} test, {e(s.get("time_of_day") or "")}</p>'
+    head = (f'<section class=card><p class=eyebrow>{e(str(s.get("profile_title") or ""))} test{", " + e(s["time_of_day"]) if s.get("time_of_day") else ""}</p>'
             f'<h1>{e(net)}</h1><p class=small>{e(when)}</p>{ended}'
             + "".join(f"<p>{e(x)}</p>" for x in s.get("headline", [])) + "</section>")
     # ---- devices
@@ -192,10 +205,10 @@ def html_report(summary: dict[str, Any], decision: dict[str, Any] | None = None)
         same = d.get("same_company")
         devices += (f"<div class=device><h3>{e(d['name'])}</h3><p><b>{e(d['verdict'])}</b></p>"
                     + "".join(f"<p class=small>{e(x)}</p>" for x in d.get("lines", []))
-                    + (f"<p class=small><b>With one DNS provider:</b> {e(same['verdict'])}</p>" if same else "") + "</div>")
+                    + (f"<h4>Same DNS provider</h4><p class=small>{e(same['verdict'])}</p>" if same else "") + "</div>")
     devices = (f'<section class=card><p class=eyebrow>Devices</p><h2>Servers for each device</h2>{devices}'
-               '<p class=small>One test can be affected by a brief slowdown, so change DNS settings only when Decide in Resolvent '
-               'recommends it, after 4 Standard or Thorough tests on this network.</p></section>') if devices else ""
+               '<p class=small>One test can be affected by a brief slowdown, so change DNS settings only after a recommendation, '
+               'which needs 4 Standard or Thorough tests on this network: 2 at peak hours and 2 off-peak, on at least 2 different days.</p></section>') if devices else ""
     # ---- ranking
     top = max([(u["score_ci"][1] or u["score"] or 0) for u in ranked] + [1.0])
     protos = [p for p in PROTO if any(u.get("protocol") == p for u in ranked)]
@@ -321,11 +334,12 @@ def html_report(summary: dict[str, Any], decision: dict[str, Any] | None = None)
             body += f"<tr><td>{e(r['q'])}</td>{cells}</tr>"
         heads = "".join(f'<th class=n title="{e(c["label"])}">{"Auto" if c.get("baseline") else "#" + str(c["rank"])}</th>' for c in hcols)
         heat = (f'<section class=card><p class=eyebrow>By domain</p><h2>Lookup time by domain</h2>'
-                '<p class=small>Each cell is the median lookup time of one domain on one server, in milliseconds. Darker cells are '
-                'slower than the fastest server for that domain. A domain that is slow on one server only points to that server. '
+                '<p class=small>Each cell is the median lookup time of one domain on one server, in milliseconds. Stronger color '
+                'means slower than the fastest of these servers for that domain. A domain that is slow on only one server points to a problem '
+                'with that server. '
                 'Columns are the 5 fastest servers by rank and Automatic DNS (Auto).</p>'
                 f'<table class=heat><thead><tr><th>Domain</th>{heads}</tr></thead><tbody>{body}</tbody></table>'
-                f'<p class=small>{len(hrows)} domains in this test{", the first 60 shown" if len(hrows) > 60 else ""}.</p></section>')
+                f'<p class=small>{count(len(hrows), "domain")} in this test{", the first 60 shown" if len(hrows) > 60 else ""}.</p></section>')
     # ---- table of every address
     tcols = [("rank", "#"), ("label", "Server"), ("protocol", "Protocol"), ("score", "Score"), ("popular_p50", "Common"),
              ("uncached_p50", "Uncached"), ("success", "Correct"), ("failures", "Failed")]
@@ -360,7 +374,7 @@ def html_report(summary: dict[str, Any], decision: dict[str, Any] | None = None)
                     f'<h2>Not ranked ({len(bad)})</h2><p class=small>A server is ranked only when it answered at least '
                     f'{100 * floor:g}% of lookups correctly, gave enough timed answers, and did not rewrite answers for domains '
                     'that do not exist.</p><ul class=small>' + "".join(
-                        f"<li>{e(u['label'])}: {e(u.get('why_not') or u.get('disabled') or 'Too few correct answers to rank.')}</li>"
+                        f"<li>{e(u['label'])}: {e(u.get('why_not') or u.get('disabled') or ('Shown for reference only.' if u.get('eligible') else 'Too few correct answers to rank.'))}</li>"
                         for u in bad) + "</ul></section>")
     if s.get("dead_names"):
         notes += ("<h3>Domains with no answer</h3><p class=small>" + e(", ".join(d["q"] for d in s["dead_names"]))
@@ -369,10 +383,7 @@ def html_report(summary: dict[str, Any], decision: dict[str, Any] | None = None)
     if cache:
         notes += "<h3>Shared caches</h3>"
     for c in cache:
-        notes += (f'<p class=small>{e(c["operator"])}: a domain asked after another of its servers had asked it was answered '
-                  f'{abs(c["effect_ms"]):.1f} ms {"faster" if c["effect_ms"] >= 0 else "slower"}'
-                  + (". That difference was added to the later lookups, so every DNS provider is timed without a shared cache."
-                     if c.get("adjusted") else ". This is within the margin of error, so no correction was made.") + "</p>")
+        notes += f'<p class=small>{e(report.cache_note(c))}</p>'
     if s.get("excluded_note"):
         notes += f'<h3>Excluded time</h3><p class=small>{e(s["excluded_note"])}</p>'
     if s.get("events"):

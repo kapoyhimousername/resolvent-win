@@ -22,7 +22,7 @@ RESOLVERS = [  # id, name, kind, ip, filtering, speed factor, how far its answer
     ("network-default", "Automatic DNS", "network", "94.140.14.49", "none", 1.00, 0),
     ("cloudflare", "Cloudflare", "public", "1.1.1.1", "none", 0.86, 0),
     ("google", "Google Public DNS", "public", "8.8.8.8", "none", 0.92, 0),
-    ("quad9", "Quad9 (9.9.9.9)", "public", "9.9.9.9", "security", 1.05, 6),
+    ("quad9", "Quad9", "public", "9.9.9.9", "security", 1.05, 6),
     ("adguard", "AdGuard DNS (blocks ads)", "public", "94.140.14.14", "ads", 0.95, 0),
     ("cloudflare-security", "Cloudflare for Families (malware)", "public", "1.1.1.2", "security", 0.88, 0),
     ("controld", "Control D free (unfiltered)", "public", "76.76.2.0", "none", 1.10, 4),

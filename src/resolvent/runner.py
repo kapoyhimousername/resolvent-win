@@ -32,7 +32,7 @@ from .config import Budget, Config, Profile
 from .dnsmsg import is_public_ip
 from .pacing import Backoff, Bucket, Interval
 from .plan import PROTO_LABEL, Plan, Task, Unit
-from .stats import median, wilson
+from .stats import count, median, wilson
 
 LOOKAHEAD = 8
 MAX_CONSECUTIVE_FAIL = 8
@@ -382,7 +382,7 @@ class Runner:
                     us.disabled_kind = "failures"
                     left = len(us.queue)
                     us.queue.clear()
-                    self.event(f"Stopped testing {us.unit.label}", f"{us.disabled} {left} planned lookups were not sent.",
+                    self.event(f"Stopped testing {us.unit.label}", f"{us.disabled} {count(left, 'planned lookup was', 'planned lookups were')} not sent.",
                                "warn")
                 else:
                     us.backoff.paused_until = time.monotonic() + self.budget.backoff_pause_s
@@ -399,7 +399,7 @@ class Runner:
                 left = len(us.queue)
                 us.queue.clear()
                 us.backoff.paused_until = 0.0
-                self.event(f"Stopped testing {us.unit.label}", f"{us.disabled} {left} planned lookups were not sent.",
+                self.event(f"Stopped testing {us.unit.label}", f"{us.disabled} {count(left, 'planned lookup was', 'planned lookups were')} not sent.",
                            "warn")
             else:
                 self.event(f"Paused {us.unit.label}", f"{us.backoff.min_bad} or more errors in "
@@ -431,7 +431,7 @@ class Runner:
             us.disabled_kind = "unreliable"
             left = len(us.queue)
             us.queue.clear()
-            self.event(f"Stopped testing {us.unit.label}", f"{us.disabled} {left} planned lookups were not sent.", "warn")
+            self.event(f"Stopped testing {us.unit.label}", f"{us.disabled} {count(left, 'planned lookup was', 'planned lookups were')} not sent.", "warn")
 
     def _network_check(self) -> None:
         """If most units fail at once, the problem is the network, not the resolvers: pause everything."""
@@ -466,7 +466,7 @@ class Runner:
 
     async def _warmup(self) -> None:
         """Open every unit's connection (in parallel, still inside the global rate cap)."""
-        self.event("Connecting to servers", f"{len(self.units)} servers in this test")
+        self.event("Connecting to servers", f"{count(len(self.units), 'server')} in this test")
 
         async def one(us: UnitState) -> None:
             err = ""

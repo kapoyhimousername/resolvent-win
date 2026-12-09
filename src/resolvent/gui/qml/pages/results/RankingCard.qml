@@ -50,7 +50,8 @@ Card {
             id: row
             required property var modelData
             readonly property var u: modelData
-            readonly property var base: rc.units.filter(function (x) { return x.baseline && x.score != null })[0] || null
+            readonly property var base: rc.units.filter(function (x) { return x.baseline && x.eligible && x.score != null })
+                                                 .sort(function (a, b) { return a.score - b.score })[0] || null
             Layout.fillWidth: true
             implicitHeight: grid.implicitHeight + 8
             hoverEnabled: true

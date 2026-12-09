@@ -17,7 +17,10 @@ Card {
     implicitHeight: Math.max(contentHeight, narrow ? 0 : radar.height + 32)
     property var s: null              // the summary
     property var ranked: []
-    property var base: null           // this network's DNS (the baseline)
+    property var base: null           // this network's DNS (the baseline), when it was ranked
+    property bool baseUnranked: false // Automatic DNS was tested but failed the reliability checks
+    // Automatic DNS tied with the fastest: their 95% ranges overlap, so the difference may not be real
+    readonly property bool baseTied: !!base && !!best && base.uid !== best.uid && !!base.tied_best
     property var dec: null            // Decide's entry for this network, or null
     property var current: null        // the test in the list (path, run_id)
     readonly property var best: ranked.length ? ranked[0] : null
@@ -72,7 +75,7 @@ Card {
                 value: Math.abs(hc.delta)
                 revealKey: hc.revealKey
                 format: function (v) { return Math.round(v).toString() }
-                color: hc.delta < 0 ? theme.c.grn : theme.c.amb
+                color: hc.baseTied ? theme.c.tx2 : hc.delta < 0 ? theme.c.grn : theme.c.amb
                 font.pixelSize: Math.round(44 * (1 + (theme.text - 1) * 0.5)); font.weight: Font.DemiBold
                 font.family: Qt.platform.os === "windows" ? "Segoe UI Variable Display" : Qt.application.font.family
             }
@@ -113,8 +116,11 @@ Card {
                 }
             }
         }
+        Para { visible: hc.baseTied; small: true
+               text: "Automatic DNS was tied with the fastest in this test. Their 95% ranges overlap, so this test cannot tell them apart." }
         Para { visible: !!hc.best && !hc.base; small: true
-               text: "Automatic DNS was not in this test, so these scores cannot be compared with the DNS this network uses now. Include it in the next test." }
+               text: hc.baseUnranked ? "Automatic DNS was in this test but failed the reliability checks, so it is listed under Not ranked and the scores are not compared with it."
+                                     : "Automatic DNS was not in this test, so these scores cannot be compared with the DNS this network uses now. Include it in the next test." }
     }
     // evidence: in how many of the counted tests on this network this server was tied with the fastest
     RowLayout {
@@ -144,16 +150,16 @@ Card {
         Layout.rightMargin: hc.narrow ? 0 : radar.width + 20
         Tag { visible: !!hc.s && !!hc.s.previous_on_network && hc.s.previous_on_network.warm; tone: "warn"; glyph: "\uE7BA"
               text: "Router cache may be warm"
-              tip: hc.s && hc.s.previous_on_network ? "This test started " + Math.round(hc.s.previous_on_network.gap_minutes) + " min after the previous test on this network. The router may still hold answers from it, which makes Automatic DNS look faster than usual." : "" }
+              tip: hc.s && hc.s.previous_on_network && hc.s.previous_on_network.gap_minutes != null ? "This test started " + Math.round(hc.s.previous_on_network.gap_minutes) + " min after the previous test on this network. The router may still hold answers from it, which makes Automatic DNS look faster than usual." : "" }
         Tag { visible: !!hc.s && !!hc.s.network && !!hc.s.network.provider && !!hc.s.network.provider.label; tone: "mute"
               text: hc.s && hc.s.network && hc.s.network.provider ? (hc.s.network.provider.shown || hc.s.network.provider.label) : ""
               tip: "Internet provider during this test. One internet provider can use several network numbers (ASNs), so the number can change while the network stays the same." }
-        Tag { visible: !!hc.s; tone: "mute"; text: hc.s ? (hc.s.profile_title || hc.s.profile) + " test, " + hc.s.time_of_day : ""
+        Tag { visible: !!hc.s; tone: "mute"; text: hc.s ? (hc.s.profile_title || hc.s.profile) + " test" + (hc.s.time_of_day ? ", " + hc.s.time_of_day : "") : ""
               tip: hc.s && hc.s.peak_hours ? "Peak hours on this network: " + theme.hours(hc.s.peak_hours) + ". Most of the test ran " + (hc.s.time_of_day === "peak" ? "inside" : "outside") + " them." : "" }
     }
     BtnRow {
         Layout.rightMargin: hc.narrow ? 0 : radar.width + 20
-        Btn { text: "Open report"; glyph: "\uE8A5"; tip: "Opens report.html in your browser, to read, print or share"
+        Btn { text: "Open report"; glyph: "\uE8A5"; tip: "One page with every result, for printing or sharing (report.html)"
               onClicked: backend.openFolder(hc.current.path + "/report.html") }
         Btn { text: "Open test folder"; glyph: "\uE838"; tip: "Results as CSV and text, the analysis, and every lookup sent"
               onClicked: backend.openFolder(hc.current.path) }

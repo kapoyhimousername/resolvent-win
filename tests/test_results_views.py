@@ -64,7 +64,7 @@ def test_compare_names_the_network_provider_and_warm_tests(tmp_path, monkeypatch
 def test_the_report_has_every_view_and_reads_old_summaries(tmp_path, monkeypatch):
     made, sums = _samples(tmp_path, monkeypatch)
     page = report.html_report(sums[3], report.network_decision(sums[3]))
-    for words in ("Fastest server", "Evidence when this report was written", "Score by server", "Score parts by server",
+    for words in ("Fastest server", "counts the tests saved when this report was written", "Score by server", "Score parts by server",
                   "Lookup times during the test", "Consistency", "Fastest server for each protocol",
                   "Lookup time by domain", "All servers", "Notes on this result"):
         assert words in page, words

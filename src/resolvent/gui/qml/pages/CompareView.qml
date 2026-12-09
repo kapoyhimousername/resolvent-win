@@ -19,6 +19,11 @@ ScrollView {
         var when = r.started ? new Date(r.started * 1000).toLocaleString(Qt.locale(), "d MMM, HH:mm") : r.run_id
         return when + (r.time_of_day ? ", " + r.time_of_day : "")
     }
+    // why a test does not count toward a recommendation (decide.not_counted_why)
+    function whyText(r) {
+        return ({imported: "imported from 1.2.0", stopped: "stopped early", custom: "Custom test"})[r.why]
+               || (r.profile_title || r.profile) + " test"
+    }
     // Used by the layout check: pick the first n tests.
     function pickFirst(n) { picked = runs.slice(0, n).map(function (r) { return r.run_id }); refresh() }
     function toggle(id) {
@@ -57,7 +62,8 @@ ScrollView {
         var base = result.rows.filter(function (r) { return r.baseline })[0]
         if (base) rows.push(base)
         var colors = [theme.c.s1, theme.c.s2, theme.c.s3, theme.c.s7, theme.c.tx3]
-        return rows.map(function (r, i) { return {name: r.baseline ? "Automatic DNS" : r.label, color: colors[i],
+        // Automatic DNS is always the gray line, however many other series there are
+        return rows.map(function (r, i) { return {name: r.baseline ? "Automatic DNS" : r.label, color: r.baseline ? colors[4] : colors[i],
                                                   points: r.cells.map(function (c, j) { return [j, c && c.rank ? c.score : null] })} })
     }
     readonly property var peakRows: {
@@ -109,9 +115,10 @@ Item { visible: cv.runs.length < 2; Layout.fillWidth: true; Layout.preferredHeig
         BtnRow {
             visible: cv.runs.length >= 2
             Btn { text: "Select counted tests"; tip: "Completed Standard and Thorough tests on the network of the newest test. These are the tests a recommendation uses."
-                  onClicked: { var newest = cv.runs.filter(function (r) { return r.network && r.counted })[0]
+                  // only tests with a saved network count (decide.decision skips the rest), so a test without one never matches
+                  onClicked: { var newest = cv.runs.filter(function (r) { return r.network && r.network.id && r.counted })[0]
                                var net = newest ? newest.network.id : ""
-                               cv.picked = cv.runs.filter(function (r) { return r.network && r.network.id === net && r.counted })
+                               cv.picked = cv.runs.filter(function (r) { return net && r.network && r.network.id === net && r.counted })
                                                   .map(function (r) { return r.run_id }); cv.refresh() } }
             Btn { visible: cv.picked.length > 0; text: "Clear selection"; onClicked: { cv.picked = []; cv.refresh() } }
         }
@@ -122,16 +129,18 @@ Item { visible: cv.runs.length < 2; Layout.fillWidth: true; Layout.preferredHeig
             Layout.fillWidth: true
             Heading { eyebrow: "Networks"; title: cv.result && cv.result.same_network ? "One network: " + cv.result.networks[0] : "Different networks"
                       helpTitle: "How does Resolvent recognize a network?"
-                      helpBody: "By the router's hardware (MAC) address, and on a phone hotspot or mobile adapter also by the internet provider. When Windows does not show it, by the router's address, the DNS servers it hands out and the internet provider. A different Wi-Fi name always means a different network. The network number (ASN) is not used: Philippine internet providers often move a line between their own network numbers and public addresses, so one home can show a different number from test to test and still be one network." }
+                      helpBody: "By the router's hardware (MAC) address, and whether this PC uses Wi-Fi or a cable. On a phone hotspot or a mobile adapter, the internet provider counts too, because another SIM is another network. When the MAC address cannot be read, Resolvent uses the router's IP address, the DNS servers it hands out and the internet provider together. The network number (ASN) and the public IP address are not used, because Philippine internet providers often change both for the same home, and tests on one network should stay together." }
             Para { small: true; visible: !!cv.result && !cv.result.same_network
-                   text: cv.result ? "These tests come from " + cv.result.networks.length + " networks (" + cv.result.networks.join(", ") + "). Each score describes its own network, so a difference can come from the network rather than the server." : "" }
+                   text: !cv.result ? "" : cv.result.networks.length > 1
+                         ? "These tests come from " + cv.result.networks.length + " networks (" + cv.result.networks.join(", ") + "). Each score describes its own network, so a difference can come from the network rather than the server."
+                         : "Some of these tests have no saved network, so Resolvent cannot tell whether they all come from " + cv.result.networks[0] + "." }
             Para { small: true; visible: !!cv.result && cv.result.same_network && cv.result.provider_numbers.length > 1
                    text: cv.result ? "The internet provider's network number changed between these tests (" + cv.result.provider_numbers.join(", ") + "). The internet provider moved the line between its own networks, so the tests still describe one network." : "" }
             Para { small: true; visible: !!cv.result && cv.result.runs.some(function (r) { return r.warm })
                    text: cv.result ? "Router cache may be warm for " + cv.result.runs.filter(function (r) { return r.warm }).map(function (r) { return cv.label(r) + " (" + Math.round(r.gap_minutes) + " min after the previous test)" }).join(", ")
                          + ". A test that starts within 6 hours of the previous one on the same network can get answers from the router's cache, which makes Automatic DNS look faster than usual." : "" }
             Para { small: true; visible: !!cv.result && cv.result.runs.some(function (r) { return !r.counted })
-                   text: cv.result ? "Not counted toward a recommendation: " + cv.result.runs.filter(function (r) { return !r.counted }).map(function (r) { return cv.label(r) + " (" + (r.imported ? "imported" : r.profile_title || r.profile) + ")" }).join(", ") + ". These tests can still be compared." : "" }
+                   text: cv.result ? "Not counted toward a recommendation: " + cv.result.runs.filter(function (r) { return !r.counted }).map(function (r) { return cv.label(r) + " (" + cv.whyText(r) + ")" }).join(", ") + ". These tests can still be compared." : "" }
         }
         Card {
             visible: !!cv.result && cv.result.runs.length >= 2
@@ -141,8 +150,9 @@ Item { visible: cv.runs.length < 2; Layout.fillWidth: true; Layout.preferredHeig
             order: 0
             Heading { level: 3; eyebrow: "Trend"; title: "Scores across tests"
                       helpTitle: "How do I read this chart?"
-                      helpBody: "The 4 servers ranked highest across the selected tests, and Automatic DNS, with the oldest test on the left. A line that stays low in every test is a dependable choice. A line that jumps points to a brief slowdown or a busy time of day." }
+                      helpBody: "The 4 servers ranked highest across the selected tests, and Automatic DNS, with the oldest test on the left. A line that stays low in every test belongs to a server that is fast at every time of day. A line that jumps points to a brief slowdown or a busy time of day." }
             LineChart {
+                fromZero: false         // scores across tests differ by a few ms: start the axis near them
                 revealKey: cv.result ? cv.result.runs.map(function (r) { return r.run_id }).join(",") : undefined
                 xNames: cv.result ? cv.result.runs.map(function (r) { return r.started ? new Date(r.started * 1000).toLocaleString(Qt.locale(), "d MMM HH:mm") : r.run_id }) : []
                 series: cv.trend
@@ -208,6 +218,18 @@ Item { visible: cv.runs.length < 2; Layout.fillWidth: true; Layout.preferredHeig
                 boundsBehavior: Flickable.StopAtBounds
                 clip: true
                 ScrollBar.horizontal: ScrollBar { policy: table.contentWidth > table.width ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
+                // a fade at the right edge while more tests lie beyond it, so a cut column reads as "scroll for more"
+                Rectangle {
+                    parent: table
+                    visible: table.contentX + table.width < table.contentWidth - 1
+                    anchors { right: parent.right; top: parent.top; bottom: parent.bottom; bottomMargin: 14 }
+                    width: Math.ceil(36 * theme.text)
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: Qt.alpha(theme.c.card, 0) }
+                        GradientStop { position: 1; color: theme.c.card }
+                    }
+                }
                 ColumnLayout {
                     id: grid
                     spacing: 6

@@ -41,7 +41,7 @@ ANALYSIS_RANGES = {
     "popular_weight": (0.5, 1.0, "Weight of common domains"),
     "reliability_floor": (0.90, 0.999, "Minimum share of correct answers"),
     "failure_cost_ms": (100.0, 5000.0, "Cost of a failed lookup"),
-    "min_samples": (10, 100, "Minimum timed lookups"),
+    "min_samples": (10, 100, "Minimum lookups to rank"),
 }
 
 # How much each number setting matters, shown beside it in Settings: whether to change it ("leave": best left
@@ -53,29 +53,29 @@ FIELD_GUIDE: dict[str, dict[str, str]] = {
         "what": "How many DNS lookups per second the whole test sends, across all servers. This sets how long a test takes.",
         "higher": "A shorter test. Too high can overload a home router or Wi-Fi and make every server look slower.",
         "lower": "Gentler on the router and on other people using the network, but the test takes longer.",
-        "advise": "Lower it on a slow or busy connection. Otherwise keep it near the approved value."},
+        "advise": "Lower it on a slow or busy connection. Otherwise keep it near the default."},
     "per_unit_qps": {
         "advice": "leave", "impact": "low",
         "what": "The most lookups per second sent to any one server.",
         "higher": "Little change in test length, because the total limit usually sets the pace. Too high can hit a DNS provider's rate limit, which pauses that server.",
         "lower": "Fewer pauses from strict DNS providers, but a longer test when only a few servers are selected.",
-        "advise": "Keep the approved value unless a DNS provider keeps pausing."},
+        "advise": "Keep the default unless a DNS provider keeps pausing."},
     "per_zone_uncached_qps": {
         "advice": "leave", "impact": "low",
         "what": "The most uncached lookups per second sent under any one zone in Settings > Websites.",
         "higher": "Uncached lookups finish a little sooner. Too high can look like abuse to that domain's name servers.",
         "lower": "Gentler on those name servers. The test can take slightly longer.",
-        "advise": "Keep the approved value."},
+        "advise": "Keep the default."},
     "connect_probe_qps": {
         "advice": "leave", "impact": "low",
         "what": "How many connections per second are opened to the website addresses that servers return, to measure how distant each answer is.",
         "higher": "The answer check after the lookups finishes sooner.",
         "lower": "Fewer connections at once, for a slow or metered connection.",
-        "advise": "Keep the approved value."},
+        "advise": "Keep the default."},
     "sample_names": {
         "advice": "adjust", "impact": "high",
         "what": "How many domains from the selected lists each server looks up per round. 0 uses every domain in the lists.",
-        "higher": "Steadier scores with fewer ties, but a longer test that uses more data.",
+        "higher": "Scores vary less and fewer servers tie, but the test takes longer and uses more data.",
         "lower": "A shorter test, but scores vary more and more servers tie.",
         "advise": "Standard uses every domain (0). Quick uses 70."},
     "repeats": {
@@ -106,7 +106,7 @@ FIELD_GUIDE: dict[str, dict[str, str]] = {
         "advice": "adjust", "impact": "low",
         "what": "Time from the start of one round to the start of the next.",
         "higher": "The rounds cover a longer part of the day.",
-        "lower": "Rounds closer together. An interval shorter than one round makes rounds overlap.",
+        "lower": "Rounds closer together. If the interval is shorter than one round, the next round starts as soon as the previous one ends.",
         "advise": "Overnight uses 60 minutes."},
     "popular_weight": {
         "advice": "care", "impact": "high",
@@ -128,11 +128,19 @@ FIELD_GUIDE: dict[str, dict[str, str]] = {
         "advise": "Keep 1000 ms, which is how long Windows waits before it asks the next DNS server."},
     "min_samples": {
         "advice": "leave", "impact": "low",
-        "what": "Servers with fewer correct, timed lookups are not ranked.",
+        "what": "Servers with fewer lookups that could be judged (answered correctly or failed, excluded time aside) are not ranked.",
         "higher": "Rankings rest on more data, but short tests rank fewer servers.",
         "lower": "Short tests rank more servers, with less certain scores.",
         "advise": "Keep 20."},
 }
+
+
+def _spec_text(spec: str) -> str:
+    """A server spec as people read it: "cloudflare@1.1.1.1/doh" gives "1.1.1.1 (DoH)"."""
+    names = {"udp": "UDP", "tcp": "TCP", "dot": "DoT", "doh": "DoH", "doh3": "DoH3", "doq": "DoQ"}
+    _rid, _, rest = str(spec).partition("@")
+    ip, _, proto = rest.rpartition("/")
+    return f"{ip.split('#')[0]} ({names.get(proto, proto)})" if ip else str(spec)
 
 
 def _whole(v: Any) -> int | None:
@@ -167,7 +175,7 @@ def check_limits(values: dict[str, Any], approved: dict[str, Any]) -> list[dict[
         elif v < r["min"]:
             problems.append({"field": f, "error": f"Enter {r['min']:g} or more for {r['label'].lower()}, so a test can still finish."})
         elif v > r["max"] + 1e-9:
-            problems.append({"field": f, "error": f"Enter {r['max']:g} or less for {r['label'].lower()}. That is 20% above the approved value of {r['approved']:g}."})
+            problems.append({"field": f, "error": f"Enter {r['max']:g} or less for {r['label'].lower()}. That is 20% above the default of {r['approved']:g}."})
     t, u = _num(values.get("total_qps")), _num(values.get("per_unit_qps"))
     if t is not None and u is not None and u > t:
         problems.append({"field": "per_unit_qps", "error": "Enter a value no higher than the total lookups per second."})
@@ -188,7 +196,7 @@ def check_custom(p: dict[str, Any], set_ids: set[str], check_sets: bool = True) 
             problems.append({"field": f, "error": f"Enter a value from {lo} to {hi} for {what.lower()}."})
     sets = p.get("domain_sets", [])
     if not isinstance(sets, list):
-        problems.append({"field": "domain_sets", "error": "Select domain lists, or none to use the lists in standard tests."})
+        problems.append({"field": "domain_sets", "error": "Select domain lists, or none to use the lists in the built-in tests."})
     elif check_sets:
         unknown = [s for s in sets if s not in set_ids]
         if unknown:
@@ -307,16 +315,17 @@ def check_device(d: dict[str, Any], unit_ids: set[str]) -> list[dict[str, str]]:
     if not isinstance(slots, int) or not 1 <= slots <= 8:
         problems.append({"field": "slots", "error": "Enter 1 to 8 DNS servers."})
     if not isinstance(mins, int) or not isinstance(slots, int) or not 1 <= mins <= slots:
-        problems.append({"field": "min_operators", "error": "Enter 1 up to the number of DNS servers."})
+        problems.append({"field": "min_operators", "error": "Enter a number from 1 to the number of DNS servers."})
     filt = d.get("filtering") or []
     if not filt or any(f not in FILTERING for f in filt):
         problems.append({"field": "filtering", "error": "Select at least 1 kind of filtering the device allows."})
     cur = d.get("current") or []
     unknown = [c for c in cur if c not in unit_ids]  # specs such as cloudflare@1.1.1.1/doh
     if unknown:
-        problems.append({"field": "current", "error": f"These servers are not in the resolver list: {', '.join(unknown)}."})
+        problems.append({"field": "current", "error": (f"{'This server is' if len(unknown) == 1 else 'These servers are'} not in the "
+                                                     f"resolver list: {', '.join(_spec_text(c) for c in unknown)}.")})
     if isinstance(slots, int) and len(cur) > slots:
-        problems.append({"field": "current", "error": "Remove a current server. The device has fewer DNS server fields than that."})
+        problems.append({"field": "current", "error": "Remove a current server. The device takes fewer DNS servers than that."})
     if d.get("selection", "failover") not in ("failover", "race"):
         problems.append({"field": "selection", "error": "Choose One at a time or All at once."})
     return problems

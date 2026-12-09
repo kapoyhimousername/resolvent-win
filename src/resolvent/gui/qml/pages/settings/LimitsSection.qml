@@ -34,7 +34,12 @@ ColumnLayout {
     Component.onCompleted: load()
     function mark(part) { var d = Object.assign({}, dirty); d[part] = true; dirty = d }
     function setLim(b, k, v) { var l = Object.assign({}, lim); l[b] = Object.assign({}, l[b]); l[b][k] = v; lim = l; mark(b) }
-    function setCustom(k, v) { var c = Object.assign({}, custom); c[k] = v; custom = c; mark("custom") }
+    function setCustom(k, v) {
+        var c = Object.assign({}, custom); c[k] = v
+        // more than 1 round needs an interval: start from Overnight's 60 minutes rather than an invalid 0
+        if (k === "rounds" && v > 1 && !(Number(c.round_interval_min) >= 10)) c.round_interval_min = 60
+        custom = c; mark("custom")
+    }
     function setScoring(k, v) { var s = Object.assign({}, scoring); s[k] = v; scoring = s; mark("scoring") }
     function problems(kind, value, extra) { return st ? backend.checkSetting(kind, value, extra) : [] }
     function errorFor(list, f) { return list.filter(function (p) { return p.field === f }).map(function (p) { return p.error }).join(" ") }
@@ -84,14 +89,14 @@ ColumnLayout {
                   tip: "Tests from now on keep to these limits"
                   onClicked: lc.s.page.apply("limits_save", {budget: lc.budget, values: lc.s.lim[lc.budget]}, function (ok) { if (ok) lc.s.load(lc.budget) }) }
             Btn { text: "Discard changes"; enabled: lc.s.dirty[lc.budget]; tip: "Returns to the saved limits"; onClicked: lc.s.load(lc.budget) }
-            Btn { visible: !!lc.info && lc.info.changed; text: "Restore approved limits"; tip: "Deletes your limits"
+            Btn { visible: !!lc.info && lc.info.changed; text: "Restore default limits"; tip: "Replaces your limits with the default values"
                   onClicked: lc.s.page.apply("limits_save", {budget: lc.budget, reset: true}, function () { lc.s.load(lc.budget) }) }
         }
     }
 
     Limits { s: sec; budget: "household"; title: "Home and office internet"
              helpTitle: "Why can limits go only 20% higher?"
-             help: "So a test never loads a DNS provider or your network much more than the approved values allow. Limits can go much lower. Lower limits are gentler on the servers and on other people using the network, but tests take longer. A server that answers with errors under load is paused either way." }
+             help: "So a test never loads a DNS provider or your network much more than the default values allow. Limits can go much lower. Lower limits are gentler on the servers and on other people using the network, but tests take longer. A server that answers with errors under load is paused either way." }
     Limits { s: sec; budget: "mobile"; title: "Mobile data and hotspots"
              helpTitle: "Why are mobile limits lower?"
              help: "Mobile networks are shared by many more people, and mobile data often has a limit. These limits apply to networks set as Mobile data, such as a phone hotspot or pocket Wi-Fi. They start at half or less of the home values." }
@@ -117,8 +122,8 @@ ColumnLayout {
                     unit: modelData === "round_interval_min" ? "minutes" : ""
                     guide: sec.st.guide ? sec.st.guide[modelData] : null
                     // the Standard test's value, which Custom starts from (the interval has none: Standard has 1 round)
-                    approved: sec.st.custom_template && modelData !== "round_interval_min" ? String(sec.st.custom_template[modelData]) : ""
-                    approvedName: "Standard test"
+                    approved: !sec.st.custom_template ? "" : modelData === "round_interval_min" ? "60" : String(sec.st.custom_template[modelData])
+                    approvedName: modelData === "round_interval_min" ? "Overnight test" : "Standard test"
                     value: sec.custom[modelData] || 0
                     error: sec.errorFor(sec.customProblems, modelData)
                     onChanged: function (v) { sec.setCustom(modelData, v) }
@@ -127,12 +132,12 @@ ColumnLayout {
             }
         }
         Text { text: "Domain lists"; color: theme.c.tx; font.weight: Font.DemiBold; font.pixelSize: Math.round(13 * theme.text); Layout.fillWidth: true }
-        Para { small: true; text: "With none selected, the lists used in standard tests are looked up." }
+        Para { small: true; text: "With none selected, the lists used in the built-in tests are looked up." }
         Flow {
             Layout.fillWidth: true; spacing: 8
             Repeater {
                 model: sec.st ? sec.st.sets : []
-                delegate: CheckChip { required property var modelData; title: modelData.description; sub: modelData.names.length + " domains"
+                delegate: CheckChip { required property var modelData; title: modelData.description; sub: modelData.names.length + (modelData.names.length === 1 ? " domain" : " domains")
                                       on: (sec.custom.domain_sets || []).indexOf(modelData.id) >= 0; tip: ""
                                       onFlip: { var a = (sec.custom.domain_sets || []).slice(), i = a.indexOf(modelData.id)
                                                 if (i >= 0) a.splice(i, 1); else a.push(modelData.id); sec.setCustom("domain_sets", a) } }
@@ -166,7 +171,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Heading { eyebrow: "Scoring"; title: "Scoring rules"
                   helpTitle: "What happens to earlier tests when scoring changes?"
-                  helpBody: "Each test is scored again with the new values the next time it is opened, so all tests are ranked by the same rules. The approved values suit a household. Change them only with a clear reason." }
+                  helpBody: "Each test is scored again with the new values the next time it is opened, so all tests are ranked by the same rules. The default values suit a household. Change them only with a clear reason." }
         GridLayout {
             Layout.fillWidth: true
             columns: sec.twoCols ? 2 : 1
@@ -195,7 +200,7 @@ ColumnLayout {
                   onClicked: sec.page.apply("analysis_save", {analysis: sec.scoring}, function (ok) { if (ok) sec.load("scoring") }) }
             Btn { text: "Discard changes"; enabled: sec.dirty.scoring; tip: "Returns to the saved scoring values"; onClicked: sec.load("scoring") }
             Btn { visible: !!sec.st && JSON.stringify(sec.st.analysis) !== JSON.stringify(sec.st.analysis_defaults)
-                  text: "Restore approved scoring"; tip: "Deletes your scoring values"
+                  text: "Restore default scoring"; tip: "Replaces your scoring values with the default ones"
                   onClicked: sec.page.apply("analysis_save", {reset: true}, function () { sec.load("scoring") }) }
         }
     }

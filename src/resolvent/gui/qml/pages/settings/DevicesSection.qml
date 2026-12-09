@@ -72,7 +72,7 @@ ColumnLayout {
                        help: "How many DNS server fields the device has. Windows and most routers have 2."
                        error: sec.problemFor(sec.editing, "slots"); onChanged: function (v) { sec.set("slots", v) } }
             NumField { label: "Different DNS providers"; from: 1; to: sec.d ? Math.max(1, sec.d.slots) : 8; value: sec.d ? sec.d.min_operators : 1
-                       help: "The least number of DNS providers among its servers. 2 keeps DNS working when one DNS provider has an outage."
+                       help: "The smallest number of DNS providers among its servers. 2 keeps DNS working when one DNS provider has an outage."
                        error: sec.problemFor(sec.editing, "min_operators"); onChanged: function (v) { sec.set("min_operators", v) } }
         }
         Text { text: "Server use"; color: theme.c.tx; font.weight: Font.DemiBold; font.pixelSize: Math.round(13 * theme.text); Layout.fillWidth: true }
@@ -167,7 +167,7 @@ ColumnLayout {
               onClicked: sec.page.apply("devices_save", {devices: sec.devices}, function (ok) { if (ok) { sec.dirty = false; sec.load() } }) }
         Btn { text: "Discard changes"; enabled: sec.dirty; tip: "Returns to the saved devices"; onClicked: sec.load() }
         Btn { visible: !!sec.page && !!sec.page.st && sec.page.st.devices_changed; text: "Restore built-in devices"
-              tip: "Deletes your device list"; onClicked: sec.page.apply("devices_save", {reset: true}, function () { sec.dirty = false; sec.load() }) }
+              tip: "Replaces your device list with the built-in devices"; onClicked: sec.page.apply("devices_save", {reset: true}, function () { sec.dirty = false; sec.load() }) }
     }
     Para { visible: sec.dirty && sec.anyProblem; small: true; color: theme.c.tx3; text: "Fix the devices marked in red before saving." }
 }

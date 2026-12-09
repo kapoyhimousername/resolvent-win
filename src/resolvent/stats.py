@@ -75,3 +75,8 @@ def fmt_ms(v: float | None, nd: int = 1) -> str:
 
 def fmt_pct(v: float | None, nd: int = 1) -> str:
     return "-" if v is None else f"{v * 100:.{nd}f}%"
+
+
+def count(n: int, one: str, many: str | None = None) -> str:
+    """A number with its noun in the right form: count(1, "test") is "1 test", count(3, "test") is "3 tests"."""
+    return f"{n} {one if n == 1 else (many or one + 's')}"

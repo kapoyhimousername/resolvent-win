@@ -20,14 +20,23 @@ ColumnLayout {
     }
     // The value axis runs from 0 in round steps (1, 2 or 5 times a power of ten), at most 4 of them, so the
     // labels read 0, 10, 20, 30, 40 rather than 0, 13, 25, 38, 50.
+    // A chart of scores across tests sets fromZero false: the axis then starts at a round step below the
+    // lowest value, so differences of a few ms stay visible (a line, unlike a bar, needs no zero baseline).
+    property bool fromZero: true
     readonly property real dataMax: {
         var m = 1
         series.forEach(function (s) { s.points.forEach(function (p) { if (p[1] != null && p[1] > m) m = p[1] }) })
         return m
     }
-    readonly property real yStep: niceMax(dataMax / 4)
-    readonly property int yTicks: Math.max(1, Math.ceil(dataMax / yStep - 1e-9))
-    property real yMax: yStep * yTicks
+    readonly property real dataMin: {
+        var m = Infinity
+        series.forEach(function (s) { s.points.forEach(function (p) { if (p[1] != null && p[1] < m) m = p[1] }) })
+        return m === Infinity ? 0 : m
+    }
+    readonly property real yStep: fromZero ? niceMax(dataMax / 4) : niceMax(Math.max(dataMax - dataMin, 1) / 4)
+    readonly property real yMin: fromZero ? 0 : Math.max(0, Math.floor(dataMin / yStep - 1e-9) * yStep)
+    readonly property int yTicks: Math.max(1, Math.ceil((dataMax - yMin) / yStep - 1e-9))
+    property real yMax: yMin + yStep * yTicks
     property real hoverX: -1          // the x under the pointer (a point of the first series), or -1
     property var revealKey: undefined
     property real drawn: 1
@@ -65,8 +74,9 @@ ColumnLayout {
         readonly property real padB: Math.ceil(20 * theme.text)
         readonly property real w: Math.max(10, width - padL - 8)
         readonly property real h: Math.max(10, height - padB - 6)
-        function px(x) { return padL + w * x / lc.xMax }
-        function py(y) { return 6 + h - h * y / lc.yMax }
+        // x is clamped to the plot, so a bucket or band that starts before the test begins never spills left
+        function px(x) { return padL + w * Math.max(0, Math.min(x, lc.xMax)) / lc.xMax }
+        function py(y) { return 6 + h - h * (y - lc.yMin) / (lc.yMax - lc.yMin) }
         Item {
             id: revealWindow
             width: lc.drawn >= 1 ? plot.width : plot.padL + plot.w * lc.drawn + 6
@@ -87,18 +97,21 @@ ColumnLayout {
                 lc.bands.forEach(function (b) { var x0 = plot.px(b[0]), x1 = plot.px(b[1]); ctx.fillRect(x0, 6, Math.max(2, x1 - x0), plot.h) })
                 // grid: four lines, recessive
                 ctx.strokeStyle = theme.c.stroke; ctx.lineWidth = 1
-                for (var g = 0; g <= lc.yTicks; ++g) { var gy = Math.round(plot.py(lc.yStep * g)) + 0.5
+                for (var g = 0; g <= lc.yTicks; ++g) { var gy = Math.round(plot.py(lc.yMin + lc.yStep * g)) + 0.5
                                                ctx.beginPath(); ctx.moveTo(plot.padL, gy); ctx.lineTo(plot.padL + plot.w, gy); ctx.stroke() }
                 // a soft area under the first series, fading toward the axis
                 if (lc.series.length && lc.series[0].points.length > 1) {
                     var s0 = lc.series[0], first = null, last = null
                     var area = ctx.createLinearGradient(0, 6, 0, 6 + plot.h)
                     area.addColorStop(0, Qt.alpha(s0.color, theme.dark ? 0.22 : 0.16)); area.addColorStop(1, Qt.alpha(s0.color, 0))
-                    ctx.fillStyle = area; ctx.beginPath()
-                    s0.points.forEach(function (p) { if (p[1] == null) return
-                        if (first === null) { first = p; ctx.moveTo(plot.px(p[0]), plot.py(p[1])) } else ctx.lineTo(plot.px(p[0]), plot.py(p[1]))
+                    ctx.fillStyle = area
+                    // one area per unbroken run of points, so the area breaks where the line breaks
+                    var close = function () { if (first !== null) { ctx.lineTo(plot.px(last[0]), 6 + plot.h); ctx.lineTo(plot.px(first[0]), 6 + plot.h)
+                                                                   ctx.closePath(); ctx.fill() } first = null }
+                    s0.points.forEach(function (p) { if (p[1] == null) { close(); return }
+                        if (first === null) { first = p; ctx.beginPath(); ctx.moveTo(plot.px(p[0]), plot.py(p[1])) } else ctx.lineTo(plot.px(p[0]), plot.py(p[1]))
                         last = p })
-                    if (first !== null) { ctx.lineTo(plot.px(last[0]), 6 + plot.h); ctx.lineTo(plot.px(first[0]), 6 + plot.h); ctx.closePath(); ctx.fill() }
+                    close()
                 }
                 // lines
                 ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.lineCap = "round"
@@ -130,8 +143,8 @@ ColumnLayout {
             model: lc.yTicks + 1
             delegate: Text { required property int index
                              x: 0; width: plot.padL - 6; horizontalAlignment: Text.AlignRight
-                             y: plot.py(lc.yStep * index) - height / 2
-                             text: Number((lc.yStep * index).toPrecision(6)) + (index === lc.yTicks ? " " + lc.unit : "")
+                             y: plot.py(lc.yMin + lc.yStep * index) - height / 2
+                             text: Number((lc.yMin + lc.yStep * index).toPrecision(6)) + (index === lc.yTicks ? " " + lc.unit : "")
                              color: theme.c.tx3; font.pixelSize: Math.round(10 * theme.text) }
         }
         Text { x: plot.padL; y: plot.height - height; text: lc.xNames.length ? lc.xNames[0] : "0"; color: theme.c.tx3; font.pixelSize: Math.round(10 * theme.text) }

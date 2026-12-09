@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import csv
 import dataclasses
+import io
 import json
 from datetime import datetime
 from pathlib import Path
@@ -14,7 +15,7 @@ from . import __version__, paths, recommend
 from .analyze import Analysis, UnitResult
 from .config import Config
 from .plan import PROTO_LABEL
-from .stats import fmt_ms, fmt_pct, median, percentile
+from .stats import count, fmt_ms, fmt_pct, median, percentile
 
 
 def _r(v: float | None, nd: int = 1) -> float | None:
@@ -49,7 +50,7 @@ def unit_dict(u: UnitResult) -> dict[str, Any]:
 
 
 # Raised when the summary's wording or fields change, so saved tests are written again on opening.
-SUMMARY_FORMAT = 3
+SUMMARY_FORMAT = 4
 
 
 def judged_with(scoring: dict[str, Any], cfg: Config | None) -> str:
@@ -95,6 +96,8 @@ def build_summary(run_dir: Path, a: Analysis, cfg: Config | None) -> dict[str, A
         "answers": answer_summary(a),
     }
     out["excluded_note"] = excluded_note(out)
+    for c in out.get("operator_cache") or []:
+        c["note"] = cache_note(c)
     return out
 
 
@@ -151,6 +154,22 @@ def time_of_day(started: Any, finished: Any, peak: Any) -> str:
     return "peak" if inside * 2 > total else "off-peak"
 
 
+def cache_note(c: dict[str, Any]) -> str:
+    """The shared-cache check for one DNS provider, as one or two sentences for the notes and the report."""
+    eff = c.get("effect_ms")
+    if eff is None:
+        return ""
+    op = c.get("operator", "")
+    lo = (c.get("ci") or [None, None])[0]
+    found = (f"{op}: lookups of a domain that another {op} server had already looked up were "
+             f"{abs(eff):.1f} ms {'faster' if eff >= 0 else 'slower'}.")
+    if c.get("adjusted"):
+        return found + " That difference was added back to those lookups, so every DNS provider is timed without a shared cache."
+    if lo is not None and lo > 0:
+        return found + " The difference is real but 1 ms or less, too small to correct."
+    return found + " This is within the margin of error, so no correction was made."
+
+
 def excluded_note(s: dict[str, Any]) -> str:
     """What was excluded from timing for every server alike, and why: router delays (from the router ping)
     and moments the PC or the network disturbed the test. Shown under the timeline and in the notes."""
@@ -160,7 +179,8 @@ def excluded_note(s: dict[str, Any]) -> str:
         out.append("The router did not answer ping, so router delays could not be measured or excluded.")
     elif loc.get("ping_samples"):
         usual = f"Router ping was usually {fmt_ms(loc.get('ping_usual_ms'))} ms."
-        n = int(loc.get("spikes", 0) or 0)
+        # one slowdown spans several pings a second apart, so count the merged windows (older summaries: pings)
+        n = len(loc.get("spike_windows") or []) or int(loc.get("spikes", 0) or 0)
         if loc.get("unstable"):
             out.append(f"{usual} Router delays covered {fmt_pct(loc.get('spike_share'), 0)} of the test, too much to "
                        "exclude, so the results include them.")
@@ -168,20 +188,30 @@ def excluded_note(s: dict[str, Any]) -> str:
             out.append(f"{usual} {n} router {'delay was' if n == 1 else 'delays were'} excluded for every server alike.")
         else:
             out.append(f"{usual} No router delays were found.")
-    dist = s.get("disturbed") or []
-    if dist:
-        out.append("Lookups were also excluded for every server during " + ("1 moment" if len(dist) == 1 else f"{len(dist)} moments")
-                   + ": " + "; ".join(str(d[2]) for d in dist) + ".")
+    dist = [str(d[2]) for d in s.get("disturbed") or []]
+    pauses = [d for d in dist if "paused" in d]
+    network = [d for d in dist if "failed at once" in d]
+    other = [d for d in dist if d not in pauses and d not in network]
+    if pauses:
+        out.append(f"Lookups were excluded for every server at {count(len(pauses), 'moment')} when the PC was busy or "
+                   "asleep and Resolvent could not time them.")
+    if network:
+        out.append(f"Lookups were excluded for every server at {count(len(network), 'moment')} when most servers "
+                   "failed at once, which points to a network problem.")
+    for d in other:
+        out.append(f"Lookups were excluded for every server at 1 more moment ({d.rstrip('.')}).")
     return " ".join(out)
 
 
 def write_csv(p: Path, summary: dict[str, Any]) -> None:
-    with open(p, "w", newline="", encoding="utf-8-sig") as fh:   # with BOM, so Excel reads it as UTF-8
-        w = csv.writer(fh)
-        w.writerow(CSV_COLS)
-        for u in summary["units"]:
-            row = dict(u, score_lo=u["score_ci"][0], score_hi=u["score_ci"][1])
-            w.writerow(["" if row.get(c) is None else row.get(c) for c in CSV_COLS])
+    buf = io.StringIO(newline="")
+    w = csv.writer(buf)
+    w.writerow(CSV_COLS)
+    for u in summary["units"]:
+        row = dict(u, score_lo=u["score_ci"][0], score_hi=u["score_ci"][1])
+        w.writerow(["" if row.get(c) is None else row.get(c) for c in CSV_COLS])
+    # whole or not at all, like the other files, with a BOM so Excel reads it as UTF-8
+    paths.write_atomic(p, buf.getvalue(), encoding="utf-8-sig", newline="")
 
 
 def text_summary(summary: dict[str, Any]) -> str:

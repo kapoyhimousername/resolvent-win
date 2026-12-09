@@ -125,7 +125,7 @@ host = "security.cloudflare-dns.com"
 
 [[resolver]]
 id = "cloudflare-alt"
-name = "Cloudflare alternate addresses (162.159.36.1 and 46.1)"
+name = "Cloudflare alternate addresses"
 operator = "Cloudflare"
 kind = "public"
 filtering = "none"
@@ -207,7 +207,7 @@ optional = true
 
 [[resolver]]
 id = "quad9-ecs"
-name = "Quad9 with ECS (9.9.9.11)"
+name = "Quad9 with ECS"
 operator = "Quad9"
 kind = "public"
 filtering = "security"
@@ -255,7 +255,7 @@ host = "dns11.quad9.net"
 
 [[resolver]]
 id = "quad9"
-name = "Quad9 (9.9.9.9)"
+name = "Quad9"
 operator = "Quad9"
 kind = "public"
 filtering = "security"
@@ -303,7 +303,7 @@ host = "dns.quad9.net"
 
 [[resolver]]
 id = "quad9-unfiltered"
-name = "Quad9 unfiltered (9.9.9.10)"
+name = "Quad9 unfiltered"
 operator = "Quad9"
 kind = "public"
 filtering = "none"
@@ -351,7 +351,7 @@ host = "dns10.quad9.net"
 
 [[resolver]]
 id = "quad9-unfiltered-ecs"
-name = "Quad9 unfiltered with ECS (9.9.9.12)"
+name = "Quad9 unfiltered with ECS"
 operator = "Quad9"
 kind = "public"
 filtering = "none"

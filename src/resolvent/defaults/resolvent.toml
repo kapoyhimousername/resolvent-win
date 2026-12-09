@@ -84,7 +84,7 @@ http_light_only = false
 
 [profile.thorough]
 title = "Thorough"
-description = "Every common domain and every address of each resolver. Use it when Standard tests are close."
+description = "More lookups per server, and every address of each resolver over UDP, DoT and DoH. Use it when Standard tests are close."
 sample_names = 0
 repeats = 60
 uncached = 30

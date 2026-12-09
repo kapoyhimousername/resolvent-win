@@ -389,7 +389,7 @@ class Engine:
             raise ValueError(f"No domain list has the ID {sid}.")
         others_default = any(x.default for k, x in cfg.domain_sets.items() if k != sid)
         if not entry["default"] and not others_default:
-            raise ValueError("Keep Use in standard tests on for at least 1 list. Quick, Standard, Thorough and "
+            raise ValueError("Keep Use in built-in tests on for at least 1 list. Quick, Standard, Thorough and "
                              "Overnight tests look up only those lists.")
         ds["set"] = [x for x in ds.get("set", []) if x.get("id") != sid] + [entry]
         return await self._save_then_settings(user)

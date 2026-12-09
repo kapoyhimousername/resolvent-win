@@ -38,11 +38,13 @@ ColumnLayout {
     // in a two-column grid the shorter field of a row sits at the top, level with its neighbor's label
     Layout.alignment: Qt.AlignTop
     spacing: 4
+    Text { text: nf.label; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold
+           Layout.fillWidth: true; wrapMode: Text.Wrap }
+    // the advice and impact tags on a row of their own, so fields side by side keep their inputs level
     Flow {
+        visible: !!nf.guide
         Layout.fillWidth: true
         spacing: 6
-        Text { text: nf.label; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold
-               width: Math.min(implicitWidth, parent.width); wrapMode: Text.Wrap; height: Math.max(implicitHeight, 24); verticalAlignment: Text.AlignVCenter }
         Tag { visible: !!nf.guide
               text: !nf.guide ? "" : ({leave: "Best left as is", adjust: "Worth adjusting", care: "Change with care"})[nf.guide.advice] || ""
               tone: !nf.guide ? "mute" : nf.guide.advice === "adjust" ? "acc" : nf.guide.advice === "care" ? "warn" : "mute"

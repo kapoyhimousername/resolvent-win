@@ -69,7 +69,7 @@ ColumnLayout {
         }
         Flow {
             Layout.fillWidth: true; spacing: 8
-            CheckChip { title: "Use in standard tests"; sub: "Off: only a Custom test that selects it uses it"; on: !!sec.form["default"]
+            CheckChip { title: "Use in built-in tests"; sub: "Off: only a Custom test that selects it uses it"; on: !!sec.form["default"]
                         tip: "Quick, Standard, Thorough and Overnight tests look up every list that has this on"
                         onFlip: sec.form = Object.assign({}, sec.form, {"default": !sec.form["default"]}) }
             CheckChip { title: "Location-dependent answers"; sub: "Checks which website server each answer points to"; on: !!sec.form.steered
@@ -91,7 +91,7 @@ ColumnLayout {
                 return {number: l.line, text: l.text, ok: l.error === "", words: l.error || l.note, note: ""} })
         }
         Para { small: true
-               text: sec.checked.names.length + " domains will be saved" + (sec.checked.errors ? ". " + sec.checked.errors + (sec.checked.errors === 1 ? " line needs" : " lines need") + " a fix first." : ". A pasted website address keeps only its domain.") }
+               text: theme.count(sec.checked.names.length, "domain") + " will be saved" + (sec.checked.errors ? ". " + sec.checked.errors + (sec.checked.errors === 1 ? " line needs" : " lines need") + " a fix first." : ". A pasted website address keeps only its domain.") }
         Repeater {
             model: sec.formProblems
             delegate: Para { required property var modelData; small: true; color: theme.c.red; text: modelData.error }
@@ -106,7 +106,7 @@ ColumnLayout {
                   tip: "Removes the domains that no server returned an address for in recent tests"; onClicked: sec.removeDead() }
             Btn { visible: sec.editing !== "+" && (sec.sets.filter(function (x) { return x.id === sec.editing })[0] || {}).source !== "built in"
                   text: (sec.sets.filter(function (x) { return x.id === sec.editing })[0] || {}).source === "changed" ? "Restore built-in list" : "Remove list"
-                  tip: "Deletes your version of this list"
+                  tip: "Replaces your version of this list with the built-in one"
                   onClicked: sec.page.apply("set_remove", {id: sec.editing}, function (ok) { if (ok) sec.editing = "" }) }
             Btn { text: "Cancel"; onClicked: sec.editing = "" }
         }
@@ -115,10 +115,10 @@ ColumnLayout {
         Layout.fillWidth: true
         Heading { eyebrow: "Domains"; title: "Domain lists"
                   helpTitle: "Which domains does a test look up?"
-                  helpBody: "Domains from the lists that have Use in standard tests on. The built-in lists cover websites, apps and games commonly used in the Philippines and worldwide. You can edit a built-in list, which keeps your version over it, restore it, or add your own lists, for example websites used for work." }
+                  helpBody: "Domains from the lists that have Use in built-in tests on. The built-in lists cover websites, apps and games commonly used in the Philippines and worldwide. You can edit a built-in list, which keeps your version over it, restore it, or add your own lists, for example websites used for work." }
         Para { small: true; visible: sec.dead.length > 0
                text: sec.dead.length + (sec.dead.length === 1 ? " domain" : " domains") + " got no address from any server in the last "
-                     + (sec.page && sec.page.st ? sec.page.st.recent_tests : 0) + " tests. They are marked in their lists below. A domain with no answer cannot measure speed, so it is excluded from scores." }
+                     + theme.count(sec.page && sec.page.st ? sec.page.st.recent_tests : 0, "test") + ". They are marked in their lists below. A domain with no answer cannot measure speed, so it is excluded from scores." }
         BtnRow { Btn { text: "Add list"; glyph: "\uE710"; accent: true; enabled: sec.editing === ""; onClicked: sec.begin(null) } }
         Repeater {
             model: sec.sets
@@ -138,7 +138,7 @@ ColumnLayout {
                         spacing: 2
                         Text { text: row.s.description; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold
                                Layout.fillWidth: true; wrapMode: Text.Wrap }
-                        Text { text: row.s.names.length + " domains, " + (row.s["default"] ? "in standard tests" : "Custom tests only")
+                        Text { text: row.s.names.length + (row.s.names.length === 1 ? " domain, " : " domains, ") + (row.s["default"] ? "in built-in tests" : "Custom tests only")
                                      + ", " + (row.s.source === "changed" ? "built-in, edited" : row.s.source === "built in" ? "built-in" : "added by you")
                                      + (row.bad.length ? ", " + row.bad.length + " with no answer" : "")
                                color: row.bad.length ? theme.c.amb : theme.c.tx3; font.pixelSize: Math.round(11 * theme.text)

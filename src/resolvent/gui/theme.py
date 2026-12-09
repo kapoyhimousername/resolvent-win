@@ -154,6 +154,12 @@ class Theme(QObject):
 
         return f"{h(a)} to {h(b)}"
 
+    @Slot(int, str, result=str)
+    def count(self, n: int, noun: str) -> str:
+        """A number with its noun, singular for 1: count(1, "domain") gives "1 domain", count(3, ...) "3 domains".
+        Nouns that do not just add "s" are not passed here."""
+        return f"{n} {noun if n == 1 else noun + 's'}"
+
     @Slot(str)
     def setMode(self, mode: str) -> None:  # noqa: N802  (QML naming)
         if mode in MODES and mode != self._mode:

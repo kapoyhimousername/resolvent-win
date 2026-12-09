@@ -15,10 +15,9 @@ ScrollView {
     clip: true
     // The width inside a card (the page column is at most 1000 wide).
     readonly property real inner: Math.min(availableWidth - 32, 1000) - 40
-    // Peak hours as set in Settings, for example "7 PM to 11 PM".
-    function hour(h) { return h === 0 || h === 24 ? "midnight" : h === 12 ? "noon" : (h % 12) + (h < 12 ? " am" : " pm") }
+    // Peak hours as set in Settings, for example "7 PM to 11 PM" (theme.hours, as everywhere else).
     readonly property var peak: app && app.catalog && app.catalog.settings.peak_hours ? app.catalog.settings.peak_hours : [19, 23]
-    readonly property string peakText: hour(peak[0]) + " to " + hour(peak[1])
+    readonly property string peakText: theme.hours(peak)
     property int asked: 0
     function load() {
         networks = null; error = ""
@@ -116,13 +115,13 @@ Item { visible: dv.networks !== null && dv.networks.length === 0; Layout.fillWid
                 Para { small: true; visible: nc.modelData.providers.length > 0
                        text: "Internet provider: " + nc.modelData.providers.join(", ") + ". Tests count for one network even when the internet provider moves the line to another of its network numbers." }
                 Para { small: true; visible: Object.keys(nc.modelData.not_counted).length > 0
-                       text: "Not counted: " + Object.keys(nc.modelData.not_counted).map(function (k) { return nc.modelData.not_counted[k] + " "
-                             + ({custom: "Custom", length: "Quick or Overnight", imported: "imported", stopped: "stopped early"})[k] }).join(", ") + ". Compare can still show these tests." }
+                       text: "Not counted toward a recommendation: " + Object.keys(nc.modelData.not_counted).map(function (k) { var n = nc.modelData.not_counted[k]
+                             return n + " " + ({custom: "Custom", length: "Quick or Overnight", imported: "imported", stopped: "stopped"})[k] + (n === 1 ? " test" : " tests") }).join(", ") + ". These tests can still be compared." }
                 // The tie grid: each resolver against each counted test, oldest first. Filled: tied with the best.
                 Text { visible: nc.modelData.grid.length > 0; text: "Results by test"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold
                        Layout.fillWidth: true; Layout.topMargin: 6 }
                 Para { visible: nc.modelData.grid.length > 0; small: true
-                       text: "Each column is one test, oldest first. P marks a peak-hours test, O an off-peak test, and * a test where the router cache may have been warm. Green means tied with the fastest, gray means ranked but slower, and red means not ranked. Each number is the rank. Point to a cell for the score." }
+                       text: "Each column is one test, oldest first. P marks a peak-hours test, O an off-peak test, and * a test where the router cache may have been warm. Green means tied with the fastest, gray means ranked but slower, and red with NR means not ranked. Each number is the rank, and a dash means the server was not in that test. Point to a cell for the score." }
                 Flickable {
                     visible: nc.modelData.grid.length > 0
                     Layout.fillWidth: true
@@ -160,7 +159,7 @@ Item { visible: dv.networks !== null && dv.networks.length === 0; Layout.fillWid
                                         width: Math.ceil(46 * theme.text); height: Math.ceil(22 * theme.text); radius: 4
                                         color: !modelData ? "transparent" : !modelData.eligible ? theme.c.redBg : modelData.tied ? theme.c.grnBg : theme.c.track
                                         border.color: !modelData ? theme.c.stroke : !modelData.eligible ? theme.c.red : modelData.tied ? theme.c.grn : theme.c.stroke
-                                        Text { anchors.centerIn: parent; text: !parent.modelData ? "" : parent.modelData.rank ? "#" + parent.modelData.rank : "\u2013"
+                                        Text { anchors.centerIn: parent; text: !parent.modelData ? "-" : parent.modelData.rank ? "#" + parent.modelData.rank : "NR"   // as in Compare: a dash is not in the test
                                                color: theme.c.tx; font.pixelSize: Math.round(11 * theme.text) }
                                         HoverHandler { id: gh }
                                         ToolTip.visible: gh.hovered; ToolTip.delay: 200
@@ -172,7 +171,7 @@ Item { visible: dv.networks !== null && dv.networks.length === 0; Layout.fillWid
                         }
                     }
                 }
-                Text { visible: nc.modelData.tally.length > 0; text: "Tied with the fastest, by server (" + nc.modelData.runs + " counted tests)"
+                Text { visible: nc.modelData.tally.length > 0; text: "Tied with the fastest, by server (" + nc.modelData.runs + (nc.modelData.runs === 1 ? " counted test)" : " counted tests)")
                        color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text); font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 Repeater {
                     model: nc.modelData.tally.slice(0, 12)

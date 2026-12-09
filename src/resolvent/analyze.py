@@ -22,10 +22,25 @@ from pathlib import Path
 from typing import Any
 
 from .plan import unit_label
-from .stats import bootstrap_ci, mean, median, percentile, wilson, wmean
+from .stats import bootstrap_ci, count, mean, median, percentile, wilson, wmean
 
 ERRORS_AS_FAILURE = {"timeout", "refused", "unreachable", "tls", "eof", "bad-response", "error", "connect",
                      "servfail", "formerr", "notimp"}
+
+_FAILURE_WORDS = {
+    "timeout": "no answer in time", "refused": "connection refused", "unreachable": "server unreachable",
+    "no-route": "no route to the server", "tls": "TLS error", "eof": "connection closed by the server",
+    "bad-response": "malformed answer", "connect": "could not connect", "servfail": "SERVFAIL answer",
+    "answer": "wrong answer", "nxdomain": "NXDOMAIN answer", "nodata": "empty answer", "error": "other error",
+}
+
+
+def _failure_words(out: str) -> str:
+    """A failed lookup's outcome code in words, for the details ("3 no answer in time, 1 SERVFAIL answer").
+    The same words as transports.describe_error, kept here so the analysis needs no network code."""
+    if out.startswith("http-"):
+        return f"HTTP status {out[5:]}"
+    return _FAILURE_WORDS.get(out, out.upper() + " answer" if out.isalpha() else out)
 
 
 @dataclass
@@ -433,7 +448,7 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
             u.failure_kinds["answered a name that does not exist"] += 1
         else:
             u.failures += 1
-            u.failure_kinds[out] += 1
+            u.failure_kinds[_failure_words(out)] += 1
         if r.get("tc"):
             u.tc += 1
         if r.get("hv"):
@@ -618,13 +633,16 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
             if p_ is not None:
                 u.rounds.append((rnd, wp * p_ + wu * c_ if c_ is not None else p_))
         # eligibility
-        if u.disabled and u.disabled_kind in ("unreachable", "not-offered"):
+        # A server the test stopped (unreachable, not offered, failing, rate-limited or certain to miss the
+        # reliability floor) is not ranked: its lookups stop early, so they cover less of the test than the
+        # others', and the test already judged it. The reason the test gave is the reason shown.
+        if u.disabled:
             u.why_not = u.disabled
         elif u.hijack:
-            u.why_not = (f"Gave an address for {u.hijack} domains that do not exist, where other servers reported no "
-                         "such domain (NXDOMAIN). This server rewrites missing-domain answers.")
+            u.why_not = (f"Gave an address for {count(u.hijack, 'domain')} that {'does' if u.hijack == 1 else 'do'} not exist, "
+                         "where other servers reported no such domain (NXDOMAIN). This server rewrites missing-domain answers.")
         elif n < min_samples:
-            u.why_not = f"Too few lookups to rank: {n}, and ranking needs at least {min_samples}."
+            u.why_not = f"Only {count(n, 'lookup')} could be judged. Ranking needs at least {min_samples}."
         elif u.everyday is None:
             u.why_not = "No correct answers to time."
         elif u.success is not None and u.success < floor:

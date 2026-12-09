@@ -15,7 +15,7 @@ from .analyze import Analysis, UnitResult
 from .config import Device
 from .plan import split_uid
 from .race import Race, clearly_better, clearly_worse
-from .stats import fmt_ms, fmt_pct
+from .stats import count, fmt_ms, fmt_pct
 
 DECIDE_NOTE = ("This result comes from one test at one time of day. A recommendation needs 4 Standard or "
                "Thorough tests on this network, 2 at peak hours and 2 off-peak, on at least 2 different days.")
@@ -55,6 +55,14 @@ def _match(spec: str, units: list[UnitResult]) -> UnitResult | None:
         if u.resolver_id == rid and u.ip == ip and u.protocol == proto:
             return u
     return None
+
+
+def _spec_label(spec: str) -> str:
+    """A server the device uses, from its spec: "cloudflare@1.1.1.1/doh" gives "1.1.1.1 (DoH)"."""
+    from resolvent.plan import PROTO_LABEL
+
+    _rid, ip, proto = split_uid(spec)
+    return f"{ip} ({PROTO_LABEL.get(proto, proto)})"
 
 
 def _clearly_better(a: UnitResult, b: UnitResult) -> bool:
@@ -158,7 +166,15 @@ def for_devices(a: Analysis, devices: list[Device]) -> list[DeviceRec]:
             measured = [(spec, cu) for spec, cu in cur if cu is not None]
             for spec, cu in cur:
                 if cu is None:
-                    changes.append(f"{spec} was not in this test, so there is no result for it.")
+                    changes.append(f"{_spec_label(spec)} was not in this test, so there is no result for it.")
+            if not measured:
+                # none of them was tested: no keep or change answer, only what the device could use
+                rec.action = "none"
+                rec.verdict = ("The servers this device uses now were not in this test, so there is no keep or change "
+                               "answer. Select their resolvers and protocols on the Test page to get one.")
+                rec.lines = changes + _lines(picks)
+                out.append(rec)
+                continue
             cur_uids = {cu.uid for _, cu in measured}
             proposed: list[UnitResult] = []
             # worst first, so the best replacement goes where it helps most
@@ -217,14 +233,15 @@ def headline(a: Analysis) -> list[str]:
         return ["No server was reliable enough to rank in this test. The reasons are listed under Not ranked."]
     best = a.ranked[0]
     tied = [u for u in a.ranked if u.tied_best and u is not best]
-    lines.append(f"Fastest server: {best.label}, with a score of {fmt_ms(best.score)} ms per lookup.")
+    lines.append(f"The fastest server is {best.label}, with a score of {fmt_ms(best.score)} ms per lookup.")
     if tied:
-        names = ", ".join(u.label for u in tied[:5]) + (f", and {len(tied) - 5} more" if len(tied) > 5 else "")
-        lines.append(f"Tied with it, within the 95% range: {names}.")
+        shown = [u.label for u in tied[:5]] + ([f"{len(tied) - 5} more"] if len(tied) > 5 else [])
+        names = shown[0] if len(shown) == 1 else ", ".join(shown[:-1]) + (", and " if len(shown) > 2 else " and ") + shown[-1]
+        lines.append(f"{names} {'was' if len(tied) == 1 else 'were'} tied with it, because their 95% ranges overlap.")
     bad = [u for u in a.units if not u.eligible and u.why_not and u.disabled_kind != "not-offered"]
     if bad:
-        lines.append(f"Not recommended: {len(bad)} server{'s' if len(bad) != 1 else ''} failed the reliability "
-                     "checks. The reasons are listed under Not ranked.")
+        lines.append(f"{count(len(bad), 'server')} failed the reliability checks and {'is' if len(bad) == 1 else 'are'} "
+                     "not recommended. The reasons are listed under Not ranked.")
     return lines
 
 
@@ -302,9 +319,9 @@ def _race_device(a: Analysis, d: dict, cands: list[UnitResult], rec: DeviceRec) 
             rec.lines.append(f"Keep {lab(m)}. It answered first for {w} of domains, and without it lookups take "
                              f"{fmt_ms(dd.diff)} ms longer (95% range {fmt_ms(dd.lo)} to {fmt_ms(dd.hi)} ms).")
         else:
-            how = "only slightly longer" if dd.lo > 0 else "no measurably longer"
+            how = "are only slightly slower" if dd.lo > 0 else "are not measurably slower"
             rec.lines.append(f"Keep {lab(m)} as a backup. It answered first for {w} of domains, and without it "
-                             f"lookups take {how} ({fmt_ms(dd.diff)} ms, 95% range {fmt_ms(dd.lo)} to {fmt_ms(dd.hi)} ms). "
+                             f"lookups {how} ({fmt_ms(dd.diff)} ms, 95% range {fmt_ms(dd.lo)} to {fmt_ms(dd.hi)} ms). "
                              "It keeps DNS working if another DNS provider fails.")
     # ---- swaps, greedy, one at a time
     current = list(S)

@@ -23,6 +23,7 @@ from typing import Any
 
 from . import __version__, analyze, paths, report
 from .config import Config
+from .stats import count
 
 DECIDING_PROFILES = ("standard", "thorough")
 
@@ -121,7 +122,7 @@ def compare(summaries: list[dict[str, Any]]) -> dict[str, Any]:
              "provider_shown": ((s.get("network") or {}).get("provider") or {}).get("shown", ""),
              "warm": bool((s.get("previous_on_network") or {}).get("warm")),
              "gap_minutes": (s.get("previous_on_network") or {}).get("gap_minutes"),
-             "counted": not not_counted_why(s),
+             "counted": not not_counted_why(s), "why": not_counted_why(s),
              "imported": bool(s.get("imported"))} for s in summaries]
     rows: dict[str, dict[str, Any]] = {}
     for i, s in enumerate(summaries):
@@ -134,15 +135,31 @@ def compare(summaries: list[dict[str, Any]]) -> dict[str, Any]:
                                "why_not": u.get("why_not", "")}
     ordered = sorted(rows.values(), key=lambda r: (
         -sum(1 for c in r["cells"] if c and c["eligible"]),
-        _mean([c["score"] for c in r["cells"] if c and c["score"] is not None]) or 1e9))
+        _mean_or([c["score"] for c in r["cells"] if c and c["score"] is not None], 1e9)))
     ids = {r["network_id"] for r in runs if r["network_id"]}
+    # one name per network (by id, or by name for tests without one), the latest name when it was renamed;
+    # two networks with one name are told apart by their internet provider, or by a number
+    latest: dict[str, dict[str, Any]] = {}
+    for r in sorted(runs, key=lambda r: r["started"] or 0):
+        latest[r["network_id"] or "name:" + r["network"]] = r
+    names = [r["network"] for r in latest.values()]
+    networks = []
+    for i, r in enumerate(latest.values()):
+        dup = names.count(r["network"]) > 1
+        networks.append(r["network"] + (f" ({r['provider'] or i + 1})" if dup else ""))
     return {"runs": runs, "rows": ordered, "same_network": len(ids) == 1 and all(r["network_id"] for r in runs),
-            "networks": sorted({r["network"] for r in runs}), "providers": sorted({r["provider"] for r in runs} - {""}),
+            "networks": sorted(networks), "providers": sorted({r["provider"] for r in runs} - {""}),
             "provider_numbers": sorted({r["provider_shown"] for r in runs} - {""})}
 
 
 def _mean(xs: list[float]) -> float | None:
     return sum(xs) / len(xs) if xs else None
+
+
+def _mean_or(xs: list[float], none: float) -> float:
+    """The mean, or `none` when there is nothing to average (a mean of 0.0 stays 0.0)."""
+    m = _mean(xs)
+    return none if m is None else m
 
 
 def _cell(s: dict[str, Any], uid: str) -> dict[str, Any] | None:
@@ -155,7 +172,8 @@ def _cell(s: dict[str, Any], uid: str) -> dict[str, Any] | None:
 
 def _baseline(s: dict[str, Any]) -> dict[str, Any] | None:
     """This network's own DNS in one test (the router, usually): the line every resolver is compared with."""
-    base = [u for u in s.get("units", []) if (u.get("baseline") or u.get("kind") == "network") and u.get("score") is not None]
+    base = [u for u in s.get("units", []) if (u.get("baseline") or u.get("kind") == "network") and u.get("score") is not None
+            and u.get("eligible", True)]
     return min(base, key=lambda u: u["score"]) if base else None
 
 
@@ -197,23 +215,32 @@ def _device_decisions(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
             by_dev[d["device_id"]].append((s, d))
             names[d["device_id"]] = d.get("name", d["device_id"])
     for did, pairs in by_dev.items():
+        # The servers the device uses now, as entered for its latest test. With them, the question is keep or
+        # change, so only the tests that asked it count (tests from before they were entered asked another one).
+        entered = [c for c in (pairs[-1][1].get("current") or []) if c and c[0]]
+        if entered:
+            pairs = [(s, d) for s, d in pairs if d.get("current")]
         n = len(pairs)
-        need = max(1, math.ceil(0.75 * n))
+        # the network's rule: 3 of every 4 tests, and at least 3 (a recommendation needs 4 tests)
+        need = max(3, math.ceil(0.75 * max(4, n)))
         peak = sum(1 for s, _ in pairs if s.get("time_of_day") == "peak")
         off = sum(1 for s, _ in pairs if s.get("time_of_day") == "off-peak")
         ready = peak >= 2 and off >= 2 and len({_day(s.get("started")) for s, _ in pairs}) >= 2
-        current = [c[1] for c in (pairs[-1][1].get("current") or []) if c[1]]
+        current = [c[1] for c in entered if len(c) > 1 and c[1]]
         actions = [_action(d) for _, d in pairs]
         changes = actions.count("change")
         counts: dict[tuple[str, ...], int] = defaultdict(int)
         for (_, d), act in zip(pairs, actions, strict=True):
             # with current servers, the suggestion of the tests that said to change them
-            if d.get("picks") and (not current or act == "change"):
+            if d.get("picks") and (not entered or act == "change"):
                 counts[tuple(d["picks"])] += 1
         if not counts and not current:
+            verdict = ("The servers this device uses now were not in these tests, so there is no keep or change "
+                       "answer yet." if entered else
+                       "No server this device can use was reliable enough to rank in these tests.")
             out.append({"device_id": did, "name": names[did], "picks": [], "labels": [], "won": 0, "runs": n,
-                        "need": need, "changes": 0, "deltas": [], "keep": False, "current": [], "outcome": "none",
-                        "verdict": "No server this device can use was reliable enough to rank in these tests."})
+                        "need": need, "changes": 0, "deltas": [], "keep": False, "current": [],
+                        "current_labels": [], "outcome": "none", "verdict": verdict})
             continue
         best = max(counts.items(), key=lambda kv: (kv[1], -len(kv[0])))[0] if counts else tuple(current)
         primary = best[0]
@@ -238,30 +265,30 @@ def _device_decisions(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
         names_of = " and ".join(labels.get(u, u) for u in best)
         if not ready:
             outcome = "wait"
-            so_far = (f"Changes were suggested in {changes} of {n} tests so far." if current
-                      else f"Picked most often so far: {names_of}, in {counts.get(best, 0)} of {n} tests.")
+            so_far = (f"A change was suggested in {changes} of {count(n, 'test')} so far." if entered
+                      else f"So far the tests picked {names_of} most often, in {counts.get(best, 0)} of {count(n, 'test')}.")
             verdict = "No recommendation yet. " + so_far
-        elif current:
+        elif entered:
             if changes >= need:
                 outcome = "change"
-                verdict = f"Change to {names_of}. A change was suggested in {changes} of {n} tests."
+                verdict = f"Change to {names_of}. A change was suggested in {changes} of {count(n, 'test')}."
             else:
                 outcome = "keep"
-                verdict = (f"Keep the servers it uses now. A change was suggested in {changes} of {n} tests, and a "
+                verdict = (f"Keep the servers it uses now. A change was suggested in {changes} of {count(n, 'test')}, and a "
                            f"recommendation needs {need}.")
         elif won >= need:
             outcome = "use"
             verdict = (f"Use {names_of}. It was" if len(best) == 1 else f"Use {names_of}, in that order. The first was") \
-                + f" tied with the fastest in {won} of {n} tests."
+                + f" tied with the fastest in {won} of {count(n, 'test')}."
         else:
             outcome = "keep"
-            verdict = ("No servers were tied with the fastest in 3 of every 4 tests, so no change is recommended. "
-                       "Keep the DNS servers this device uses now.")
+            verdict = ("No server was tied with the fastest in 3 of every 4 tests, so none is recommended. Enter "
+                       "the servers this device uses now in Settings > Devices to get a keep or change answer.")
         out.append({"device_id": did, "name": names[did], "picks": list(best), "labels": [labels.get(u, u) for u in best],
                     "won": won, "runs": n, "need": need, "changes": changes, "deltas": deltas,
                     "delta_mean": round(sum(deltas) / len(deltas), 1) if deltas else None,
                     "delta_lo": min(deltas) if deltas else None, "delta_hi": max(deltas) if deltas else None,
-                    "keep": outcome == "keep" and bool(current), "current": current,
+                    "keep": outcome == "keep" and bool(entered), "current": current,
                     "current_labels": [labels.get(u, u) for u in current], "outcome": outcome, "verdict": verdict})
     return out
 
@@ -281,12 +308,20 @@ def evidence(dec: dict[str, Any] | None, uid: str) -> dict[str, Any]:
     need = max(3, math.ceil(0.75 * max(4, n)))
     rec = bool(dec.get("ready")) and uid in (dec.get("picks") or [])
     if rec:
-        note = f"Recommended. It was tied with the fastest in {tied} of {n} tests and ranked in all of them."
+        note = f"Recommended. It was tied with the fastest in {tied} of {count(n, 'test')} and ranked in all of them."
     elif dec.get("ready"):
-        note = (f"Not recommended. It was tied with the fastest in {tied} of {n} tests. A recommendation needs "
-                f"{need} of {n}, with the server ranked in every test.")
+        note = f"Not recommended. It was tied with the fastest in {tied} of {count(n, 'test')}. "
+        missing, unranked = n - int(t["runs"] if t else 0), int(t["runs"] - t["eligible"]) if t else 0
+        if tied < need:
+            note += f"A recommendation needs {need} of {n}, with the server ranked in every test."
+        elif missing:
+            note += f"It was not in {missing} of the {count(n, 'test')}, and a recommendation needs it in every test."
+        else:
+            note += (f"It was not ranked in {unranked} of the {count(n, 'test')}, and a recommendation needs it "
+                     "ranked in every test.")
     else:
-        note = f"Tied with the fastest in {tied} of {n} tests so far. " + str(dec.get("next", ""))
+        note = (f"Tied with the fastest in {tied} of {count(n, 'test')} so far. A recommendation needs at least 4 tests. "
+                + str(dec.get("next", "")))
     return {"tied": tied, "runs": n, "total": max(4, n), "note": note, "recommended": rec}
 
 
@@ -363,7 +398,7 @@ def decision(summaries: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     t["scores"].append(u["score"])
         need_tied = max(1, math.ceil(0.75 * n))
         picks = sorted((t for t in tally.values() if t["runs"] == n and t["eligible"] == n and t["tied"] >= need_tied),
-                       key=lambda t: _mean(t["scores"]) or 1e9)
+                       key=lambda t: _mean_or(t["scores"], 1e9))
         for t in tally.values():
             t["mean_score"] = _mean(t["scores"])
             del t["scores"]
@@ -371,13 +406,16 @@ def decision(summaries: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if not ready:
             verdict = "No recommendation yet. Tests still needed: " + ", ".join(need) + "."
         elif picks:
-            verdict = ("Fastest servers across these tests: " + ", ".join(p["label"] for p in picks[:3])
-                       + ". Each was tied with the fastest in at least 3 of every 4 tests.")
+            names = [p["label"] for p in picks[:3]]
+            listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + (", and " if len(names) > 2 else " and ") + names[-1]
+            verdict = (f"The fastest {'server' if len(names) == 1 else 'servers'} across these tests "
+                       f"{'is' if len(names) == 1 else 'are'} {listed}. "
+                       + ("It was" if len(names) == 1 else "Each was") + " tied with the fastest in at least 3 of every 4 tests.")
         else:
             verdict = ("No server was tied with the fastest in 3 of every 4 tests, so no change is recommended. Keep "
                        "the DNS servers you use now.")
         runs_sorted = sorted(runs, key=lambda s: s.get("started") or 0)
-        top = [t["uid"] for t in sorted(tally.values(), key=lambda t: (-t["tied"], t["mean_score"] or 1e9))[:12]]
+        top = [t["uid"] for t in sorted(tally.values(), key=lambda t: (-t["tied"], 1e9 if t["mean_score"] is None else t["mean_score"]))[:12]]
         grid = [{"uid": uid, "label": tally[uid]["label"], "cells": [_cell(s, uid) for s in runs_sorted]} for uid in top]
         warm = [s["run_id"] for s in runs_sorted if (s.get("previous_on_network") or {}).get("warm")]
         providers = sorted({(s.get("network") or {}).get("provider", {}).get("label", "") for s in runs_sorted} - {""})
@@ -394,7 +432,7 @@ def decision(summaries: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     "not_counted": dict(not_counted.get(nid, {})),
                     # Shown as "how often each resolver was tied with the best", so most often first, then the
                     # lower mean score. The window shows the first 12.
-                    "tally": sorted(tally.values(), key=lambda t: (-t["tied"], t["mean_score"] or 1e9))})
+                    "tally": sorted(tally.values(), key=lambda t: (-t["tied"], 1e9 if t["mean_score"] is None else t["mean_score"]))})
         for t in out[-1]["tally"]:
             t["evidence"] = evidence(out[-1], t["uid"])
     return out

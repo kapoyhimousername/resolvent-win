@@ -172,4 +172,56 @@ def test_verdict_names_its_count_correctly():
     runs = [_run(0, True, [_dev(["a", "b"], "use")]), _run(1, True, [_dev(["c"], "use")]),
             _run(2, True, [_dev(["a", "b"], "use")])]
     wait = decide._device_decisions(runs)[0]
-    assert wait["outcome"] == "wait" and "A and B, in 2 of 3 tests" in wait["verdict"], wait
+    assert wait["outcome"] == "wait" and "A and B most often, in 2 of 3 tests" in wait["verdict"], wait
+
+
+def test_review_device_need_is_the_network_rule_and_only_tests_with_current_servers_count():
+    # 2 tests: the card shows "3 of 4 needed"-style counts, never "2 of 2 needed"
+    d = decide._device_decisions([_run(i, i % 2 == 0, [_dev(["a"], "use")]) for i in range(2)])[0]
+    assert d["need"] == 3, d
+    # 4 old tests without current servers, then 1 with: keep or change is judged on that 1 test only
+    runs = [_run(i, i % 2 == 0, [_dev(["a"], "use")]) for i in range(4)] + [_run(4, True, [_dev(["a"], "keep", ["c"])])]
+    d = decide._device_decisions(runs)[0]
+    assert d["runs"] == 1 and d["outcome"] == "wait" and "in 0 of 1 test so far" in d["verdict"], d
+
+
+def test_review_evidence_names_the_failed_condition():
+    dec = {"ready": True, "runs": 4, "picks": [], "tally": [{"uid": "x", "tied": 4, "runs": 4, "eligible": 3}]}
+    assert "not ranked in 1 of the 4 tests" in decide.evidence(dec, "x")["note"]
+    dec["tally"][0].update(runs=3, eligible=3, tied=3)
+    assert "not in 1 of the 4 tests" in decide.evidence(dec, "x")["note"]
+
+
+def test_review_compare_counts_networks_by_id():
+    def s(i, nid, name):
+        return {"run_id": f"r{i}", "started": i, "network": {"id": nid, "name": name}, "units": []}
+    r = decide.compare([s(1, "a", "Home"), s(2, "b", "Home")])
+    assert not r["same_network"] and len(r["networks"]) == 2, r["networks"]
+    r = decide.compare([s(1, "a", "Old name"), s(2, "a", "New name")])
+    assert r["same_network"] and r["networks"] == ["New name"], r
+
+
+def test_review_notes_read_as_sentences():
+    from resolvent.report import cache_note, excluded_note
+    note = excluded_note({"local": {"ping_samples": 50, "ping_usual_ms": 2.0, "spikes": 10, "spike_windows": [[0, 12]]},
+                          "disturbed": [[0, 1, "Resolvent was paused for 900 ms because the PC was busy or asleep"],
+                                        [5, 6, "most servers failed at once, which points to a network problem"]]})
+    assert "1 router delay was excluded" in note and ";" not in note and "at 1 moment when the PC" in note, note
+    assert "too small to correct" in cache_note({"operator": "Quad9", "effect_ms": 0.6, "ci": [0.2, 1.0], "adjusted": False})
+    assert "margin of error" in cache_note({"operator": "Quad9", "effect_ms": 0.6, "ci": [-0.2, 1.0], "adjusted": False})
+
+
+def test_review_current_servers_not_in_the_test_give_no_keep_answer():
+    from types import SimpleNamespace as NS
+
+    from resolvent import recommend
+    u = recommend.UnitResult.__new__(recommend.UnitResult)
+    u.__dict__.update(uid="cf@1.1.1.1/udp", resolver_id="cf", ip="1.1.1.1", protocol="udp", kind="public", filtering="none",
+                      operator="Cloudflare", label="Cloudflare 1.1.1.1 (UDP)", host="", score=10.0, score_ci=(9.0, 11.0),
+                      everyday=10.0, tied_best=True, eligible=True, popular=[10.0] * 20)
+    a = NS(ranked=[u], units=[u])
+    dev = NS(id="pc", name="PC", protocols=["udp"], slots=1, min_operators=1, current=["q@9.9.9.9/udp"],
+             filtering=["none"], selection="failover")
+    rec = recommend.for_devices(a, [dev])[0]
+    assert rec.action == "none" and "were not in this test" in rec.verdict, rec.verdict
+    assert any(line.startswith("9.9.9.9 (UDP) was not in this test") for line in rec.lines), rec.lines

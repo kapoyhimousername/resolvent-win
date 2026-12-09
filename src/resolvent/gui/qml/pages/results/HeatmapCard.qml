@@ -27,7 +27,7 @@ Card {
     visible: rows.length > 0 && cols.length > 1
     Heading { eyebrow: "By domain"; title: "Lookup time by domain"
               helpTitle: "How do I read this grid?"
-              helpBody: "Each cell is the median lookup time of one domain on one server, in milliseconds. Darker cells are slower than the fastest server for that domain. A domain that is slow on one server only points to that server. The columns are the 5 fastest servers and Automatic DNS (Auto)." }
+              helpBody: "Each cell is the median lookup time of one domain on one server, in milliseconds. Stronger color means slower than the fastest of these servers for that domain. A domain that is slow on only one server points to a problem with that server. The columns are the 5 fastest servers and Automatic DNS (Auto)." }
     Row {
         Layout.fillWidth: true
         spacing: 2
@@ -74,5 +74,5 @@ Card {
               tip: "Domains asked of the most servers are listed first"; onClicked: hm.showNames += 50 }
         Btn { visible: hm.showNames > 25; text: "Show first 25 only"; onClicked: hm.showNames = 25 }
     }
-    Para { small: true; text: hm.rows.length + " domains in this test. Each cell shows milliseconds." }
+    Para { small: true; text: theme.count(hm.rows.length, "domain") + " in this test. Each cell shows milliseconds." }
 }

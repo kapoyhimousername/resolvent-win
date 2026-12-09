@@ -11,7 +11,7 @@ Card {
     visible: !!s && s.devices.length > 0
     Heading { eyebrow: "Devices"; title: "Servers for each device"
               helpTitle: "Should I change my DNS settings after one test?"
-              helpBody: "Not yet. One test can be affected by a brief slowdown, so make a change only when Decide recommends it, after 4 Standard or Thorough tests on this network.\n\nEach device gets only servers it can use: the protocols it supports, how many servers it takes, and the filtering allowed. Devices and their current servers are set in Settings > Devices." }
+              helpBody: "Not yet. One test can be affected by a brief slowdown, so make a change only after a recommendation, which needs 4 Standard or Thorough tests on this network: 2 at peak hours and 2 off-peak, on at least 2 different days.\n\nEach device gets only servers it can use: the protocols it supports, how many servers it takes, and the filtering allowed. Devices and their current servers are set in Settings > Devices." }
     Repeater {
         model: dvc.s ? dvc.s.devices : []
         delegate: ColumnLayout {
