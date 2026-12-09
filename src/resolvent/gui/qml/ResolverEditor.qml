@@ -26,7 +26,13 @@ Popup {
     padding: 20
     closePolicy: Popup.CloseOnEscape
     Overlay.modal: Rectangle { color: theme.c.scrim }
-    background: Rectangle { radius: 8; color: theme.c.solid; border.color: theme.c.stroke2 }
+    background: DialogSurface { radius: 12 }
+    // opens with the scrim fading and the dialog fading in from 97%; closes with a short fade
+    enter: Transition {
+        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: motion.slow; easing.type: Easing.BezierSpline; easing.bezierCurve: motion.decel }
+        NumberAnimation { property: "scale"; from: motion.on ? 0.97 : 1; to: 1; duration: motion.slow; easing.type: Easing.BezierSpline; easing.bezierCurve: motion.decel }
+    }
+    exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: motion.fast } }
 
     readonly property var protoNames: ({udp: "UDP", tcp: "TCP", dot: "DoT", doh: "DoH", doh3: "DoH3", doq: "DoQ"})
     readonly property var examples: [

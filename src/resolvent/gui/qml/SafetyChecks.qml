@@ -73,13 +73,18 @@ Item {
         padding: 20
         closePolicy: Popup.CloseOnEscape
         Overlay.modal: Rectangle { color: theme.c.scrim }
-        background: Rectangle {
-            radius: 8
-            color: theme.c.solid
-            border.color: sc.cur.red ? theme.c.redLine : theme.c.stroke2
-            border.width: sc.cur.red ? 2 : 1
-            Rectangle { visible: sc.cur.red; anchors.fill: parent; radius: 8; color: theme.c.redBg }
+        background: DialogSurface {
+            radius: 12
+            Rectangle { visible: sc.cur.red; anchors.fill: parent; radius: 12; color: theme.c.redBg
+                        border.width: 2; border.color: theme.c.redLine }
         }
+        // opens with the scrim fading and the dialog fading in from 97%; closes with a short fade
+        enter: Transition {
+            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: motion.slow; easing.type: Easing.BezierSpline; easing.bezierCurve: motion.decel }
+            NumberAnimation { property: "scale"; from: motion.on ? 0.97 : 1; to: 1; duration: motion.slow; easing.type: Easing.BezierSpline; easing.bezierCurve: motion.decel }
+        }
+        exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: motion.fast } }
+
         contentItem: ColumnLayout {
           objectName: "safetyDialog"     // for the UI test: the dialog's own buttons, not the page's behind it
           spacing: 12

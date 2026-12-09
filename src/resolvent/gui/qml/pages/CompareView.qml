@@ -98,7 +98,7 @@ Item { visible: cv.runs.length < 2; Layout.fillWidth: true; Layout.preferredHeig
                         title: cv.label(modelData)
                         sub: (modelData.network && modelData.network.name ? modelData.network.name : "Imported from 1.2.0")
                              + (modelData.profile_title || modelData.profile ? ", " + (modelData.profile_title || modelData.profile) : "")
-                             + (modelData.warm ? ", warm cache" : "")
+                             + (modelData.warm ? ", router cache may be warm" : "")
                         on: cv.picked.indexOf(modelData.run_id) >= 0
                         tip: modelData.headline || ""
                         onFlip: cv.toggle(modelData.run_id)
@@ -136,7 +136,10 @@ Item { visible: cv.runs.length < 2; Layout.fillWidth: true; Layout.preferredHeig
         Card {
             visible: !!cv.result && cv.result.runs.length >= 2
             Layout.fillWidth: true
-            Heading { eyebrow: "Trend"; title: "Scores across tests"
+            level: 3                    // the comparison itself is this view's feature card
+            revealKey: cv.result ? cv.result.runs.map(function (r) { return r.run_id }).join(",") : undefined
+            order: 0
+            Heading { level: 3; eyebrow: "Trend"; title: "Scores across tests"
                       helpTitle: "How do I read this chart?"
                       helpBody: "The 4 servers ranked highest across the selected tests, and Automatic DNS, with the oldest test on the left. A line that stays low in every test is a dependable choice. A line that jumps points to a brief slowdown or a busy time of day." }
             LineChart {

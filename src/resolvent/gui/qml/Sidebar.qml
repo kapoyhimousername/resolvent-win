@@ -55,13 +55,28 @@ Item {
                   current: side.page === "settings"; onClicked: side.navigate("settings") }
         NavItem { id: navAbout; text: "About"; glyph: "\uE946"; compact: side.compact; Layout.fillWidth: true
                   current: side.page === "about"; onClicked: side.navigate("about") }
-        Item { Layout.fillHeight: true }
+        // The free space above the version, with a faint scope at its bottom that sweeps while a test runs,
+        // like the running gauge. The scope uses only spare room: it hides when the space is too short.
+        Item {
+            Layout.fillHeight: true
+            Layout.fillWidth: true
+            Radar {
+                visible: !side.compact && parent.height >= 108
+                width: 96; height: 96
+                anchors { left: parent.left; leftMargin: 8; bottom: parent.bottom; bottomMargin: 6 }
+                rings: 4; spokes: 8; strength: 0.55
+                sweep: !!side.app && side.app.running
+            }
+        }
         ColumnLayout {
             visible: !side.compact
             spacing: 2
             Layout.leftMargin: 10
-            Text { text: "Version " + backend.identity().version; color: theme.c.tx3; font.pixelSize: Math.round(12 * theme.text) }
-            Text { text: "by " + backend.identity().publisher; color: theme.c.tx3; font.pixelSize: Math.round(12 * theme.text) }
+            Layout.fillWidth: true
+            Text { text: "Version " + backend.identity().version; color: theme.c.tx3; font.pixelSize: Math.round(12 * theme.text)
+                   Layout.fillWidth: true; wrapMode: Text.Wrap }
+            Text { text: "by " + backend.identity().publisher; color: theme.c.tx3; font.pixelSize: Math.round(12 * theme.text)
+                   Layout.fillWidth: true; wrapMode: Text.Wrap }
         }
     }
     property var app: null

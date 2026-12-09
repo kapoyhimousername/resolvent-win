@@ -250,7 +250,9 @@ class Engine:
                  "names": x.names + x.added,
                  "source": "changed" if x.id in dsets and x.id in usets else "yours" if x.id in usets else "built in"}
                 for x in cfg.domain_sets.values()]
-        specs = [{"spec": f"{r.id}@{ip}/{e.protocol}", "label": f"{r.name}, {ip}, {plan.PROTO_LABEL[e.protocol]}",
+        # labelled the way results name servers ("Quad9 9.9.9.9 (DoT)"), with Automatic DNS by that name
+        specs = [{"spec": f"{r.id}@{ip}/{e.protocol}",
+                  "label": plan.unit_label("Automatic DNS" if r.kind == "network" else r.name, e.protocol, ip, e.effective_port()),
                   "protocol": e.protocol}
                  for r in cfg.resolvers + cfg.hidden for e in r.endpoints for ip in e.ips]
         dead: dict[str, dict[str, Any]] = {}

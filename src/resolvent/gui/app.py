@@ -7,6 +7,7 @@ The taskbar ID is set before any window exists, so the taskbar shows Resolvent's
 
 from __future__ import annotations
 
+import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -295,8 +296,13 @@ def _set_style() -> None:
     parts, and the few built-in ones (tooltips, scroll bars) take their colors from the theme."""
     from PySide6.QtQuickControls2 import QQuickStyle
 
-    if QQuickStyle.name() != "Basic":
-        QQuickStyle.setStyle("Basic")
+    # ResolventStyle (qml/ResolventStyle) is the Basic style with a rounded, animated tooltip. Every QML
+    # engine finds it through QML_IMPORT_PATH, the layout check's own scenes included.
+    paths = [p for p in os.environ.get("QML_IMPORT_PATH", "").split(os.pathsep) if p]
+    if str(QML_DIR) not in paths:
+        os.environ["QML_IMPORT_PATH"] = os.pathsep.join([str(QML_DIR), *paths])
+    if QQuickStyle.name() != "ResolventStyle":
+        QQuickStyle.setStyle("ResolventStyle")
 
 
 def run_gui(argv: Sequence[str] | None = None) -> int:

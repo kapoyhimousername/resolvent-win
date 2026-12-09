@@ -52,8 +52,15 @@ ScrollView {
         x: (pg.availableWidth - width) / 2
         spacing: 16
         Item { Layout.preferredHeight: 8 }
-        Text { text: "Settings"; color: theme.c.tx; font.pixelSize: Math.round(24 * theme.text); font.weight: Font.DemiBold
-               Layout.fillWidth: true; wrapMode: Text.Wrap }
+        // the page header: the title over a faint constellation strip (the resolvers and networks it sets up)
+        Item {
+            Layout.fillWidth: true
+            implicitHeight: settingsTitle.implicitHeight + 12
+            DecoField { anchors.fill: parent; anchors.leftMargin: parent.width * 0.35; centerX: width * 0.6; centerY: height * 0.5
+                        fade: Math.max(width * 0.55, 60); nodes: 16; seed: 3; strength: 1.3 }
+            Text { id: settingsTitle; text: "Settings"; color: theme.c.tx; font.pixelSize: Math.round(26 * theme.text); font.weight: Font.Bold
+                   width: parent.width; wrapMode: Text.Wrap; anchors.verticalCenter: parent.verticalCenter }
+        }
         Seg { items: pg.sections; current: pg.section; onPicked: function (id) { pg.section = id } }
         Rectangle {
             visible: pg.error !== "" || pg.note !== ""

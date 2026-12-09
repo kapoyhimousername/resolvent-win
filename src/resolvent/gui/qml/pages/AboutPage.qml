@@ -46,18 +46,21 @@ ScrollView {
                       helpTitle: "What should a problem report include?"
                       helpBody: "Include the test folder, so the result can be checked. To find it, open Results, select the test, and choose Open test folder." }
             GridLayout {
-                // On a narrow window each label sits above its button.
+                id: contact
+                // Labels beside their buttons when both fit the card, otherwise each label above its button.
+                readonly property real need: Math.max(l1.implicitWidth, l2.implicitWidth, l3.implicitWidth, l4.implicitWidth)
+                                             + Math.max(b1.implicitWidth, b2.implicitWidth, b4.implicitWidth) + columnSpacing
                 Layout.fillWidth: true
-                columns: pg.availableWidth < 520 * theme.text ? 1 : 2
+                columns: width >= need ? 2 : 1
                 columnSpacing: 16; rowSpacing: 8
-                Text { text: "Email"; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text) }
-                Btn { text: pg.me.email; glyph: "\uE715"; tip: "Opens a new message in your mail app"; onClicked: backend.openUrl("mailto:" + pg.me.email) }
-                Text { text: "Facebook"; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text) }
-                Btn { text: "Facebook profile"; glyph: "\uE8A7"; tip: pg.me.facebook; onClicked: backend.openUrl(pg.me.facebook) }
-                Text { text: "Discord"; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text) }
+                Text { id: l1; text: "Email"; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text) }
+                Btn { id: b1; text: pg.me.email; glyph: "\uE715"; tip: "Opens a new message in your mail app"; onClicked: backend.openUrl("mailto:" + pg.me.email) }
+                Text { id: l2; text: "Facebook"; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text) }
+                Btn { id: b2; text: "Facebook profile"; glyph: "\uE8A7"; tip: pg.me.facebook; onClicked: backend.openUrl(pg.me.facebook) }
+                Text { id: l3; text: "Discord"; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text) }
                 Text { text: pg.me.discord; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold }
-                Text { text: "Source code and manual"; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text) }
-                Btn { text: "Resolvent on GitHub"; glyph: "\uE8A7"; tip: pg.me.repo; onClicked: backend.openUrl(pg.me.repo) }
+                Text { id: l4; text: "Source code and manual"; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text) }
+                Btn { id: b4; text: "Resolvent on GitHub"; glyph: "\uE8A7"; tip: pg.me.repo; onClicked: backend.openUrl(pg.me.repo) }
             }
         }
         Item { Layout.preferredHeight: 16 }

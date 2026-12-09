@@ -37,11 +37,34 @@ Card {
                 spacing: 0
                 Layout.fillWidth: pc.width < 640 * theme.text
                 Layout.preferredWidth: pc.width < 640 * theme.text ? -1 : Math.min(320 * theme.text, pc.width * 0.38)
-                Text { text: pc.protoNames[modelData.p]; color: theme.c.tx; font.pixelSize: Math.round(12 * theme.text); font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                RowLayout {             // the protocol as a badge: encrypted ones filled, with a lock
+                    spacing: 6
+                    Rectangle {
+                        readonly property bool enc: ["dot", "doh", "doh3", "doq"].indexOf(modelData.p) >= 0
+                        Layout.preferredHeight: Math.ceil(20 * theme.text)
+                        Layout.preferredWidth: badgeRow.implicitWidth + 12
+                        radius: 5
+                        color: enc ? theme.c.cyBg : "transparent"
+                        border.width: 1; border.color: enc ? Qt.alpha(theme.c.cy, 0.5) : theme.c.stroke2
+                        Row {
+                            id: badgeRow
+                            anchors.centerIn: parent
+                            spacing: 4
+                            Glyph { visible: parent.parent.enc; code: "\uE72E"; size: 10; color: theme.c.cy; anchors.verticalCenter: parent.verticalCenter }
+                            Text { text: pc.protoNames[modelData.p]; color: parent.parent.enc ? theme.c.cy : theme.c.tx2
+                                   font.pixelSize: Math.round(11 * theme.text); font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+                        }
+                    }
+                }
                 Clip { text: modelData.u.label; color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text); Layout.fillWidth: true }
             }
             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 8; radius: 4; color: theme.c.track
-                        Rectangle { height: parent.height; radius: 4; color: modelData.u.tied_best ? theme.c.acc : theme.c.tx3; width: parent.width * modelData.u.score / pc.max } }
+                        Rectangle { height: parent.height; radius: 4; width: parent.width * modelData.u.score / pc.max
+                                    gradient: Gradient {
+                                        orientation: Gradient.Horizontal
+                                        GradientStop { position: 0; color: modelData.u.tied_best ? theme.c.acc : theme.c.tx3 }
+                                        GradientStop { position: 1; color: modelData.u.tied_best ? theme.c.cy : theme.c.tx3 }
+                                    } } }
             Text { text: modelData.u.score.toFixed(1) + " ms"; color: theme.c.tx; font.pixelSize: Math.round(12 * theme.text)
                    Layout.preferredWidth: Math.max(Math.ceil(72 * theme.text), implicitWidth); horizontalAlignment: Text.AlignRight }
         }

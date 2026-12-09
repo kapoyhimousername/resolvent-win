@@ -74,7 +74,7 @@ Card {
                 format: function (v) { return Math.round(v).toString() }
                 color: hc.delta < 0 ? theme.c.grn : theme.c.amb
                 font.pixelSize: Math.round(44 * (1 + (theme.text - 1) * 0.5)); font.weight: Font.DemiBold
-                font.family: Qt.platform.os === "windows" ? "Segoe UI Variable Display" : font.family
+                font.family: Qt.platform.os === "windows" ? "Segoe UI Variable Display" : Qt.application.font.family
             }
             Text {
                 width: Math.min(implicitWidth, parent.width)

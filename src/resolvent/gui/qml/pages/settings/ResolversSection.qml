@@ -31,7 +31,7 @@ ColumnLayout {
             columnSpacing: 8; rowSpacing: 8
             TextField {
                 Layout.fillWidth: true
-                placeholderText: "Search by name or DNS provider"
+                placeholderText: "Search resolvers"
                 font.pixelSize: Math.round(13 * theme.text); color: theme.c.tx; placeholderTextColor: theme.c.tx3
                 selectByMouse: true
                 Accessible.name: "Search resolvers"
