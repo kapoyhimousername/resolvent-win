@@ -141,6 +141,8 @@ def for_devices(a: Analysis, devices: list[Device]) -> list[DeviceRec]:
         protos = set(d["protocols"])
         cands = [u for u in a.ranked if u.protocol in protos and u.kind in ("public", "isp") and u.filtering in allowed]
         rec = DeviceRec(d["id"], d["name"], "")
+        # saved even when nothing could be recommended, so later decisions still know what the device uses
+        rec.current = [(spec, _match(spec, a.units)) for spec in d.get("current", [])]
         if not cands:
             tested = {u.protocol for u in a.units}
             if not protos & tested:
@@ -297,7 +299,7 @@ def _race_device(a: Analysis, d: dict, cands: list[UnitResult], rec: DeviceRec) 
     if not S or not race.covers(S):
         rec.verdict = ("The servers it uses now were not tested well enough to estimate how they perform when asked "
                        "at the same time.")
-        rec.lines += [f"{m} was not in this test." for m in missing]
+        rec.lines += [f"{_spec_label(m)} was not in this test." for m in missing]
         return
     base = race.stats(S)
     info["current"] = base.to_dict()

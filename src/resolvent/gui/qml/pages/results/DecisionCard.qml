@@ -15,7 +15,10 @@ Rectangle {
     readonly property bool change: !!d && (d.outcome === "change" || d.outcome === "use")
     // the count behind the verdict: with current servers, the tests that suggested a change, otherwise the
     // tests in which the first pick was tied with the fastest
-    readonly property bool byChanges: !!d && d.current.length > 0
+    // keep or change: the device has current servers entered (older summaries: measured ones)
+    readonly property bool byChanges: !!d && (d.entered !== undefined ? !!d.entered : d.current.length > 0)
+    // the dots count toward at least 4 tests, as a recommendation needs (decide.evidence does the same)
+    readonly property int total: !d ? 0 : Math.max(4, d.runs)
     readonly property int count: !d ? 0 : byChanges ? (d.changes || 0) : d.won
     // the first pick uses DoT, DoH, DoH3 or DoQ (its uid ends with "/protocol")
     readonly property bool encrypted: !!d && d.picks.length > 0 && ["dot", "doh", "doh3", "doq"].indexOf(String(d.picks[0]).split("/").pop()) >= 0
@@ -58,10 +61,10 @@ Rectangle {
         // (a "keep" verdict with current servers already states the need, so the line stays hidden there)
         Text { visible: !!dcd.d && dcd.d.runs > 0 && !(dcd.byChanges && dcd.d.outcome === "keep")
                text: !dcd.d ? "" : (dcd.byChanges ? "Tests that suggested a change" : "Tests where the first server tied with the fastest")
-                                   + (dcd.d.need ? ": " + dcd.d.need + " of " + dcd.d.runs + " needed" : "")
+                                   + (dcd.d.need ? ": " + dcd.d.need + " of " + dcd.total + " needed" : "")
                color: theme.c.tx3; font.pixelSize: Math.round(12 * theme.text); font.weight: Font.DemiBold
                Layout.fillWidth: true; wrapMode: Text.Wrap }
-        SegDots { visible: !!dcd.d && dcd.d.runs > 0; total: dcd.d ? dcd.d.runs : 0; filled: dcd.count
+        SegDots { visible: !!dcd.d && dcd.d.runs > 0; total: dcd.total; filled: dcd.count
                   Layout.preferredWidth: Math.min(280 * theme.text, col.width) }
         Para {
             visible: !!dcd.d && dcd.d.delta_mean != null
@@ -73,9 +76,9 @@ Rectangle {
                     + (dcd.d.delta_mean > 0 && dcd.encrypted ? " Encrypted DNS usually takes a few milliseconds longer, and it hides lookups from the internet provider." : "")
         }
         Para { visible: !!dcd.d && dcd.d.labels.length > 0; small: true; color: theme.c.tx3
-               text: !dcd.d ? "" : dcd.d.current.length
-                     ? "It uses " + (dcd.d.current_labels || dcd.d.current).join(" and ") + " now."
-                       + (dcd.d.outcome === "change" || !dcd.d.changes ? "" : " When a change was suggested, it was most often to " + dcd.d.labels.join(" and ") + ".")
+               text: !dcd.d ? "" : dcd.byChanges
+                     ? ((dcd.d.current.length ? "It uses " + (dcd.d.current_labels || dcd.d.current).join(" and ") + " now." : "")
+                       + (dcd.d.outcome === "change" || !dcd.d.changes ? "" : " When a change was suggested, it was most often to " + dcd.d.labels.join(" and ") + ".")).trim()
                      : "These tests picked " + dcd.d.labels.join(" and ") + " most often."
                        + (dcd.d.outcome === "keep" ? "" : " To get a keep or change answer, enter the servers this device uses now in Settings > Devices.") }
     }

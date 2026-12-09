@@ -238,7 +238,7 @@ ScrollView {
                             Text { text: pg.estimates[pb.modelData.name] ? "About " + pg.minutes(pg.estimates[pb.modelData.name].total_s) : "Estimating…"
                                    color: theme.c.tx; font.pixelSize: Math.round(17 * theme.text); font.weight: Font.Bold; Layout.fillWidth: true; wrapMode: Text.Wrap }
                             Text { text: pb.modelData.title; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold }
-                            Text { text: pb.modelData.rounds > 1 ? pb.modelData.rounds + " rounds, 1 every " + pb.modelData.round_interval_min + " minutes, not counted"
+                            Text { text: pb.modelData.rounds > 1 ? pb.modelData.rounds + " rounds, 1 every " + pb.modelData.round_interval_min + " minutes, not counted toward a recommendation"
                                          : pb.modelData.name === "quick" ? "Early results, not counted toward a recommendation" : "Counts toward a recommendation"
                                    color: theme.c.tx2; font.pixelSize: Math.round(12 * theme.text); Layout.fillWidth: true; wrapMode: Text.Wrap }
                             Item { Layout.fillHeight: true }   // top-aligned, so the four titles line up whatever wraps below them

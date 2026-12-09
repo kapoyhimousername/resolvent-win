@@ -21,7 +21,7 @@ ScrollView {
     }
     // why a test does not count toward a recommendation (decide.not_counted_why)
     function whyText(r) {
-        return ({imported: "imported from 1.2.0", stopped: "stopped early", custom: "Custom test"})[r.why]
+        return ({imported: "imported from 1.2.0", stopped: "stopped test", custom: "Custom test"})[r.why]
                || (r.profile_title || r.profile) + " test"
     }
     // Used by the layout check: pick the first n tests.
@@ -226,8 +226,8 @@ Item { visible: cv.runs.length < 2; Layout.fillWidth: true; Layout.preferredHeig
                     width: Math.ceil(36 * theme.text)
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: Qt.alpha(theme.c.card, 0) }
-                        GradientStop { position: 1; color: theme.c.card }
+                        GradientStop { position: 0; color: Qt.alpha(theme.c.solid, 0) }
+                        GradientStop { position: 1; color: theme.c.solid }   // opaque, so the cut column fades out fully
                     }
                 }
                 ColumnLayout {

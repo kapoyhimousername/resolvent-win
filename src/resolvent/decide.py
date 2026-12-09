@@ -143,10 +143,13 @@ def compare(summaries: list[dict[str, Any]]) -> dict[str, Any]:
     for r in sorted(runs, key=lambda r: r["started"] or 0):
         latest[r["network_id"] or "name:" + r["network"]] = r
     names = [r["network"] for r in latest.values()]
+    named = [(r["network"], r["provider"]) for r in latest.values()]
     networks = []
     for i, r in enumerate(latest.values()):
         dup = names.count(r["network"]) > 1
-        networks.append(r["network"] + (f" ({r['provider'] or i + 1})" if dup else ""))
+        # the provider tells them apart unless it is the same too, then a number does
+        tag = r["provider"] if r["provider"] and named.count((r["network"], r["provider"])) == 1 else str(i + 1)
+        networks.append(r["network"] + (f" ({tag})" if dup else ""))
     return {"runs": runs, "rows": ordered, "same_network": len(ids) == 1 and all(r["network_id"] for r in runs),
             "networks": sorted(networks), "providers": sorted({r["provider"] for r in runs} - {""}),
             "provider_numbers": sorted({r["provider_shown"] for r in runs} - {""})}
@@ -215,18 +218,23 @@ def _device_decisions(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
             by_dev[d["device_id"]].append((s, d))
             names[d["device_id"]] = d.get("name", d["device_id"])
     for did, pairs in by_dev.items():
-        # The servers the device uses now, as entered for its latest test. With them, the question is keep or
-        # change, so only the tests that asked it count (tests from before they were entered asked another one).
-        entered = [c for c in (pairs[-1][1].get("current") or []) if c and c[0]]
+        # The servers the device uses now, as saved by the latest test that has them. With them, the question is
+        # keep or change, so only the tests that asked it count: tests from before they were entered asked
+        # another question, and tests that did not measure any of them (action "none") cannot answer it.
+        with_current = [(s, d) for s, d in pairs if d.get("current")]
+        entered = [c for c in (with_current[-1][1].get("current") or []) if c and c[0]] if with_current else []
         if entered:
-            pairs = [(s, d) for s, d in pairs if d.get("current")]
+            pairs = [(s, d) for s, d in with_current if _action(d) != "none"] or with_current[-1:]
         n = len(pairs)
         # the network's rule: 3 of every 4 tests, and at least 3 (a recommendation needs 4 tests)
         need = max(3, math.ceil(0.75 * max(4, n)))
         peak = sum(1 for s, _ in pairs if s.get("time_of_day") == "peak")
         off = sum(1 for s, _ in pairs if s.get("time_of_day") == "off-peak")
         ready = peak >= 2 and off >= 2 and len({_day(s.get("started")) for s, _ in pairs}) >= 2
-        current = [c[1] for c in entered if len(c) > 1 and c[1]]
+        # the measured ones, from the latest test that measured any
+        measured = next(([c[1] for c in (d.get("current") or []) if len(c) > 1 and c[1]]
+                         for _, d in reversed(pairs) if any(len(c) > 1 and c[1] for c in (d.get("current") or []))), [])
+        current = measured if entered else []
         actions = [_action(d) for _, d in pairs]
         changes = actions.count("change")
         counts: dict[tuple[str, ...], int] = defaultdict(int)
@@ -240,7 +248,7 @@ def _device_decisions(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
                        "No server this device can use was reliable enough to rank in these tests.")
             out.append({"device_id": did, "name": names[did], "picks": [], "labels": [], "won": 0, "runs": n,
                         "need": need, "changes": 0, "deltas": [], "keep": False, "current": [],
-                        "current_labels": [], "outcome": "none", "verdict": verdict})
+                        "current_labels": [], "entered": bool(entered), "outcome": "none", "verdict": verdict})
             continue
         best = max(counts.items(), key=lambda kv: (kv[1], -len(kv[0])))[0] if counts else tuple(current)
         primary = best[0]
@@ -289,7 +297,8 @@ def _device_decisions(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     "delta_mean": round(sum(deltas) / len(deltas), 1) if deltas else None,
                     "delta_lo": min(deltas) if deltas else None, "delta_hi": max(deltas) if deltas else None,
                     "keep": outcome == "keep" and bool(entered), "current": current,
-                    "current_labels": [labels.get(u, u) for u in current], "outcome": outcome, "verdict": verdict})
+                    "current_labels": [labels.get(u, u) for u in current], "entered": bool(entered),
+                    "outcome": outcome, "verdict": verdict})
     return out
 
 

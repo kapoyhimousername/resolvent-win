@@ -203,7 +203,7 @@ def test_review_compare_counts_networks_by_id():
 
 def test_review_notes_read_as_sentences():
     from resolvent.report import cache_note, excluded_note
-    note = excluded_note({"local": {"ping_samples": 50, "ping_usual_ms": 2.0, "spikes": 10, "spike_windows": [[0, 12]]},
+    note = excluded_note({"local": {"ping_samples": 50, "ping_usual_ms": 2.0, "spikes": 10}, "spike_windows": [[0, 12]],
                           "disturbed": [[0, 1, "Resolvent was paused for 900 ms because the PC was busy or asleep"],
                                         [5, 6, "most servers failed at once, which points to a network problem"]]})
     assert "1 router delay was excluded" in note and ";" not in note and "at 1 moment when the PC" in note, note
@@ -225,3 +225,17 @@ def test_review_current_servers_not_in_the_test_give_no_keep_answer():
     rec = recommend.for_devices(a, [dev])[0]
     assert rec.action == "none" and "were not in this test" in rec.verdict, rec.verdict
     assert any(line.startswith("9.9.9.9 (UDP) was not in this test") for line in rec.lines), rec.lines
+
+
+def test_rereview_router_delays_count_merged_windows_and_unmeasured_tests_do_not_judge_keep():
+    from resolvent.report import excluded_note
+    note = excluded_note({"local": {"ping_samples": 50, "ping_usual_ms": 2.0, "spikes": 5}, "spike_windows": [[0, 8]]})
+    assert "1 router delay was excluded" in note, note
+    # 3 tests suggest a change, then 2 tests did not measure the current servers (action "none"):
+    # those 2 do not count, and a test that saved no current servers does not erase them
+    runs = [_run(i, i % 2 == 0, [_dev(["a"], "change", ["c"])]) for i in range(4)]
+    runs[3]["devices"][0]["action"] = "keep"
+    runs += [_run(4, True, [dict(_dev(["a"], "none"), current=[["x@9.9.9.9/udp", None]])]),
+             _run(5, False, [_dev([], "none")])]
+    d = decide._device_decisions(runs)[0]
+    assert d["entered"] and d["runs"] == 4 and d["changes"] == 3 and d["outcome"] == "change", d

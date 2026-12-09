@@ -16,7 +16,7 @@ Card {
     Heading { eyebrow: nc.part === "unranked" ? "Reliability" : "Notes"
               title: nc.part === "unranked" ? "Not ranked (" + nc.notRanked.length + ")" : "Notes on this result"
               helpTitle: nc.part === "unranked" ? "Why are some servers not ranked?" : ""
-              helpBody: nc.part === "unranked" ? "A server is ranked only when it answered at least " + (nc.s && nc.s.scoring && nc.s.scoring.reliability_floor ? +(100 * nc.s.scoring.reliability_floor).toFixed(1) : 98) + "% of lookups correctly, gave enough timed answers, and did not rewrite answers for domains that do not exist. The limits are set in Settings > Limits and scoring. Each line below gives the reason." : "" }
+              helpBody: nc.part === "unranked" ? "A server is ranked only when it answered at least " + (nc.s && nc.s.scoring && nc.s.scoring.reliability_floor ? +(100 * nc.s.scoring.reliability_floor).toFixed(1) : 98) + "% of lookups correctly, had enough lookups to judge, was not stopped during the test, and did not rewrite answers for domains that do not exist. The limits are set in Settings > Limits and scoring. Each line below gives the reason." : "" }
     Repeater { model: nc.part === "unranked" ? nc.notRanked : []
                delegate: Para { required property var modelData; small: true
                                 text: modelData.label + ": " + (modelData.why_not || modelData.disabled || (modelData.eligible ? "Shown for reference only." : "Too few correct answers to rank.")) } }
@@ -26,7 +26,10 @@ Card {
            text: nc.s ? (nc.s.dead_names || []).map(function (d) { return d.q }).join(", ") + ". No server returned an address for these domains, so they were excluded from every score. Settings > Domains marks them so you can remove them." : "" }
     Text { visible: nc.part === "notes" && nc.cache.length > 0; text: "Shared caches"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
     Repeater { model: nc.part === "notes" ? nc.cache : []
-               delegate: Para { required property var modelData; small: true; text: modelData.note || "" } }
+               delegate: Para { required property var modelData; small: true
+                                // a summary written before the note was saved: the finding alone
+                                text: modelData.note || (modelData.operator + ": lookups of a domain that another " + modelData.operator + " server had already looked up were "
+                                      + Math.abs(modelData.effect_ms).toFixed(1) + " ms " + (modelData.effect_ms >= 0 ? "faster." : "slower.")) } }
     Text { visible: nc.part === "notes" && !!nc.s && !!nc.s.excluded_note; text: "Excluded time"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
     Para { small: true; visible: nc.part === "notes" && !!nc.s && !!nc.s.excluded_note; text: nc.s ? (nc.s.excluded_note || "") : "" }
     Text { visible: nc.part === "notes" && !!nc.s && (nc.s.events || []).length > 0; text: "Events during the test"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }

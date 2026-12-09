@@ -448,7 +448,8 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
             u.failure_kinds["answered a name that does not exist"] += 1
         else:
             u.failures += 1
-            u.failure_kinds[_failure_words(out)] += 1
+            # an answer with an error code (a DNS REFUSED, say) is not a connection failure
+            u.failure_kinds[f"{out.upper()} answer" if ok else _failure_words(out)] += 1
         if r.get("tc"):
             u.tc += 1
         if r.get("hv"):
@@ -634,8 +635,8 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
                 u.rounds.append((rnd, wp * p_ + wu * c_ if c_ is not None else p_))
         # eligibility
         # A server the test stopped (unreachable, not offered, failing, rate-limited or certain to miss the
-        # reliability floor) is not ranked: its lookups stop early, so they cover less of the test than the
-        # others', and the test already judged it. The reason the test gave is the reason shown.
+        # reliability floor) is not ranked: the test already judged it unfit, and its lookups usually stop
+        # early, so they cover less of the test than the others'. The reason the test gave is the reason shown.
         if u.disabled:
             u.why_not = u.disabled
         elif u.hijack:

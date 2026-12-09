@@ -33,9 +33,20 @@ ColumnLayout {
         series.forEach(function (s) { s.points.forEach(function (p) { if (p[1] != null && p[1] < m) m = p[1] }) })
         return m === Infinity ? 0 : m
     }
-    readonly property real yStep: fromZero ? niceMax(dataMax / 4) : niceMax(Math.max(dataMax - dataMin, 1) / 4)
-    readonly property real yMin: fromZero ? 0 : Math.max(0, Math.floor(dataMin / yStep - 1e-9) * yStep)
-    readonly property int yTicks: Math.max(1, Math.ceil((dataMax - yMin) / yStep - 1e-9))
+    // at most 4 round steps: rounding the start down can add a step, so the step grows until 4 cover the data
+    readonly property var axis: {
+        var step = niceMax((fromZero ? dataMax : Math.max(dataMax - dataMin, 1)) / 4), lo = 0, n = 1
+        for (var tries = 0; tries < 4; ++tries) {
+            lo = fromZero ? 0 : Math.max(0, Math.floor(dataMin / step + 1e-9) * step)
+            n = Math.max(1, Math.ceil((dataMax - lo) / step - 1e-9))
+            if (n <= 4) break
+            step = niceMax(step * 1.01 + 1e-9)   // the next round step up
+        }
+        return {step: step, min: lo, ticks: n}
+    }
+    readonly property real yStep: axis.step
+    readonly property real yMin: axis.min
+    readonly property int yTicks: axis.ticks
     property real yMax: yMin + yStep * yTicks
     property real hoverX: -1          // the x under the pointer (a point of the first series), or -1
     property var revealKey: undefined

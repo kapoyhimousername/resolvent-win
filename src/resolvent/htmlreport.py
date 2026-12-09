@@ -372,7 +372,7 @@ def html_report(summary: dict[str, Any], decision: dict[str, Any] | None = None)
         floor = (s.get("scoring") or {}).get("reliability_floor") or 0.98
         unranked = ('<section class=card><p class=eyebrow>Reliability</p>'
                     f'<h2>Not ranked ({len(bad)})</h2><p class=small>A server is ranked only when it answered at least '
-                    f'{100 * floor:g}% of lookups correctly, gave enough timed answers, and did not rewrite answers for domains '
+                    f'{100 * floor:g}% of lookups correctly, had enough lookups to judge, was not stopped during the test, and did not rewrite answers for domains '
                     'that do not exist.</p><ul class=small>' + "".join(
                         f"<li>{e(u['label'])}: {e(u.get('why_not') or u.get('disabled') or ('Shown for reference only.' if u.get('eligible') else 'Too few correct answers to rank.'))}</li>"
                         for u in bad) + "</ul></section>")

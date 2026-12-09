@@ -179,8 +179,9 @@ def excluded_note(s: dict[str, Any]) -> str:
         out.append("The router did not answer ping, so router delays could not be measured or excluded.")
     elif loc.get("ping_samples"):
         usual = f"Router ping was usually {fmt_ms(loc.get('ping_usual_ms'))} ms."
-        # one slowdown spans several pings a second apart, so count the merged windows (older summaries: pings)
-        n = len(loc.get("spike_windows") or []) or int(loc.get("spikes", 0) or 0)
+        # one slowdown spans several pings a second apart, so count the merged windows (kept at the top level of
+        # the summary, not under "local"), or the pings in older summaries
+        n = len(s.get("spike_windows") or []) or int(loc.get("spikes", 0) or 0)
         if loc.get("unstable"):
             out.append(f"{usual} Router delays covered {fmt_pct(loc.get('spike_share'), 0)} of the test, too much to "
                        "exclude, so the results include them.")
@@ -199,7 +200,7 @@ def excluded_note(s: dict[str, Any]) -> str:
         out.append(f"Lookups were excluded for every server at {count(len(network), 'moment')} when most servers "
                    "failed at once, which points to a network problem.")
     for d in other:
-        out.append(f"Lookups were excluded for every server at 1 more moment ({d.rstrip('.')}).")
+        out.append(f"Lookups were excluded for every server at 1 moment ({d.rstrip('.')}).")
     return " ".join(out)
 
 

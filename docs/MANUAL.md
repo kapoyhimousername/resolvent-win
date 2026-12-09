@@ -178,7 +178,7 @@ After the 4th check, **Start test** begins the test.
 
 While a test runs, the **Test** item in the sidebar shows it. The radar scope in the sidebar sweeps for as long as the test runs.
 
-The top card shows the network name and what the test is doing, for example "Sending lookups to every server in a shuffled order." (the counts are in the Lookups tile) After the lookups, it says it is timing connections to the website addresses each server returned, then identifying the networks of those addresses.
+The top card shows the network name and what the test is doing, for example "Sending lookups to every server in a shuffled order." The counts are in the Lookups tile. After the lookups, it says it is timing connections to the website addresses each server returned, then identifying the networks of those addresses.
 
 - **The gauge** is a radar dial with the time so far against the expected length, for example "6:12 of 15:00", and the minutes left, for example "About 9 min left". The arc and the tick marks fill as the test goes. The dots on the dial are the fastest servers so far, and a dot nearer the center is faster.
 - **4 tiles** beside the gauge:
