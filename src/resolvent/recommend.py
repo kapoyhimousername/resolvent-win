@@ -17,8 +17,8 @@ from .plan import split_uid
 from .race import Race, clearly_better, clearly_worse
 from .stats import fmt_ms, fmt_pct
 
-DECIDE_NOTE = ("This is one run at one time of day. Decide after four Standard runs: two at peak and two "
-               "off-peak, on two different days, then compare them.")
+DECIDE_NOTE = ("This result comes from one test at one time of day. A recommendation needs 4 Standard or "
+               "Thorough tests on this network, 2 at peak hours and 2 off-peak, on at least 2 different days.")
 
 
 @dataclass
@@ -31,6 +31,9 @@ class DeviceRec:
     lines: list[str] = field(default_factory=list)
     selection: str = "failover"
     race: dict | None = None
+    # What the verdict says, for the logic that adds tests up (Decide): "use" (no current servers given),
+    # "keep" or "change" (the servers it uses now), or "none" (nothing it can use was ranked).
+    action: str = "none"
     # The other choice for the same device: all servers from the one company that ranked best. Its servers
     # steer you to the same content servers, so streaming and downloads behave the same whichever answers,
     # but an outage at that company takes all of them down at once.
@@ -40,6 +43,7 @@ class DeviceRec:
         return {"device_id": self.device_id, "name": self.name, "verdict": self.verdict, "selection": self.selection,
                 "picks": [p.uid for p in self.picks], "lines": self.lines,
                 "current": [[spec, u.uid if u else None] for spec, u in self.current], "race": self.race,
+                "action": self.action,
                 "same_company": self.same_company}
 
 
@@ -100,10 +104,12 @@ def _same_company(cands: list[UnitResult], slots: int) -> list[UnitResult]:
 def _lines(picks: list[UnitResult]) -> list[str]:
     out = []
     for i, p in enumerate(picks, 1):
-        role = "primary" if i == 1 else ("secondary" if i == 2 else f"slot {i}")
-        tie = " (tied with the best)" if p.tied_best else ""
-        out.append(f"{role}: {p.label}{(' host ' + p.host) if p.host else ''}, score {fmt_ms(p.score)} ms "
-                   f"(everyday wait {fmt_ms(p.everyday)} ms, slow 10% of visited names {fmt_ms(p.p('popular', 90))} ms){tie}")
+        # Windows names the first two "Preferred DNS" and "Alternate DNS".
+        role = "Preferred DNS" if i == 1 else ("Alternate DNS" if i == 2 else f"Server {i}")
+        tie = " Tied with the fastest." if p.tied_best else ""
+        out.append(f"{role}: {p.label}{(', hostname ' + p.host) if p.host else ''}. Score {fmt_ms(p.score)} ms, "
+                   f"with a typical lookup of {fmt_ms(p.everyday)} ms. The slowest 10% of lookups of common domains took "
+                   f"{fmt_ms(p.p('popular', 90))} ms or more.{tie}")
     return out
 
 
@@ -130,10 +136,10 @@ def for_devices(a: Analysis, devices: list[Device]) -> list[DeviceRec]:
         if not cands:
             tested = {u.protocol for u in a.units}
             if not protos & tested:
-                rec.verdict = (f"Not measured in this run. This device takes {_protocol_list(protos)}, and this run "
-                               f"tested {_protocol_list(tested) or 'nothing'}.")
+                rec.verdict = (f"Not tested. This device uses {_protocol_list(protos)}, and this test included "
+                               f"{_protocol_list(tested) or 'no protocols'}.")
             else:
-                rec.verdict = "No reliable candidate passed the checks in this run."
+                rec.verdict = "No server this device can use was reliable enough in this test."
             out.append(rec)
             continue
         sel = d["selection"]
@@ -148,10 +154,11 @@ def for_devices(a: Analysis, devices: list[Device]) -> list[DeviceRec]:
         rec.current = cur
         if cur:
             keep, changes = [], []
+            kept: list[UnitResult] = []
             measured = [(spec, cu) for spec, cu in cur if cu is not None]
             for spec, cu in cur:
                 if cu is None:
-                    changes.append(f"{spec}: not measured in this run, so no judgement on it")
+                    changes.append(f"{spec} was not in this test, so there is no result for it.")
             cur_uids = {cu.uid for _, cu in measured}
             proposed: list[UnitResult] = []
             # worst first, so the best replacement goes where it helps most
@@ -163,35 +170,42 @@ def for_devices(a: Analysis, devices: list[Device]) -> list[DeviceRec]:
                     alt = pool[0] if pool else None
                     if alt:
                         proposed.append(alt)
-                    changes.append(f"replace {cu.label}: {cu.why_not}" + (f". Suggested: {alt.label}" if alt else
-                                                                         ". No eligible replacement from another operator."))
+                    changes.append(f"Replace {cu.label}. {cu.why_not}" + (f" Suggested replacement: {alt.label}." if alt else
+                                                                          " No reliable replacement from another DNS provider was tested."))
                     continue
                 better = [p for p in pool if _clearly_better(p, cu)]
                 if better:
                     b = better[0]
                     proposed.append(b)
-                    changes.append(f"replace {cu.label} ({fmt_ms(cu.score)} ms) with {b.label} ({fmt_ms(b.score)} ms): "
-                                   "faster beyond the uncertainty of both, in this run")
+                    changes.append(f"Replace {cu.label} ({fmt_ms(cu.score)} ms) with {b.label} ({fmt_ms(b.score)} ms). "
+                                   "It was faster by more than the 95% range of both.")
                 else:
                     keep.append(cu.label)
-            if any(c.startswith("replace") for c in changes):
-                rec.verdict = "Change part of the current set."
+                    kept.append(cu)
+            if any(c.startswith("Replace") for c in changes):
+                rec.action = "change"
+                rec.picks = kept + proposed
+                rec.verdict = "Change some of the servers it uses now."
             else:
-                rec.verdict = "Keep the current set: nothing measured here is clearly better."
-            rec.lines = changes + [f"keep {k}" for k in keep]
+                rec.action = "keep"
+                rec.picks = [cu for _, cu in measured]
+                rec.verdict = "Keep the servers it uses now. No tested server was faster by more than the margin of error."
+            rec.lines = changes + [f"Keep {k}." for k in keep]
             rec.lines.append(DECIDE_NOTE)
         else:
-            rec.verdict = "Use: " + " + ".join(p.label for p in picks)
+            rec.action = "use"
+            rec.verdict = "Use " + " and ".join(p.label for p in picks) + "."
             rec.lines += _lines(picks)
             if len({p.operator for p in picks}) < d.get("min_operators", 1):
-                rec.lines.append("Only one operator passed the checks, so there is no independent backup.")
+                rec.lines.append("Only one DNS provider had reliable servers this device can use, so there is no backup "
+                                 "from a second DNS provider.")
             same = _same_company(cands, d["slots"])
             if d["slots"] >= 2 and same and [p.uid for p in same] != [p.uid for p in picks]:
                 lines = _lines(same)
                 if len(same) < 2:
-                    lines.append(f"Only one {same[0].operator} server passed the checks in this run, so this choice "
-                                 "has no second server.")
-                rec.same_company = {"company": same[0].operator, "verdict": "Use: " + " + ".join(p.label for p in same),
+                    lines.append(f"Only one {same[0].operator} server was reliable in this test, so this choice has no "
+                                 "second server.")
+                rec.same_company = {"company": same[0].operator, "verdict": "Use " + " and ".join(p.label for p in same) + ".",
                                     "picks": [p.uid for p in same], "lines": lines}
         out.append(rec)
     return out
@@ -200,17 +214,17 @@ def for_devices(a: Analysis, devices: list[Device]) -> list[DeviceRec]:
 def headline(a: Analysis) -> list[str]:
     lines = []
     if not a.ranked:
-        return ["No resolver passed the reliability checks in this run. See 'Not ranked' below."]
+        return ["No server was reliable enough to rank in this test. The reasons are listed under Not ranked."]
     best = a.ranked[0]
     tied = [u for u in a.ranked if u.tied_best and u is not best]
-    lines.append(f"Best single server: {best.label}, score {fmt_ms(best.score)} ms per everyday lookup"
-                 + (f", tied with {len(tied)} other{'s' if len(tied) != 1 else ''} within the measurement range: "
-                    + ", ".join(u.label for u in tied[:5])
-                    + ("..." if len(tied) > 5 else "") if tied else "") + ".")
-    bad = [u for u in a.units if not u.eligible and u.why_not and not u.why_not.startswith("not offered")]
+    lines.append(f"Fastest server: {best.label}, with a score of {fmt_ms(best.score)} ms per lookup.")
+    if tied:
+        names = ", ".join(u.label for u in tied[:5]) + (f", and {len(tied) - 5} more" if len(tied) > 5 else "")
+        lines.append(f"Tied with it, within the 95% range: {names}.")
+    bad = [u for u in a.units if not u.eligible and u.why_not and u.disabled_kind != "not-offered"]
     if bad:
-        lines.append("Not recommended: " + " | ".join(f"{u.label} ({u.why_not})" for u in bad[:6])
-                     + (", more below" if len(bad) > 6 else "") + ".")
+        lines.append(f"Not recommended: {len(bad)} server{'s' if len(bad) != 1 else ''} failed the reliability "
+                     "checks. The reasons are listed under Not ranked.")
     return lines
 
 
@@ -250,24 +264,27 @@ def _race_device(a: Analysis, d: dict, cands: list[UnitResult], rec: DeviceRec) 
     if not cur:
         chosen = _race_greedy_new(race, cands, d["slots"], by)
         if not chosen:
-            rec.verdict = "Not enough overlapping data to simulate a race in this run."
+            rec.verdict = ("Not enough lookups were shared between the servers in this test to estimate how they "
+                           "perform when asked at the same time.")
             return
         st = race.stats(chosen)
         rec.picks = [by[u] for u in chosen]
-        rec.verdict = "Use: " + " + ".join(lab(u) for u in chosen)
-        rec.lines.append(_race_line("Race of this set", st))
+        rec.action = "use"
+        rec.verdict = "Use " + " and ".join(lab(u) for u in chosen) + "."
+        rec.lines.append(_race_line("These servers together", st))
         info.update(current=st.to_dict(), proposed=chosen)
         rec.race = info
         return
     missing = [spec for spec, cu in cur if cu is None]
     S = [cu.uid for _, cu in cur if cu is not None]
     if not S or not race.covers(S):
-        rec.verdict = "The current set was not measured well enough in this run to simulate its race."
-        rec.lines += [f"{m}: not measured in this run" for m in missing]
+        rec.verdict = ("The servers it uses now were not tested well enough to estimate how they perform when asked "
+                       "at the same time.")
+        rec.lines += [f"{m} was not in this test." for m in missing]
         return
     base = race.stats(S)
     info["current"] = base.to_dict()
-    rec.lines.append(_race_line("Race of the current set", base))
+    rec.lines.append(_race_line("The servers it uses now, together", base))
     # ---- what each member contributes
     for m in S:
         rest = [x for x in S if x != m]
@@ -278,17 +295,17 @@ def _race_device(a: Analysis, d: dict, cands: list[UnitResult], rec: DeviceRec) 
         info["members"].append(ent)
         w = fmt_pct(base.wins.get(m, 0.0), 0)
         if not by[m].eligible:
-            rec.lines.append(f"{lab(m)}: not reliable in this run ({by[m].why_not})")
+            rec.lines.append(f"{lab(m)} was not reliable in this test. {by[m].why_not}")
         elif dd is None:
-            rec.lines.append(f"{lab(m)}: answers first on {w} of names")
+            rec.lines.append(f"{lab(m)} answered first for {w} of domains.")
         elif dd.lo > 0 and dd.diff >= 0.5:
-            rec.lines.append(f"keep {lab(m)}: answers first on {w} of names. Without it the race is "
-                             f"{fmt_ms(dd.diff)} ms slower per lookup (95% {fmt_ms(dd.lo)} to {fmt_ms(dd.hi)})")
+            rec.lines.append(f"Keep {lab(m)}. It answered first for {w} of domains, and without it lookups take "
+                             f"{fmt_ms(dd.diff)} ms longer (95% range {fmt_ms(dd.lo)} to {fmt_ms(dd.hi)} ms).")
         else:
-            how = "only slightly slower" if dd.lo > 0 else "not measurably slower"
-            rec.lines.append(f"keep {lab(m)} for failover: answers first on {w} of names, and the race without it "
-                             f"is {how} ({fmt_ms(dd.diff)} ms, 95% {fmt_ms(dd.lo)} to {fmt_ms(dd.hi)}). "
-                             "Its value is an independent operator if another upstream fails")
+            how = "only slightly longer" if dd.lo > 0 else "no measurably longer"
+            rec.lines.append(f"Keep {lab(m)} as a backup. It answered first for {w} of domains, and without it "
+                             f"lookups take {how} ({fmt_ms(dd.diff)} ms, 95% range {fmt_ms(dd.lo)} to {fmt_ms(dd.hi)} ms). "
+                             "It keeps DNS working if another DNS provider fails.")
     # ---- swaps, greedy, one at a time
     current = list(S)
     pool = [c for c in cands if c.uid not in S]
@@ -312,34 +329,39 @@ def _race_device(a: Analysis, d: dict, cands: list[UnitResult], rec: DeviceRec) 
         if forced:
             opts = [o for o in options if o[0] == forced[0]]
             if not opts:
-                info["changes"].append(f"replace {lab(forced[0])}: {by[forced[0]].why_not}. No eligible replacement "
-                                       "from another operator was measured.")
+                info["changes"].append(f"Replace {lab(forced[0])}. {by[forced[0]].why_not} No reliable replacement "
+                                       "from another DNS provider was tested.")
                 break
             m, c, dd = min(opts, key=lambda x: x[2].diff)
-            info["changes"].append(f"replace {lab(m)} ({by[m].why_not}) with {lab(c)}: race {_sgn(dd.diff)} ms per lookup "
-                                   f"(95% {_sgn(dd.lo)} to {_sgn(dd.hi)})")
+            info["changes"].append(f"Replace {lab(m)} with {lab(c)}. {by[m].why_not} With the change, lookups take "
+                                   f"{_sgn(dd.diff)} ms (95% range {_sgn(dd.lo)} to {_sgn(dd.hi)} ms).")
         else:
             good = [o for o in options if clearly_better(o[2], cur_st.expected)]
             if not good:
                 break
             m, c, dd = min(good, key=lambda x: x[2].diff)
-            info["changes"].append(f"replace {lab(m)} with {lab(c)}: race {_sgn(dd.diff)} ms per lookup "
-                                   f"(95% {_sgn(dd.lo)} to {_sgn(dd.hi)})")
+            info["changes"].append(f"Replace {lab(m)} with {lab(c)}. With the change, lookups take {_sgn(dd.diff)} ms "
+                                   f"(95% range {_sgn(dd.lo)} to {_sgn(dd.hi)} ms).")
         current = [x for x in current if x != m] + [c]
     info["proposed"] = current
-    rec.lines += [f"{x}: not measured in this run, so no judgement on it" for x in missing]
+    rec.lines += [f"{x} was not in this test, so there is no result for it." for x in missing]
+    # The servers to use after this test: the proposed set when something changes, the current set otherwise.
+    rec.picks = [by[u] for u in current]
     if info["changes"]:
-        rec.verdict = "Change part of the current set (in this run)."
+        rec.action = "change"
+        rec.verdict = "Change some of the servers it uses now."
         rec.lines += info["changes"]
-        rec.lines.append(_race_line("Race of the proposed set", race.stats(current)))
+        rec.lines.append(_race_line("The suggested servers together", race.stats(current)))
     else:
-        rec.verdict = "Keep the current set: no swap makes the race clearly faster in this run."
+        rec.action = "keep"
+        rec.verdict = "Keep the servers it uses now. No single change made lookups faster by more than the margin of error."
         if info["swaps"]:
             b = info["swaps"][0]
-            rec.lines.append(f"closest alternative: replace {lab(b['out'])} with {lab(b['in'])}, race {_sgn(b['diff'])} ms "
-                             f"per lookup (95% {_sgn(b['lo'])} to {_sgn(b['hi'])}), inside the uncertainty or too small to matter")
-    rec.lines.append("This device asks all its upstream servers at once and uses the first answer. So a set is "
-                     "judged by its race, not by each member's own score. " + DECIDE_NOTE)
+            rec.lines.append(f"Closest alternative: replace {lab(b['out'])} with {lab(b['in'])}. Lookups would take "
+                             f"{_sgn(b['diff'])} ms (95% range {_sgn(b['lo'])} to {_sgn(b['hi'])} ms), which is within "
+                             "the margin of error or too small to notice.")
+    rec.lines.append("This device asks all its servers at the same time and uses the first answer, so the servers "
+                     "are judged together. " + DECIDE_NOTE)
     rec.race = info
 
 
@@ -350,7 +372,7 @@ def _sgn(v: float | None) -> str:
 
 
 def _race_line(title: str, st) -> str:
-    return (f"{title}: popular p50 {fmt_ms(st.pop_p50)} / p90 {fmt_ms(st.pop_p90)} / p99 {fmt_ms(st.pop_p99)} ms, "
-            f"uncached p50 {fmt_ms(st.unc_p50)} / p90 {fmt_ms(st.unc_p90)} ms, answers +{fmt_ms(st.answer_mean)} ms "
-            f"on average ({fmt_pct(st.answer_far, 0)} of names more than 5 ms from the best), "
-            f"expected {fmt_ms(st.expected)} ms per lookup")
+    return (f"{title}: {fmt_ms(st.expected)} ms per lookup expected. Lookups of common domains take "
+            f"{fmt_ms(st.pop_p50)} ms typically and {fmt_ms(st.pop_p99)} ms at the slowest 1%. Uncached lookups take {fmt_ms(st.unc_p50)} ms "
+            f"typically. {fmt_pct(st.answer_far, 0)} of answers pointed to a server more than 5 ms farther than the "
+            "nearest one.")

@@ -27,7 +27,8 @@ ColumnLayout {
     function fmt(v) { v = Number(v) || 0; return decimals === 0 ? String(Math.round(v)) : String(Number(v.toFixed(decimals))) }
     function reset(v) { field.text = fmt(v) }
     Component.onCompleted: field.text = fmt(value)
-    onValueChanged: if (!field.activeFocus && Number(field.text) !== value) field.text = fmt(value)
+    // A NaN value is this field's own report of an invalid entry: the typed text stays for the user to fix.
+    onValueChanged: if (!isNaN(value) && !field.activeFocus && Number(field.text) !== value) field.text = fmt(value)
     Layout.fillWidth: true
     spacing: 4
     Text { text: nf.label; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold
@@ -46,7 +47,8 @@ ColumnLayout {
             background: Rectangle { radius: 4; color: theme.c.card2
                                     border.color: !nf.valid ? theme.c.red : field.activeFocus ? theme.c.acc : theme.c.stroke2
                                     border.width: !nf.valid || field.activeFocus ? 2 : 1 }
-            onTextEdited: if (nf.own === "") nf.changed(Number(text))
+            // A field that holds no valid number reports NaN, so the form's checks keep Save off until it is fixed.
+            onTextEdited: nf.changed(nf.own === "" ? (nf.decimals === 0 ? Math.round(Number(text)) : Number(text)) : NaN)
         }
         Text { text: (nf.unit ? nf.unit + ", " : "") + nf.fmt(nf.from) + " to " + nf.fmt(nf.to); color: theme.c.tx3
                font.pixelSize: Math.round(12 * theme.text); Layout.fillWidth: true; wrapMode: Text.Wrap }

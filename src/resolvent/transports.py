@@ -126,6 +126,20 @@ def _oserror_class(e: OSError) -> tuple[str, str] | None:
     return None
 
 
+ERROR_WORDS = {
+    "timeout": "no answer in time", "refused": "connection refused", "unreachable": "server unreachable",
+    "no-route": "no route to the server", "tls": "TLS error", "eof": "connection closed by the server",
+    "bad-response": "malformed answer", "connect": "could not connect", "error": "error",
+}
+
+
+def describe_error(code: str) -> str:
+    """An error code (timeout, refused, http-503...) in words, for event and reason texts."""
+    if code.startswith("http-"):
+        return f"HTTP status {code[5:]}"
+    return ERROR_WORDS.get(code, code)
+
+
 def classify_exc(e: BaseException) -> tuple[str, str]:
     if isinstance(e, QueryFailed):
         return e.cls, e.detail

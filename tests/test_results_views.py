@@ -33,12 +33,12 @@ def test_decide_gives_device_decisions_a_tie_grid_and_the_next_test(tmp_path, mo
     assert d["runs"] == 5 and d["not_counted"] == {"length": 1, "custom": 1}
     assert len(d["run_list"]) == 5 and d["grid"] and all(len(r["cells"]) == 5 for r in d["grid"])
     pc = next(x for x in d["devices"] if x["device_id"] == "windows-pc")
-    assert pc["won"] == pc["runs"] == 5 and pc["verdict"].startswith("Change to") and pc["delta_mean"] < 0
+    assert pc["won"] == pc["runs"] == 5 and pc["outcome"] == "use" and pc["verdict"].startswith("Use ") and pc["delta_mean"] < 0
     assert pc["delta_lo"] <= pc["delta_mean"] <= pc["delta_hi"]
     # a device that only takes DoT is judged against the best it can use, not the best plain DNS address
     android = next(x for x in d["devices"] if x["device_id"] == "android-private-dns")
     assert android["won"] == 5 and android["picks"][0].endswith("/dot")
-    assert d["next"].startswith("Enough tests")
+    assert d["next"].startswith("These tests are enough")
 
 
 def test_a_device_that_already_uses_the_winner_is_told_to_keep_it(tmp_path, monkeypatch):
@@ -48,7 +48,7 @@ def test_a_device_that_already_uses_the_winner_is_told_to_keep_it(tmp_path, monk
             if dev["device_id"] == "windows-pc":
                 dev["current"] = [[p, p] for p in dev.get("picks", [])]
     pc = next(x for x in decide.decision(sums)[0]["devices"] if x["device_id"] == "windows-pc")
-    assert pc["keep"] and pc["verdict"].startswith("Keep what it uses now")
+    assert pc["keep"] and pc["outcome"] == "keep" and pc["verdict"].startswith("Keep the servers it uses now")
 
 
 def test_compare_names_the_network_provider_and_warm_tests(tmp_path, monkeypatch):
@@ -64,7 +64,7 @@ def test_compare_names_the_network_provider_and_warm_tests(tmp_path, monkeypatch
 def test_the_report_has_every_view_and_reads_old_summaries(tmp_path, monkeypatch):
     made, sums = _samples(tmp_path, monkeypatch)
     page = report.html_report(sums[3], report.network_decision(sums[3]))
-    for words in ("Best for this network", "Evidence for a change", "Score per resolver address", "What each score is made of",
+    for words in ("Best for this network", "Evidence when this report was written", "Score per resolver address", "What each score is made of",
                   "Answer times during the test", "Steady or jumpy", "The best of each protocol",
                   "Which sites each resolver is slow for", "Table of every address", "Left out, and other things to know"):
         assert words in page, words

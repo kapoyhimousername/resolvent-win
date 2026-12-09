@@ -127,7 +127,7 @@ async def test_unreliable_resolver_is_not_ranked(fake_resolver):
     _, summary, _ = await run_once(cfg, protocols=["udp"])
     units = {u["resolver_id"]: u for u in summary["units"]}
     assert units["good"]["eligible"]
-    assert not units["flaky"]["eligible"] and "reliab" in units["flaky"]["why_not"]
+    assert not units["flaky"]["eligible"] and "needed to rank" in units["flaky"]["why_not"]
     assert units["flaky"]["resent"] > 0          # lost packets were sent a second time, as Windows does
 
 

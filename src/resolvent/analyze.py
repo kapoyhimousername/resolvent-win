@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .plan import unit_label
 from .stats import bootstrap_ci, mean, median, percentile, wilson, wmean
 
 ERRORS_AS_FAILURE = {"timeout", "refused", "unreachable", "tls", "eof", "bad-response", "error", "connect",
@@ -41,6 +42,7 @@ class UnitResult:
     ip: str
     host: str
     disabled: str = ""
+    disabled_kind: str = ""    # not-offered | unreachable | failures | rate-limit | unreliable (see runner.UnitState)
     optional: bool = False
     sent: int = 0
     excluded: int = 0
@@ -201,7 +203,20 @@ def _ping_series(probes: list[dict], bucket: int) -> list[tuple[int, float | Non
     return out
 
 
+# The router and Automatic DNS: their filtering is unknown, so a missing-domain answer from them is read as a
+# block and they never vote on whether a domain exists.
+LOCAL_KINDS = ("router", "network")
+
 SCORING_KEYS = ("popular_weight", "uncached_weight", "reliability_floor", "failure_cost_ms", "min_samples")
+
+
+def _old_kind(text: str) -> str:
+    """The reason code of a test saved before reasons had codes, from its text."""
+    for prefix, kind in (("not offered", "not-offered"), ("unreachable", "unreachable"), ("paused", "rate-limit"),
+                         ("reliability clearly", "unreliable")):
+        if text.startswith(prefix):
+            return kind
+    return "failures" if "failures in a row" in text else ""
 
 
 def dead_names(raw: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -249,13 +264,16 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
 
     units: dict[str, UnitResult] = {}
     for u in meta["plan"]["units"]:
-        ur = UnitResult(u["uid"], u["label"], u["resolver_id"], u["name"], u["operator"], u["kind"], u["filtering"],
+        # The name is built from the server's details, so tests saved before the naming changed read the same.
+        label = unit_label(u["name"], u["protocol"], u["ip"], u.get("port")) if "port" in u else u["label"]
+        ur = UnitResult(u["uid"], label, u["resolver_id"], u["name"], u["operator"], u["kind"], u["filtering"],
                         u.get("ecs"), u["protocol"], u["ip"], u.get("host", ""), optional=u.get("optional", False))
         ur.family = int(u.get("family", 6 if ":" in u["ip"] else 4))
         ur.baseline = u["kind"] == "network"
         st = status.get(u["uid"], {})
         ur.resent = st.get("resent", 0)
         ur.disabled = st.get("disabled", "")
+        ur.disabled_kind = st.get("disabled_kind") or _old_kind(ur.disabled)
         ur.backoff_pauses = st.get("backoff_pauses", 0)
         ur.excused = st.get("excused", 0)
         units[ur.uid] = ur
@@ -280,13 +298,14 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
         if ok_:
             first_asker.setdefault((ok_, r["q"], r.get("qt", "A")), r["unit"])
 
-    # ---- domain existence (from unfiltered, non-router units)
+    # ---- domain existence (from unfiltered public resolvers). The router and Automatic DNS may filter without
+    # saying so (AdGuard Home, Pi-hole, an internet provider's blocking), so they never vote.
     exist_votes: dict[str, Counter] = defaultdict(Counter)
     for r in raw:
         if r["kind"] not in ("popular", "repeat", "fresh") or r["unit"] not in units:
             continue
         u = units[r["unit"]]
-        if u.kind == "router" or u.filtering != "none":
+        if u.kind in LOCAL_KINDS or u.filtering != "none":
             continue
         out = r["outcome"]
         if out == "nodata" and r.get("qt", "A") != "A":
@@ -299,7 +318,7 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
         r["outcome"] == "answer" or (r["outcome"] == "nodata" and r.get("qt", "A") != "A"))}
     fail_units: dict[str, set[str]] = defaultdict(set)
     for r in raw:
-        if r["kind"] in ("popular", "repeat", "fresh") and r["unit"] in units and units[r["unit"]].kind != "router" \
+        if r["kind"] in ("popular", "repeat", "fresh") and r["unit"] in units and units[r["unit"]].kind not in LOCAL_KINDS \
                 and units[r["unit"]].filtering == "none" and (not r["ok"] or r["outcome"] == "servfail"):
             fail_units[r["q"]].add(r["unit"])
     unstable: set[str] = set()
@@ -321,7 +340,8 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
     # Zones where most units said the random names do not exist. Only there is an answer a rewrite.
     zone_votes: dict[str, Counter] = defaultdict(Counter)
     for r in raw:
-        if r["kind"] == "uncached" and r["ok"] and r["unit"] in units and units[r["unit"]].filtering == "none":
+        if r["kind"] == "uncached" and r["ok"] and r["unit"] in units and units[r["unit"]].filtering == "none" \
+                and units[r["unit"]].kind not in LOCAL_KINDS:
             zone_votes[r.get("zone") or ""][r["unit"], r["outcome"] in ("nxdomain", "nodata")] += 1
     nx_zones: set[str] = set()
     for z, c in zone_votes.items():
@@ -342,6 +362,9 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
     per_domain_ms: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
     first_ip: dict[tuple[str, str], str] = {}
     race_pop: dict[str, dict[str, float]] = defaultdict(dict)
+    # popular lookups asked after another address of the same operator had asked the name: where each went
+    after_refs: dict[str, list[tuple[list[float], int]]] = defaultdict(list)
+    race_after: dict[str, list[str]] = defaultdict(list)
     race_unc: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
     http_ip: dict[tuple[str, str], str] = {}
     for r in raw:
@@ -391,7 +414,7 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
             elif ok and out == "sinkhole":
                 verdict = "blocked"
             elif ok and out in ("nxdomain", "nodata", "refused"):
-                verdict = "blocked" if (u.filtering != "none" or u.kind == "router") else "wrong"
+                verdict = "blocked" if (u.filtering != "none" or u.kind in LOCAL_KINDS) else "wrong"
             else:
                 verdict = "fail"
         if verdict == "correct":
@@ -427,12 +450,20 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
             continue
         if r.get("reconn") and u.protocol not in ("udp", "tcp"):
             continue  # paid a handshake: counted under reconnects, kept out of reuse latency
+        after = False
         if kind == "popular":
             by_qt[u.uid][qt].append(ms)
             u.popular.append(ms)
             ok_ = op_key(u)
-            u.popular_after.append(bool(ok_) and first_asker.get((ok_, r["q"], qt), u.uid) != u.uid)
+            after = bool(ok_) and first_asker.get((ok_, r["q"], qt), u.uid) != u.uid
+            u.popular_after.append(after)
             per_domain_ms[r["q"]][u.uid].append(ms)
+            if after:
+                # where this sample went, so a shared-cache correction reaches every view of it
+                after_refs[u.uid] += [(by_qt[u.uid][qt], len(by_qt[u.uid][qt]) - 1),
+                                      (per_domain_ms[r["q"]][u.uid], len(per_domain_ms[r["q"]][u.uid]) - 1)]
+                if u.uid not in race_pop[r["q"]]:
+                    race_after[u.uid].append(r["q"])
             race_pop[r["q"]].setdefault(u.uid, ms)
             if r.get("ans") and qt in ("A", "AAAA") and (r["q"], u.uid) not in first_ip:
                 first_ip[(r["q"], u.uid)] = r["ans"][0]
@@ -443,6 +474,9 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
             race_unc[r.get("zone") or ""][u.uid].append(ms)
         by_min[u.uid][int(r["t"] // bucket) * bucket].append(ms)
         by_round[u.uid][r.get("round", 0)][kind].append(ms)
+        if after:
+            bm, br = by_min[u.uid][int(r["t"] // bucket) * bucket], by_round[u.uid][r.get("round", 0)][kind]
+            after_refs[u.uid] += [(bm, len(bm) - 1), (br, len(br) - 1)]
 
     # ---- probes
     connect: dict[str, list[float]] = defaultdict(list)
@@ -524,6 +558,11 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
                 for u in members:
                     u.popular = [ms + effect if after else ms for ms, after in zip(u.popular, u.popular_after, strict=False)]
                     u.sibling_adjust_ms = round(effect, 2)
+                    # the same samples in the per-type, per-name, timeline and round views, and the race
+                    for lst, i in after_refs.get(u.uid, []):
+                        lst[i] += effect
+                    for q in race_after.get(u.uid, []):
+                        race_pop[q][u.uid] += effect
         operator_cache.append(entry)
 
     # ---- per unit summary
@@ -577,18 +616,18 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
             if p_ is not None:
                 u.rounds.append((rnd, wp * p_ + wu * c_ if c_ is not None else p_))
         # eligibility
-        if u.disabled and (u.disabled.startswith("unreachable") or u.disabled.startswith("not offered")):
+        if u.disabled and u.disabled_kind in ("unreachable", "not-offered"):
             u.why_not = u.disabled
         elif u.hijack:
-            u.why_not = (f"answered {u.hijack} names that do not exist, which most other resolvers correctly "
-                         "reported as missing (it rewrites NXDOMAIN)")
+            u.why_not = (f"Gave an address for {u.hijack} domains that do not exist, where other servers reported no "
+                         "such domain (NXDOMAIN). This server rewrites missing-domain answers.")
         elif n < min_samples:
-            u.why_not = f"not enough queries to judge ({n} < {min_samples})"
+            u.why_not = f"Too few lookups to rank: {n}, and ranking needs at least {min_samples}."
         elif u.everyday is None:
-            u.why_not = "no correct answers to time"
+            u.why_not = "No correct answers to time."
         elif u.success is not None and u.success < floor:
-            u.why_not = (f"reliability too low: {u.success:.1%} answered correctly, below {floor:.0%} "
-                         f"(95% range {u.success_lo:.1%} to {wilson(u.correct, n)[1]:.1%})")
+            u.why_not = (f"Answered {u.success:.1%} of lookups correctly, below the {floor:.0%} needed to rank "
+                         f"(95% range {u.success_lo:.1%} to {wilson(u.correct, n)[1]:.1%}).")
         else:
             u.eligible = True
 

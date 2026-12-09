@@ -45,10 +45,16 @@ ANALYSIS_RANGES = {
 }
 
 
+def _whole(v: Any) -> int | None:
+    n = _num(v)
+    return int(n) if n is not None and n == int(n) else None
+
+
 def _num(v: Any) -> float | None:
-    if isinstance(v, bool):
+    """A number, or None for anything else (the window sends NaN for a field that holds no valid number)."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v:
         return None
-    return float(v) if isinstance(v, (int, float)) else None
+    return float(v)
 
 
 def limit_ranges(approved: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -206,7 +212,8 @@ def check_device(d: dict[str, Any], unit_ids: set[str]) -> list[dict[str, str]]:
     protos = d.get("protocols") or []
     if not protos or any(p not in PROTOCOLS for p in protos):
         problems.append({"field": "protocols", "error": "Tick at least one protocol the device can use."})
-    slots, mins = d.get("slots"), d.get("min_operators")
+    # The window sends numbers as floats (3.0): a whole number counts, whatever its type.
+    slots, mins = _whole(d.get("slots")), _whole(d.get("min_operators"))
     if not isinstance(slots, int) or not 1 <= slots <= 8:
         problems.append({"field": "slots", "error": "A device takes 1 to 8 servers."})
     if not isinstance(mins, int) or not isinstance(slots, int) or not 1 <= mins <= slots:

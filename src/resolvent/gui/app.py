@@ -170,6 +170,7 @@ class MainWindow:
             self.theme.reload_text()
         elif key in (winfx.DESKTOP_KEY, winfx.COLORS_KEY):
             self.backdrop.refresh()
+            self.theme.reload_motion()   # "Animation effects" is kept with the desktop settings (UserPreferencesMask)
         else:
             self.theme.set_mica(winfx.apply(self.window, bool(theme.dark)))
 

@@ -54,6 +54,7 @@ class Theme(QObject):
         self._mode = mode if mode in MODES else "auto"
         self._mica = False
         self._text = text_scale()
+        self._motion = motion_on()
         hints = QGuiApplication.styleHints()
         hints.colorSchemeChanged.connect(lambda *_: self.changed.emit())
 
@@ -68,6 +69,16 @@ class Theme(QObject):
 
     def _get_text(self) -> float:
         return self._text
+
+    def _get_motion(self) -> bool:
+        return self._motion
+
+    def reload_motion(self) -> None:
+        """Read the Windows "Animation effects" setting again."""
+        new = motion_on()
+        if new != self._motion:
+            self._motion = new
+            self.changed.emit()
 
     def reload_text(self) -> None:
         """Read the Windows text size again (it was changed in Settings while the window was open)."""
@@ -104,6 +115,18 @@ class Theme(QObject):
     mica = Property(bool, _get_mica, notify=changed)
     micaOverlay = Property(float, _get_mica_overlay, notify=changed)  # noqa: N815  (QML naming)
     text = Property(float, _get_text, notify=changed)   # Windows "Text size" (Accessibility), 1.0 to 2.25
+    motion = Property(bool, _get_motion, notify=changed)  # animations on (Windows "Animation effects")
+
+
+def motion_on() -> bool:
+    """Whether the window animates: the Windows "Animation effects" setting. RESOLVENT_MOTION=0 turns motion
+    off (the layout checks measure settled layouts, so they run without it)."""
+    env = os.environ.get("RESOLVENT_MOTION", "")
+    if env:
+        return env not in ("0", "off", "false")
+    from . import winfx
+
+    return winfx.animations_on()
 
 
 def text_scale() -> float:

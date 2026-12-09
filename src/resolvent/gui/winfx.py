@@ -69,6 +69,23 @@ class _PowerStatus(ctypes.Structure):
                 ("BatteryLifeTime", ctypes.c_ulong), ("BatteryFullLifeTime", ctypes.c_ulong)]
 
 
+SPI_GETCLIENTAREAANIMATION = 0x1042
+
+
+def animations_on() -> bool:
+    """Settings > Accessibility > Visual effects > Animation effects. Off means the user asked for no motion
+    in apps, so Resolvent changes things at once instead of animating them. True outside Windows."""
+    try:
+        import ctypes
+
+        value = ctypes.c_int(1)
+        if ctypes.WinDLL("user32").SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, ctypes.byref(value), 0):
+            return bool(value.value)
+    except (OSError, AttributeError):
+        pass
+    return True
+
+
 def battery_saver_on() -> bool:
     """Battery Saver (Energy Saver) is on: Microsoft shows Mica as a solid color then."""
     if sys.platform != "win32":

@@ -17,8 +17,11 @@ Rectangle {
     readonly property real delta: best && base ? best.score - base.score : 0
     readonly property bool narrow: width < 640 * theme.text
     readonly property var tally: dec && best ? dec.tally.filter(function (t) { return t.uid === best.uid })[0] || null : null
-    readonly property int evidence: tally ? tally.tied : 0
-    readonly property int needed: 4
+    // the decision's own reading of this server (decide.evidence), or the first-test note without a decision
+    readonly property var ev: tally && tally.evidence ? tally.evidence
+                              : {tied: 0, runs: 0, total: 4, recommended: false, note: hc.dec ? notCounted : noCounted}
+    readonly property string notCounted: "This server was not in any test on this network that counts toward a recommendation."
+    readonly property string noCounted: "No tests on this network count toward a recommendation yet. A recommendation needs 4 Standard or Thorough tests: 2 at peak hours and 2 off-peak, on at least 2 different days."
     Layout.fillWidth: true
     clip: true
     color: theme.c.card; radius: 8; border.color: theme.c.stroke
@@ -75,22 +78,19 @@ Rectangle {
         }
         Para { visible: !!hc.best && !hc.base; small: true
                text: "Your network's DNS was not in this test, so there is no baseline to compare with." }
-        // evidence: how many of the four deciding tests this resolver was tied with the best in
+        // evidence: in how many of the counted tests on this network this server was tied with the fastest
         ColumnLayout {
             visible: !!hc.best && !!hc.s && hc.s.profile !== "custom"
             Layout.fillWidth: true
             spacing: 4
-            Text { text: "EVIDENCE FOR A CHANGE  " + Math.min(hc.evidence, hc.needed) + " of " + hc.needed + " tests"
+            Text { text: "EVIDENCE"
                    color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text); font.weight: Font.DemiBold; font.letterSpacing: 0.5
                    Layout.fillWidth: true; wrapMode: Text.Wrap }
-            SegDots { total: Math.max(hc.needed, hc.dec ? hc.dec.runs : 0); filled: hc.evidence; Layout.preferredWidth: Math.min(260 * theme.text, parent.width) }
-            Para { small: true
-                   text: !hc.dec ? "Standard and Thorough tests on this network count. This one is the first."
-                         : hc.dec.ready && hc.evidence >= hc.dec.need_tied ? "Enough evidence: it was tied with the best in " + hc.evidence + " of " + hc.dec.runs + " tests. See Decide."
-                         : (hc.evidence < hc.needed ? (hc.needed - hc.evidence) + " more tests with it tied with the best are needed. " : "") + hc.dec.next }
+            SegDots { total: hc.ev.total; filled: hc.ev.tied; Layout.preferredWidth: Math.min(260 * theme.text, parent.width) }
+            Para { small: true; text: hc.ev.note }
         }
         Para { visible: !!hc.s && hc.s.profile === "custom"; small: true
-               text: "A Custom test: it can be compared, but Decide does not count it, because its length can differ from test to test." }
+               text: "Custom tests can be compared with other tests but do not count toward a recommendation, because their length can change from test to test." }
         Flow {
             Layout.fillWidth: true; spacing: 6
             Tag { visible: !!hc.s && !!hc.s.previous_on_network && hc.s.previous_on_network.warm; tone: "warn"; glyph: "\uE7BA"

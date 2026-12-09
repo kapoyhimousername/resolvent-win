@@ -179,6 +179,12 @@ async def cloudflare_site() -> str:
     return txt.strip().upper()[:8]
 
 
+def _carrier_sensitive(snap: winnet.Snapshot) -> bool:
+    """A connection whose internet provider can change under the same router: a phone hotspot (the SIM in
+    the phone decides) or a mobile data adapter."""
+    return bool(snap.hotspot) or bool(snap.adapter and snap.adapter.kind == "mobile")
+
+
 def network_id(snap: winnet.Snapshot, asn: str) -> str:
     """A stable id for this network.
 
@@ -192,6 +198,10 @@ def network_id(snap: winnet.Snapshot, asn: str) -> str:
     a = snap.adapter
     if snap.gateway_mac:
         basis = "|".join([a.kind if a else "", "mac:" + snap.gateway_mac.lower()])
+        if _carrier_sensitive(snap):
+            # A phone hotspot or a mobile adapter keeps its MAC when the SIM changes: a Globe test and a
+            # Smart test through the same phone are two networks.
+            basis += "|" + providers.of(asn).key
     else:
         router = "ip:" + snap.gateway + "|dns:" + ",".join(sorted(snap.network_dns or snap.dns))
         basis = "|".join([a.kind if a else "", router, providers.of(asn).key])
@@ -204,7 +214,8 @@ def _same_router(saved: dict[str, dict[str, Any]], snap: winnet.Snapshot,
     or more than one fits, so two networks are never mixed up.
 
     In order:
-    1. The router's MAC address, when both sides have it. The provider does not matter here.
+    1. The router's MAC address, when both sides have it. The provider does not matter here, except through a
+       phone hotspot or mobile adapter, where another provider family means another SIM.
     2. The Wi-Fi name, when both sides have it and the router's address is the same, for a router whose MAC
        changed (a phone hotspot can use a new MAC each time). The providers must then be known and of one
        family, so a neighbour's network with the same name and the same default address is not taken for it.
@@ -229,8 +240,16 @@ def _same_router(saved: dict[str, dict[str, Any]], snap: winnet.Snapshot,
             return hits[0]
         return ("", None) if hits else None
 
+    def carrier_ok(v: dict[str, Any]) -> bool:
+        """Through a phone hotspot, a known provider of another family is another network (another SIM)."""
+        if not _carrier_sensitive(snap) or not family:
+            return True
+        saved_family = providers.of(str(v.get("asn", ""))).key
+        return not saved_family or saved_family == family
+
     if mac:
-        found = one([(k, v) for k, v in same_kind.items() if str(v.get("gateway_mac", "")).lower() == mac])
+        found = one([(k, v) for k, v in same_kind.items()
+                     if str(v.get("gateway_mac", "")).lower() == mac and carrier_ok(v)])
         if found is not None:
             return found
     if ssid:

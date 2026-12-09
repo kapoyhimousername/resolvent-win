@@ -13,6 +13,7 @@ from datetime import datetime
 from html import escape as e
 from typing import Any
 
+from . import decide
 from .stats import fmt_ms, fmt_pct
 
 PROTO = {"udp": "UDP", "tcp": "TCP", "dot": "DoT", "doh": "DoH", "doh3": "DoH3", "doq": "DoQ"}
@@ -119,25 +120,18 @@ def line_svg(series: list[dict[str, Any]], bands: list[list[float]], unit: str =
     return (f'<div class=legend>{legend}</div>' if legend else "") + "".join(out)
 
 
+CUSTOM_NOTE = ("Custom tests can be compared with other tests but do not count toward a recommendation, because "
+               "their length can change from test to test.")
 def _evidence_html(dec: dict[str, Any] | None, best: dict[str, Any] | None, profile: str | None) -> str:
     if profile == "custom":
-        return "<p class=small>A Custom test: it can be compared, but Decide does not count it, because its length can differ from test to test.</p>"
+        return f"<p class=small>{e(CUSTOM_NOTE)}</p>"
     if not best:
         return ""
-    tied = 0
-    if dec:
-        t = next((t for t in dec.get("tally", []) if t["uid"] == best["uid"]), None)
-        tied = t["tied"] if t else 0
-    total = max(4, dec["runs"] if dec else 0)
-    dots = "".join(f'<i class="{"on" if i < tied else ""}"></i>' for i in range(total))
-    if not dec:
-        note = "Standard and Thorough tests on this network count. This was the first."
-    elif dec.get("ready") and tied >= dec.get("need_tied", 3):
-        note = f"Enough evidence: tied with the best in {tied} of {dec['runs']} tests."
-    else:
-        note = (f"{4 - tied} more tests with it tied with the best are needed. " if tied < 4 else "") + dec.get("next", "")
-    return (f'<p class=eyebrow>Evidence for a change, when this report was written: {min(tied, 4)} of 4 tests</p>'
-            f'<div class=segs role="img" aria-label="{tied} of {total}">{dots}</div><p class=small>{e(note)}</p>')
+    ev = decide.evidence(dec, best["uid"])
+    dots = "".join(f'<i class="{"on" if i < ev["tied"] else ""}"></i>' for i in range(ev["total"]))
+    return (f'<p class=eyebrow>Evidence when this report was written</p>'
+            f'<div class=segs role="img" aria-label="Tied with the fastest in {ev["tied"]} of {ev["runs"]} tests">{dots}</div>'
+            f'<p class=small>{e(ev["note"])}</p>')
 
 
 def html_report(summary: dict[str, Any], decision: dict[str, Any] | None = None) -> str:

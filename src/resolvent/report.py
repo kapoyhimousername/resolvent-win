@@ -22,7 +22,7 @@ def _r(v: float | None, nd: int = 1) -> float | None:
 
 def unit_dict(u: UnitResult) -> dict[str, Any]:
     return {
-        "uid": u.uid, "label": u.label, "resolver_id": u.resolver_id, "name": u.name, "operator": u.operator,
+        "uid": u.uid, "label": u.label, "disabled_kind": u.disabled_kind, "resolver_id": u.resolver_id, "name": u.name, "operator": u.operator,
         "kind": u.kind, "filtering": u.filtering, "ecs": u.ecs, "protocol": u.protocol, "family": u.family,
         "ip": u.ip, "host": u.host, "eligible": u.eligible, "why_not": u.why_not, "disabled": u.disabled,
         "rank": u.rank, "tied_best": u.tied_best, "baseline": u.baseline, "reference": u.reference,
@@ -47,6 +47,10 @@ def unit_dict(u: UnitResult) -> dict[str, Any]:
     }
 
 
+# Raised when the summary's wording or fields change, so saved tests are written again on opening.
+SUMMARY_FORMAT = 3
+
+
 def judged_with(scoring: dict[str, Any], cfg: Config | None) -> str:
     """A short fingerprint of what a test was judged by: the scoring settings and the device list (its
     'keep' verdicts depend on each device's current servers). When it differs from the current settings,
@@ -54,7 +58,7 @@ def judged_with(scoring: dict[str, Any], cfg: Config | None) -> str:
     import hashlib
 
     devices = [dataclasses.asdict(d) for d in cfg.devices] if cfg else []
-    text = json.dumps({"scoring": scoring, "devices": devices}, sort_keys=True, default=str)
+    text = json.dumps({"scoring": scoring, "devices": devices, "format": SUMMARY_FORMAT}, sort_keys=True, default=str)
     return hashlib.sha1(text.encode()).hexdigest()[:16]
 
 
@@ -71,7 +75,7 @@ def build_summary(run_dir: Path, a: Analysis, cfg: Config | None) -> dict[str, A
         "time_of_day": meta.get("time_of_day", ""),
         "network": dict({k: net.get(k) for k in ("id", "name", "kind", "ssid")}, provider=net.get("provider") or {}),
         "previous_on_network": meta.get("previous_on_network"), "operator_cache": a.operator_cache,
-        "scoring": a.scoring, "judged_with": judged_with(a.scoring, cfg), "dead_names": a.dead_names,
+        "peak_hours": meta.get("peak_hours"), "scoring": a.scoring, "judged_with": judged_with(a.scoring, cfg), "dead_names": a.dead_names,
         "mode": meta.get("mode", "windows"), "choices": meta.get("choices", {}),
         "weights": list(a.weights), "failure_cost_ms": a.failure_cost_ms, "domain_counts": a.domain_counts,
         "dead_domains": a.dead_domains, "unstable_domains": a.unstable_domains,

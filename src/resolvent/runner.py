@@ -31,7 +31,7 @@ from . import __version__, networks, transports, winnet
 from .config import Budget, Config, Profile
 from .dnsmsg import is_public_ip
 from .pacing import Backoff, Bucket, Interval
-from .plan import Plan, Task, Unit
+from .plan import PROTO_LABEL, Plan, Task, Unit
 from .stats import median, wilson
 
 LOOKAHEAD = 8
@@ -59,6 +59,9 @@ class UnitState:
     queue: deque = field(default_factory=deque)
     inflight: int = 0
     disabled: str = ""
+    # Why the server stopped being tested, as a code the logic can rely on (the text above is for people):
+    # "not-offered", "unreachable", "failures", "rate-limit", "unreliable"
+    disabled_kind: str = ""
     consecutive_fail: int = 0
     strikes: int = 0
     done: int = 0
@@ -358,28 +361,35 @@ class Runner:
                 us.strikes += 1
                 us.consecutive_fail = 0
                 if us.strikes >= 3:
-                    us.disabled = f"{MAX_CONSECUTIVE_FAIL} failures in a row, three times (last: {r.error})"
+                    us.disabled = (f"Stopped after {MAX_CONSECUTIVE_FAIL} failed lookups in a row, three times. "
+                                   f"Last error: {transports.describe_error(r.error)}.")
+                    us.disabled_kind = "failures"
                     left = len(us.queue)
                     us.queue.clear()
-                    self.event(f"Stopped testing {us.unit.label}", f"{us.disabled}. {left} queries not sent.", "warn")
+                    self.event(f"Stopped testing {us.unit.label}", f"{us.disabled} {left} planned lookups were not sent.",
+                               "warn")
                 else:
                     us.backoff.paused_until = time.monotonic() + self.budget.backoff_pause_s
-                    self.event(f"Pausing {us.unit.label}", f"{MAX_CONSECUTIVE_FAIL} failures in a row (last: "
-                               f"{r.error}). Trying again in {self.budget.backoff_pause_s:.0f} s.", "warn")
+                    self.event(f"Paused {us.unit.label}", f"{MAX_CONSECUTIVE_FAIL} lookups in a row failed. Last error: "
+                               f"{transports.describe_error(r.error)}. Testing resumes in "
+                               f"{self.budget.backoff_pause_s:.0f} seconds.", "warn")
         self._early_verdict(us)
         if us.backoff.record(outcome, excused=excused):
             if us.backoff.pauses >= MAX_BACKOFFS and not us.disabled:
                 # Three bursts of errors are enough to judge it. More pauses would only hold the whole run open.
-                us.disabled = f"paused {us.backoff.pauses} times for bursts of errors (possible rate limiting)"
+                us.disabled = (f"Paused {us.backoff.pauses} times for bursts of errors. The DNS provider may limit "
+                               "how many lookups it answers.")
+                us.disabled_kind = "rate-limit"
                 left = len(us.queue)
                 us.queue.clear()
                 us.backoff.paused_until = 0.0
-                self.event(f"Stopped testing {us.unit.label}", f"{us.disabled}. {left} queries not sent.", "warn")
+                self.event(f"Stopped testing {us.unit.label}", f"{us.disabled} {left} planned lookups were not sent.",
+                           "warn")
             else:
-                self.event(f"Pausing {us.unit.label}", f"At least {us.backoff.min_bad} errors, more than "
-                           f"{self.budget.backoff_error_ratio:.0%} of its answers in "
-                           f"{self.budget.backoff_window_s:.0f} s. Paused for {self.budget.backoff_pause_s:.0f} s "
-                           "(possible rate limiting).", "warn")
+                self.event(f"Paused {us.unit.label}", f"{us.backoff.min_bad} or more errors in "
+                           f"{self.budget.backoff_window_s:.0f} seconds, more than {self.budget.backoff_error_ratio:.0%} "
+                           f"of its answers. Testing resumes in {self.budget.backoff_pause_s:.0f} seconds. The DNS "
+                           "provider may limit how many lookups it answers.", "warn")
         if task.kind == "popular" and task.qname in self.repeat_names and r.ok:
             us.queue.appendleft(Task("repeat", task.qname, set_id=task.set_id, rdtype=task.rdtype,
                                      not_before=time.monotonic() + random.uniform(2.0, 8.0)))
@@ -400,11 +410,12 @@ class Runner:
             return
         hi = wilson(n - bad, n)[1]
         if hi is not None and hi < floor:
-            us.disabled = (f"reliability clearly below the {floor:.0%} floor after {n} queries "
-                           f"({(n - bad) / n:.1%} answered, 95% upper bound {hi:.1%})")
+            us.disabled = (f"Answered {(n - bad) / n:.1%} of {n} lookups correctly. Ranking needs {floor:.0%}, and "
+                           f"more lookups could not reach it (95% upper bound {hi:.1%}).")
+            us.disabled_kind = "unreliable"
             left = len(us.queue)
             us.queue.clear()
-            self.event(f"Stopped testing {us.unit.label}", f"{us.disabled}. {left} queries not sent.", "warn")
+            self.event(f"Stopped testing {us.unit.label}", f"{us.disabled} {left} planned lookups were not sent.", "warn")
 
     def _network_check(self) -> None:
         """If most units fail at once, the problem is the network, not the resolvers: pause everything."""
@@ -457,13 +468,18 @@ class Runner:
                     break
                 except Exception as e:  # noqa: BLE001
                     c, d = transports.classify_exc(e)
-                    err = c + (f" ({d})" if d else "")
+                    err = transports.describe_error(c) + (f": {d}" if d else "")
                     await self._close(us)
                     if attempt == 1 and not self.stop:
                         await asyncio.sleep(3)
             if err:
-                us.disabled = ("not offered at this address (optional endpoint): " if us.unit.optional
-                               else "unreachable at start: ") + err
+                if us.unit.optional:
+                    us.disabled = (f"This server does not offer {PROTO_LABEL.get(us.unit.protocol, us.unit.protocol)} "
+                                   f"at this address ({err}).")
+                    us.disabled_kind = "not-offered"
+                else:
+                    us.disabled = f"Could not reach this server when the test started ({err})."
+                    us.disabled_kind = "unreachable"
                 self._w(self._probes, {"type": "unit-down", "t": time.time(), "unit": us.unit.uid, "why": us.disabled,
                                        "optional": us.unit.optional})
                 self.emit({"type": "unit-down", "unit": us.unit.uid, "label": us.unit.label, "why": us.disabled,
@@ -604,10 +620,10 @@ class Runner:
             self.repeat_names = self.plan.repeat_names[rnd]
             for uid, tasks in per_unit.items():
                 us = self.units[uid]
-                if us.unit.optional and us.disabled.startswith("not offered"):
+                if us.unit.optional and us.disabled_kind == "not-offered":
                     continue
-                if us.disabled.startswith(f"{MAX_CONSECUTIVE_FAIL} failures"):
-                    us.disabled, us.consecutive_fail, us.strikes = "", 0, 0  # a new chance each round
+                if us.disabled_kind == "failures":
+                    us.disabled, us.disabled_kind, us.consecutive_fail, us.strikes = "", "", 0, 0  # a new chance each round
                 if not us.disabled:
                     us.queue.extend(tasks)
             self.round_starts.append(time.time())
@@ -635,7 +651,7 @@ class Runner:
         return {"started": t0, "finished": time.time(), "queries": self.counts["queries"],
                 "errors": self.counts["errors"], "stop_reason": self.stop_reason if stopped_early else "",
                 "disturbed": self.disturbed, "round_starts": self.round_starts, "max_lag_ms": round(self.max_lag_ms, 1),
-                "unit_status": {uid: {"disabled": u.disabled, "done": u.done, "failed": u.failed,
+                "unit_status": {uid: {"disabled": u.disabled, "disabled_kind": u.disabled_kind, "done": u.done, "failed": u.failed,
                                       "backoff_pauses": u.backoff.pauses, "excused": u.excused,
                                       "retries": u.retries, "resent": u.resent} for uid, u in self.units.items()}}
 

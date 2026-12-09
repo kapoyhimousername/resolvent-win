@@ -1,6 +1,6 @@
-// The decision for one device across the counted tests: keep or change, which servers, how many tests they
-// won, and how much faster or slower than the network's own DNS they were in every test. The radar web
-// sits behind it, as on the hero card.
+// The decision for one device across the counted tests that include it (decide._device_decisions): use, keep
+// or change, which servers, the count behind it, and how much faster or slower than Automatic DNS the first
+// server was in each test. The radar web sits behind it, as on the hero card.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -11,7 +11,11 @@ Rectangle {
     property var d: null              // one entry of the network's "devices"
     property bool ready: false
     readonly property bool narrow: width < 560 * theme.text
-    readonly property bool change: !!d && d.verdict.indexOf("Change") === 0
+    readonly property bool change: !!d && (d.outcome === "change" || d.outcome === "use")
+    // the count behind the verdict: with current servers, the tests that suggested a change, otherwise the
+    // tests in which the first pick was tied with the fastest
+    readonly property bool byChanges: !!d && d.current.length > 0
+    readonly property int count: !d ? 0 : byChanges ? (d.changes || 0) : d.won
     Layout.fillWidth: true
     implicitHeight: col.implicitHeight + 36
     radius: 8
@@ -30,23 +34,30 @@ Rectangle {
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 18 }
         anchors.rightMargin: dcd.narrow ? 18 : 18 + Math.min(200 * theme.text, dcd.width * 0.3)
         spacing: 8
-        Text { text: dcd.d ? "DECISION FOR " + dcd.d.name.toUpperCase() : ""; color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text)
+        Text { text: dcd.d ? dcd.d.name.toUpperCase() : ""; color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text)
                font.weight: Font.DemiBold; font.letterSpacing: 0.6; Layout.fillWidth: true; wrapMode: Text.Wrap }
         Text { text: dcd.d ? dcd.d.verdict : ""; color: theme.c.tx; font.pixelSize: Math.round(18 * theme.text); font.weight: Font.Bold
                Layout.fillWidth: true; wrapMode: Text.Wrap }
-        Text { visible: !!dcd.d && dcd.d.runs > 0; text: dcd.d ? "WON " + dcd.d.won + " OF " + dcd.d.runs + " TESTS" : ""
-               color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text); font.weight: Font.DemiBold; font.letterSpacing: 0.5; Layout.fillWidth: true }
-        SegDots { visible: !!dcd.d && dcd.d.runs > 0; total: dcd.d ? dcd.d.runs : 0; filled: dcd.d ? dcd.d.won : 0
+        Text { visible: !!dcd.d && dcd.d.runs > 0
+               text: !dcd.d ? "" : (dcd.byChanges ? "CHANGE SUGGESTED IN " : "TIED WITH THE FASTEST IN ") + dcd.count + " OF " + dcd.d.runs
+                                   + " TESTS" + (dcd.d.need ? ", " + dcd.d.need + " NEEDED" : "")
+               color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text); font.weight: Font.DemiBold; font.letterSpacing: 0.5
+               Layout.fillWidth: true; wrapMode: Text.Wrap }
+        SegDots { visible: !!dcd.d && dcd.d.runs > 0; total: dcd.d ? dcd.d.runs : 0; filled: dcd.count
                   Layout.preferredWidth: Math.min(280 * theme.text, col.width) }
         Para {
             visible: !!dcd.d && dcd.d.delta_mean != null
             small: true
             text: !dcd.d || dcd.d.delta_mean == null ? ""
-                  : (dcd.d.delta_mean < 0 ? "−" : "+") + Math.abs(dcd.d.delta_mean).toFixed(0) + " ms compared with your network's DNS on average, and between "
-                    + (dcd.d.delta_lo < 0 ? "−" : "+") + Math.abs(dcd.d.delta_lo).toFixed(0) + " and " + (dcd.d.delta_hi < 0 ? "−" : "+") + Math.abs(dcd.d.delta_hi).toFixed(0)
-                    + " ms in every test." + (dcd.d.delta_mean > 0 ? " Encrypted DNS costs a little time for the privacy it gives." : "")
+                  : dcd.d.labels[0] + " compared with Automatic DNS: " + (dcd.d.delta_mean < 0 ? "−" : "+") + Math.abs(dcd.d.delta_mean).toFixed(0)
+                    + " ms per lookup on average, from " + (dcd.d.delta_lo < 0 ? "−" : "+") + Math.abs(dcd.d.delta_lo).toFixed(0) + " to "
+                    + (dcd.d.delta_hi < 0 ? "−" : "+") + Math.abs(dcd.d.delta_hi).toFixed(0) + " ms across tests."
+                    + (dcd.d.delta_mean > 0 ? " Encrypted DNS usually adds a few milliseconds, which buys privacy from the internet provider." : "")
         }
         Para { visible: !!dcd.d && dcd.d.labels.length > 0; small: true; color: theme.c.tx3
-               text: dcd.d ? "Picked most often: " + dcd.d.labels.join(" and ") + "." + (dcd.d.current.length ? " Uses now: " + dcd.d.current.length + " known server" + (dcd.d.current.length > 1 ? "s" : "") + "." : " Add the servers it uses now in Settings, Devices, to get a keep or change answer.") : "" }
+               text: !dcd.d ? "" : dcd.d.current.length
+                     ? "Uses now: " + (dcd.d.current_labels || dcd.d.current).join(" and ") + "."
+                       + (dcd.d.outcome === "change" || !dcd.d.changes ? "" : " Suggested most often when a change was suggested: " + dcd.d.labels.join(" and ") + ".")
+                     : "Picked most often: " + dcd.d.labels.join(" and ") + ". To get a keep or change answer, enter the servers this device uses now in Settings > Devices." }
     }
 }

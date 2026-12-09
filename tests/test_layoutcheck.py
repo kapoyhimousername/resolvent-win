@@ -60,7 +60,7 @@ def test_button_in_a_wrapping_row_keeps_its_text(app, tmp_path):
     body = ("property var theme: QtObject { property var c: ({acc: 'blue', accTx: 'white', tx: 'black', card: 'white', "
             "card2: 'white', track: 'grey', stroke2: 'grey'}) }\n"
             "BtnRow { width: 380\n Btn { text: 'Open the settings folder'; glyph: 'x'; tip: 'a' }\n Btn { text: 'Stop the test'; tip: 'b' }\n"
-            " Btn { text: 'No tooltip' } }")
+            " Btn { text: 'No tooltip' }\n Btn { glyph: 'y' }\n Btn { text: 'Save'; tip: 'Save it now' } }")
     qml = tmp_path / "scene.qml"
     parts = QUrl.fromLocalFile(os.path.join(qml_dir, "parts")).toString()   # a file:/// URL on Windows too
     qml.write_text(f"import QtQuick\nimport QtQuick.Layouts\nimport '{parts}'\n"
@@ -73,7 +73,9 @@ def test_button_in_a_wrapping_row_keeps_its_text(app, tmp_path):
     widths = {str(i.property("text")): i.width() for i in layoutcheck.walk(view.rootObject()) if i.inherits("QQuickText")}
     assert widths.get("Open the settings folder", 0) > 100 and widths.get("Stop the test", 0) > 50, widths
     problems, elided = layoutcheck.check(view.rootObject(), "case")
-    assert problems == ["case: a control has no tooltip: 'No tooltip'"] and elided == 0, (problems, sorted(layoutcheck.ELIDED))
+    # a labeled button needs no tooltip, an icon button does, and a tooltip must add to its label
+    assert problems == ["case: an icon button has no tooltip", "case: a tooltip repeats its label: 'Save it now'"] \
+        and elided == 0, (problems, sorted(layoutcheck.ELIDED))
 
 
 def test_wrapped_text_passes(app, tmp_path):

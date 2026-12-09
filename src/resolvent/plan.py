@@ -15,6 +15,14 @@ from .config import ENCRYPTED, Config, Profile
 PROTO_LABEL = {"udp": "UDP", "tcp": "TCP", "dot": "DoT", "doh": "DoH", "doh3": "DoH3", "doq": "DoQ"}
 
 
+def unit_label(name: str, protocol: str, ip: str, port: int | None = None) -> str:
+    """How a server (one address with one protocol) is named everywhere: "Quad9 9.9.9.9 (DoT)", with the
+    port when it is not the protocol's usual one: "Control D 76.76.2.0 (DoH3, port 8443)"."""
+    proto = PROTO_LABEL.get(protocol, protocol)
+    extra = f", port {port}" if port and port not in (53, 443, 853) else ""
+    return f"{name} {ip} ({proto}{extra})"
+
+
 @dataclass
 class Choices:
     """What you picked on the main screen."""
@@ -44,8 +52,7 @@ class Unit:
 
     @property
     def label(self) -> str:
-        port = "" if self.port in (53, 443, 853) else f" port {self.port}"
-        return f"{self.name} [{PROTO_LABEL.get(self.protocol, self.protocol)} {self.ip}{port}]"
+        return unit_label(self.name, self.protocol, self.ip, self.port)
 
     @property
     def encrypted(self) -> bool:

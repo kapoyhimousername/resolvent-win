@@ -157,9 +157,14 @@ def check(root: QQuickItem, label: str = "") -> tuple[list[str], int]:
             if shown is not None and int(shown.property("lineCount") or 1) > 1:
                 problems.append(f"{label}: a label wraps although its control has room: {str(shown.property('text'))[:60]!r}")
         if (cls.startswith("Btn_QMLTYPE") or cls.startswith("CheckChip_QMLTYPE")) and _visible(item):
-            if not str(item.property("tip") or "").strip():
-                name = str(item.property("text") or item.property("title") or "")
-                problems.append(f"{label}: a control has no tooltip: {name[:60]!r}")
+            # A tooltip is needed where the control shows no words (an icon button), and must add something
+            # to the words it shows: a tooltip that repeats its label only gets in the way.
+            tip = str(item.property("tip") or "").strip()
+            name = str(item.property("text") or item.property("title") or "").strip()
+            if not name and not tip:
+                problems.append(f"{label}: an icon button has no tooltip")
+            elif tip and name and _same_words(tip, name):
+                problems.append(f"{label}: a tooltip repeats its label: {tip[:60]!r}")
         if not item.inherits("QQuickText") or not _visible(item):
             continue
         text = str(item.property("text") or "")
@@ -238,6 +243,17 @@ def sweep(app: Any, main: Any, pages: tuple[str, ...] = PAGES, sizes: tuple[tupl
 
 
 ICON_FONT = "Segoe Fluent Icons"
+
+
+def _same_words(tip: str, name: str) -> bool:
+    """True when a tooltip says little more than the label: the same words, give or take two."""
+    import re
+
+    def words(t: str) -> list[str]:
+        return re.findall(r"[a-z0-9]+", t.lower())
+
+    t, n = words(tip), words(name)
+    return bool(n) and len(t) <= len(n) + 2 and set(n) <= set(t)
 
 
 def missing_icons() -> list[str]:
@@ -367,6 +383,9 @@ def run(out_path: str | None = None, wait_s: float = 60.0) -> int:
     import json
     import os
     import sys
+
+    # Measure settled layouts: with motion on, a card can be caught halfway through its entrance.
+    os.environ["RESOLVENT_MOTION"] = "0"
 
     from resolvent.gui.app import MainWindow, create_application
 
