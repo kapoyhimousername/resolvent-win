@@ -73,6 +73,7 @@ Item { visible: dv.networks !== null && dv.networks.length === 0; Layout.fillWid
                             required property var modelData
                             readonly property bool done: modelData.have >= modelData.need
                             Layout.fillWidth: true
+                            Layout.fillHeight: true      // one height for the row, when one tile's count wraps
                             implicitHeight: tileRow.implicitHeight + 24
                             radius: 10
                             color: theme.c.well

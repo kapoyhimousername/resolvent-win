@@ -139,13 +139,14 @@ ScrollView {
                         delegate: Rectangle {     // an inset well on the feature card
                             required property var modelData
                             Layout.fillWidth: true
+                            Layout.fillHeight: true      // one height per row, when one tile's text wraps
                             implicitHeight: tile.implicitHeight + 20
                             radius: 10; color: theme.c.well; border.color: theme.c.stroke
                             HoverHandler { id: th }
                             ToolTip.visible: th.hovered; ToolTip.delay: 500; ToolTip.text: modelData.tip
                             ColumnLayout {
                                 id: tile
-                                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 12 }
+                                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12; topMargin: 10 }
                                 spacing: 1
                                 Text { text: modelData.k; color: theme.c.tx3Hi; font.pixelSize: Math.round(11 * theme.text)
                                        font.weight: Font.DemiBold; font.letterSpacing: 0.8; font.capitalization: Font.AllUppercase
