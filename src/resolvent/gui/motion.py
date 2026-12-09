@@ -7,8 +7,14 @@ Three modes:
 - off: RESOLVENT_MOTION=0 or off. Every duration is 0, so the layout check and the screenshots measure settled
   layouts and nothing is caught halfway.
 
-`ambient` is false when Battery Saver is on as well, which stops the loops (radar sweep, packet trails) and
-keeps the rest. Durations are the Windows ones (83, 167, 250, 333 ms) with 500 ms for data reveals.
+The user can also choose in Settings > Appearance and files: "system" follows Windows (the default), "full"
+keeps every animation even when Windows turns them off, and "reduced" keeps only fades.
+
+`ambient` is false when Battery Saver is on as well, which stops the loops (radar sweep, packet trails, live
+tiles) and keeps the rest. Durations are the Windows ones (83, 167, 250, 333 ms) with 500 ms for data reveals.
+
+`epoch` goes up each time a page or a section comes into view. Cards on it then enter again from the top
+down, and cards below the fold enter when they are scrolled into view.
 
 It is an object apart from `theme`, so a change of motion does not evaluate every color binding again.
 """
@@ -16,7 +22,7 @@ from __future__ import annotations
 
 import os
 
-from PySide6.QtCore import Property, QObject, Signal
+from PySide6.QtCore import Property, QObject, Signal, Slot
 
 
 def system_reduced() -> bool:
@@ -39,11 +45,31 @@ def forced_mode() -> str:
 class Motion(QObject):
     changed = Signal()
 
-    def __init__(self, parent: QObject | None = None) -> None:
+    epochChanged = Signal()  # noqa: N815  (QML naming)
+
+    def __init__(self, parent: QObject | None = None, choice: str = "system") -> None:
         super().__init__(parent)
         self._forced = forced_mode()
         self._reduced = system_reduced()
         self._low_power = False
+        self._choice = choice if choice in ("system", "full", "reduced") else "system"
+        self._epoch = 0
+
+    def _get_choice(self) -> str:
+        return self._choice
+
+    @Slot(str)
+    def setChoice(self, choice: str) -> None:  # noqa: N802  (QML naming)
+        """The user's choice in Settings: system (follow Windows), full or reduced."""
+        if choice in ("system", "full", "reduced") and choice != self._choice:
+            self._choice = choice
+            self.changed.emit()
+
+    @Slot()
+    def bump(self) -> None:
+        """A page or section came into view: its cards enter again."""
+        self._epoch += 1
+        self.epochChanged.emit()
 
     def refresh(self) -> None:
         """Read the Windows setting again (WM_SETTINGCHANGE)."""
@@ -58,7 +84,11 @@ class Motion(QObject):
             self.changed.emit()
 
     def _mode(self) -> str:
-        return self._forced or ("reduced" if self._reduced else "full")
+        if self._forced:
+            return self._forced
+        if self._choice != "system":
+            return self._choice
+        return "reduced" if self._reduced else "full"
 
     def _full(self) -> bool:
         return self._mode() == "full"
@@ -68,6 +98,9 @@ class Motion(QObject):
         return full if m == "full" else reduced if m == "reduced" else 0
 
     mode = Property(str, _mode, notify=changed)
+    choice = Property(str, _get_choice, notify=changed)
+    systemReduced = Property(bool, lambda s: s._reduced, notify=changed)  # noqa: N815
+    epoch = Property(int, lambda s: s._epoch, notify=epochChanged)
     on = Property(bool, _full, notify=changed)                     # travel, scale, count-ups, draw-in
     ambient = Property(bool, lambda s: s._full() and not s._low_power, notify=changed)   # loops
     tap = Property(int, lambda s: s._ms(83, 83), notify=changed)        # feedback fades
@@ -78,6 +111,9 @@ class Motion(QObject):
     draw = Property(int, lambda s: s._ms(600), notify=changed)          # chart lines
     stagger = Property(int, lambda s: s._ms(40), notify=changed)        # between cards entering
     travel = Property(int, lambda s: 12 if s._full() else 0, notify=changed)
+    swap = Property(int, lambda s: s._ms(460, 120), notify=changed)     # page and section transitions
+    depth = Property(int, lambda s: 40 if s._full() else 0, notify=changed)   # px a page travels in
+    tile = Property(int, lambda s: s._ms(560), notify=changed)          # live tile flip
     # Bezier curves for Easing.BezierSpline: Windows "fast in", Fluent decelerate max, Material standard,
     # Windows "soft out".
     decel = Property("QVariantList", lambda s: [0, 0, 0, 1, 1, 1], constant=True)  # type: ignore[arg-type]

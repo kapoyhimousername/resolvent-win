@@ -72,12 +72,19 @@ ScrollView {
                    text: pg.error !== "" ? pg.error : pg.note; wrapMode: Text.Wrap
                    color: pg.error !== "" ? theme.c.red : theme.c.grn; font.pixelSize: Math.round(13 * theme.text) }
         }
-        ResolversSection { visible: pg.section === "resolvers"; page: pg }
-        NamesSection { visible: pg.section === "names"; page: pg }
-        WebsitesSection { visible: pg.section === "websites"; page: pg }
-        DevicesSection { visible: pg.section === "devices"; page: pg }
-        LimitsSection { visible: pg.section === "limits"; page: pg }
-        LookSection { visible: pg.section === "look"; page: pg }
+        // the sections in one column, so a change of section slides the new one in from its side of the tabs
+        ColumnLayout {
+            id: sectionHost
+            Layout.fillWidth: true
+            spacing: 0
+            Swap { target: sectionHost; index: pg.sections.map(function (x) { return x.id }).indexOf(pg.section); vertical: false }
+            ResolversSection { visible: pg.section === "resolvers"; page: pg }
+            NamesSection { visible: pg.section === "names"; page: pg }
+            WebsitesSection { visible: pg.section === "websites"; page: pg }
+            DevicesSection { visible: pg.section === "devices"; page: pg }
+            LimitsSection { visible: pg.section === "limits"; page: pg }
+            LookSection { visible: pg.section === "look"; page: pg }
+        }
         Item { Layout.preferredHeight: 16 }
     }
 }

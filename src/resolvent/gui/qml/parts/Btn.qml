@@ -1,5 +1,8 @@
 // A button. accent: the primary action (one per screen), a lit gradient with a bright top rim and a soft
-// accent glow. Others are light glass. A press shrinks the button a little (not with reduced motion).
+// accent glow. Others are small panes of glass that lift on hover and sink when pressed. A press sends an
+// echo out from where it landed (the radar motif), shrinks the button, and lets it spring back with a
+// slight bounce on release. flash() confirms a finished action: the icon turns into a check mark that
+// pops, and turns back after a moment (for "Copy"). None of the motion happens with reduced motion.
 // Buttons start with a verb.
 import QtQuick
 import QtQuick.Controls
@@ -33,15 +36,33 @@ AbstractButton {
     ToolTip.delay: 500
     ToolTip.text: tip !== "" ? (label.truncated ? text + "\n" : "") + tip : text
     Accessible.name: text
-    scale: b.down && motion.on ? 0.97 : 1
-    Behavior on scale { enabled: motion.on; NumberAnimation { duration: b.down ? motion.tap : motion.fast; easing.type: Easing.OutCubic } }
-    background: Rectangle {
-        radius: 6
-        color: b.accent ? "transparent" : (b.down ? theme.c.track : b.hovered ? theme.c.card : theme.c.card2)
-        border.color: b.accent ? "transparent" : (b.hovered ? theme.c.stroke2 : theme.c.stroke)
-        border.width: 1
+    scale: b.down && motion.on ? 0.95 : 1
+    Behavior on scale {
+        enabled: motion.on
+        SpringAnimation { spring: b.down ? 9 : 4.2; damping: b.down ? 0.8 : 0.22; epsilon: 0.002 }   // pressed in fast, released with a bounce
+    }
+    // ---- confirmation: the icon becomes a check mark for 1.4 s
+    property bool done: false
+    function flash() { done = true; doneTimer.restart(); if (motion.on) pop.restart() }
+    Timer { id: doneTimer; interval: 1400; onTriggered: b.done = false }
+    SequentialAnimation {
+        id: pop
+        NumberAnimation { target: icon_; property: "scale"; from: 0.4; to: 1.25; duration: motion.fast; easing.type: Easing.OutCubic }
+        NumberAnimation { target: icon_; property: "scale"; to: 1; duration: motion.normal; easing.type: Easing.OutBack; easing.overshoot: 3 }
+    }
+    // ---- the echo: a ring that spreads from the press point and fades
+    onPressed: if (motion.on) { echo.cx = b.pressX; echo.cy = b.pressY; echoAnim.restart() }
+    background: Item {
         opacity: b.enabled ? 1 : 0.45
-        Behavior on color { enabled: motion.on; ColorAnimation { duration: motion.fast } }
+        readonly property int radius: 6
+        GlassSurface {                 // the other buttons: a small pane of glass
+            anchors.fill: parent
+            visible: !b.accent
+            level: 2; round: 6; leaf: false
+            hovered: b.hovered && b.enabled; pressed: b.down
+            light: hov.point.position; lightOn: b.hovered
+        }
+        HoverHandler { id: hov }
         RectangularShadow {            // the primary button's soft accent glow
             anchors.fill: parent
             visible: b.accent && b.enabled && GraphicsInfo.api !== GraphicsInfo.Software
@@ -69,6 +90,30 @@ AbstractButton {
                 }
             }
         }
+        Item {                         // the echo, clipped to the button
+            anchors.fill: parent
+            clip: true
+            Rectangle {
+                id: echo
+                property real cx: 0
+                property real cy: 0
+                property real k: 0
+                readonly property real reach: Math.hypot(Math.max(cx, b.width - cx), Math.max(cy, b.height - cy)) * 2
+                width: reach * k; height: width; radius: width / 2
+                x: cx - width / 2; y: cy - height / 2
+                color: "transparent"
+                border.width: 2
+                border.color: b.accent ? Qt.rgba(1, 1, 1, 0.55) : Qt.alpha(theme.c.acc, 0.5)
+                opacity: 0
+                visible: k > 0
+            }
+            ParallelAnimation {
+                id: echoAnim
+                NumberAnimation { target: echo; property: "k"; from: 0.05; to: 1; duration: motion.reveal; easing.type: Easing.OutCubic }
+                NumberAnimation { target: echo; property: "opacity"; from: 1; to: 0; duration: motion.reveal; easing.type: Easing.InQuad }
+                onStopped: echo.k = 0
+            }
+        }
         FocusRing { control: b; round: 6 }
     }
     contentItem: Item {
@@ -79,7 +124,8 @@ AbstractButton {
             anchors.centerIn: parent
             spacing: 8
             opacity: b.enabled ? 1 : 0.5     // a button that cannot be used now looks it
-            Glyph { id: icon_; visible: b.glyph !== ""; code: b.glyph; size: 14; color: b.accent ? theme.c.accTx : theme.c.tx
+            Glyph { id: icon_; visible: b.glyph !== ""; code: b.done ? "\uE73E" : b.glyph; size: 14
+                    color: b.done && !b.accent ? theme.c.grn : b.accent ? theme.c.accTx : theme.c.tx
                     anchors.verticalCenter: parent.verticalCenter }
             Text {
                 id: label

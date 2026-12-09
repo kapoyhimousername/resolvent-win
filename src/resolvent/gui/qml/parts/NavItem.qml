@@ -20,10 +20,25 @@ AbstractButton {
         Behavior on color { enabled: motion.on; ColorAnimation { duration: motion.fast } }
         FocusRing { control: n; round: 6 }
     }
+    // the icon gives a small wiggle when the pointer arrives, and a hop when the page is chosen
+    onHoveredChanged: if (hovered && motion.on && !wiggle.running) wiggle.restart()
+    onClicked: if (motion.on) hop.restart()
+    SequentialAnimation {
+        id: wiggle
+        NumberAnimation { target: ic; property: "rotation"; to: -12; duration: 70; easing.type: Easing.OutQuad }
+        NumberAnimation { target: ic; property: "rotation"; to: 9; duration: 90; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: ic; property: "rotation"; to: -5; duration: 80; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: ic; property: "rotation"; to: 0; duration: 110; easing.type: Easing.OutQuad }
+    }
+    SequentialAnimation {
+        id: hop
+        NumberAnimation { target: ic; property: "scale"; to: 1.3; duration: motion.tap; easing.type: Easing.OutQuad }
+        NumberAnimation { target: ic; property: "scale"; to: 1; duration: motion.slow; easing.type: Easing.OutBack; easing.overshoot: 3 }
+    }
     contentItem: RowLayout {
         spacing: 12
         Item { Layout.preferredWidth: n.compact ? 0 : 4 }
-        Glyph { code: n.glyph; size: 16; color: n.current ? theme.c.acc : theme.c.tx2
+        Glyph { id: ic; code: n.glyph; size: 16; color: n.current ? theme.c.acc : theme.c.tx2
                 Layout.alignment: n.compact ? Qt.AlignHCenter : Qt.AlignLeft; Layout.fillWidth: n.compact }
         Text { visible: !n.compact; text: n.text; color: theme.c.tx; font.pixelSize: Math.round(14 * theme.text)
                font.weight: n.current ? Font.DemiBold : Font.Normal; elide: Text.ElideRight; Layout.fillWidth: true }

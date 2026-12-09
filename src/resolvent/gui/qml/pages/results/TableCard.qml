@@ -54,7 +54,7 @@ Card {
               helpBody: "Every server in the test with its main numbers, in milliseconds. Select a column title to sort by it, and select it again to reverse the order. Copy table puts every row on the clipboard, ready to paste into Excel or Google Sheets. The test folder also has results.csv with more columns." }
     BtnRow {
         Btn { text: tb.open ? "Hide table" : "Show table"; tip: tb.open ? "" : (tb.units.length === 1 ? "1 row" : tb.units.length + " rows") + ", one per server"; onClicked: tb.open = !tb.open }
-        Btn { text: "Copy table"; glyph: "\uE8C8"; tip: "Copies every row with more columns than shown, ready to paste into Excel or Google Sheets"; onClicked: { backend.copyText(tb.tableText()); copied.visible = true } }
+        Btn { text: "Copy table"; glyph: "\uE8C8"; tip: "Copies every row with more columns than shown, ready to paste into Excel or Google Sheets"; onClicked: { backend.copyText(tb.tableText()); copied.visible = true; flash() } }
     }
     Para { id: copied; visible: false; small: true; text: "Copied " + tb.units.length + (tb.units.length === 1 ? " row." : " rows.") }
     TextField {

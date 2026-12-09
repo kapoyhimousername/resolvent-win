@@ -110,7 +110,7 @@ class MainWindow:
         self.theme = Theme(ui.get("theme", "auto"))
         from resolvent.gui.motion import Motion
 
-        self.motion = Motion()
+        self.motion = Motion(choice=str(ui.get("motion", "system")))
         self.backend = bridge.Backend()
         self.engine = QQmlApplicationEngine()
         self.errors: list[str] = []

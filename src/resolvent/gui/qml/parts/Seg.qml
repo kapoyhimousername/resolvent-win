@@ -39,18 +39,29 @@ Item {
         color: theme.c.well
         border.width: 1; border.color: theme.c.stroke
     }
+    // Liquid travel: the leading edge springs ahead and the trailing edge follows, so the thumb stretches
+    // toward the new choice and then settles (on a new row of a wrapped strip it jumps).
+    readonly property real tL: currentButton ? flow.x + currentButton.x : 0
+    readonly property real tR: currentButton ? flow.x + currentButton.x + currentButton.width : 0
+    property real eL: 0
+    property real eR: 0
+    property bool goingRight: false
+    onTLChanged: { goingRight = tL > eL; eL = tL; eR = tR }
+    onTRChanged: eR = tR
+    Component.onCompleted: { eL = tL; eR = tR }
+    Behavior on eL { enabled: seg.intent && motion.on; SpringAnimation { spring: seg.goingRight ? 3.4 : 10; damping: 0.45; epsilon: 0.25 } }
+    Behavior on eR { enabled: seg.intent && motion.on; SpringAnimation { spring: seg.goingRight ? 10 : 3.4; damping: 0.45; epsilon: 0.25 } }
     Rectangle {                     // the thumb: lit glass behind the current choice
         id: thumb
         visible: !!seg.currentButton
-        x: seg.currentButton ? flow.x + seg.currentButton.x : 0
+        x: seg.eL
         y: seg.currentButton ? flow.y + seg.currentButton.y : 0
-        width: seg.currentButton ? seg.currentButton.width : 0
+        width: Math.max(8, seg.eR - seg.eL)
         height: seg.currentButton ? seg.currentButton.height : 0
         radius: 6
         color: theme.dark ? Qt.alpha(theme.c.acc, 0.20) : theme.c.solid
         border.width: 1; border.color: Qt.alpha(theme.c.acc, theme.dark ? 0.55 : 0.45)
-        Behavior on x { enabled: seg.intent && motion.on; SpringAnimation { spring: 12.8; damping: 0.54; epsilon: 0.25 } }
-        Behavior on width { enabled: seg.intent && motion.on; SpringAnimation { spring: 12.8; damping: 0.54; epsilon: 0.25 } }
+
         Rectangle {                 // the top highlight on the thumb
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 1 }
             height: parent.height / 2; radius: 5

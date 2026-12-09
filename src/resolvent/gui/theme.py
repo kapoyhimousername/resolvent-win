@@ -62,12 +62,14 @@ DARK: dict[str, str] = {
 # and overlays. rimLit is the edge facing the light (top left), rimShade the edge facing away, glow the light
 # that enters through the top edge, wash a radial tint under the feature card's motif. Shadows are tinted
 # navy in light mode, never pure black, and each level's reach stays inside the 24 px page margins.
+# The fills let the light field behind the cards (parts/LightField.qml) show through, which is what makes
+# glass read as glass: a translucent panel over a plain color looks like a plain color.
 SURFACE_LIGHT: dict[str, dict[str, Any]] = {
-    "L2": {"fill": _rgba(255, 255, 255, .74), "solid": "#fbfcfe", "edge": _rgba(16, 36, 72, .11),
+    "L2": {"fill": _rgba(255, 255, 255, .60), "solid": "#fbfcfe", "edge": _rgba(16, 36, 72, .11),
            "rimLit": _rgba(255, 255, 255, .95), "rimShade": _rgba(16, 36, 72, .06), "glow": _rgba(255, 255, 255, .60),
            "glowPx": 18, "wash": _rgba(10, 99, 214, 0), "shadow": _rgba(22, 42, 84, .10), "y": 4, "blur": 14,
            "spread": -2, "radius": 10},
-    "L3": {"fill": _rgba(255, 255, 255, .90), "solid": "#ffffff", "edge": _rgba(10, 99, 214, .18),
+    "L3": {"fill": _rgba(255, 255, 255, .72), "solid": "#ffffff", "edge": _rgba(10, 99, 214, .18),
            "rimLit": _rgba(255, 255, 255, 1), "rimShade": _rgba(10, 99, 214, .16), "glow": _rgba(255, 255, 255, .75),
            "glowPx": 28, "wash": _rgba(10, 99, 214, .07), "shadow": _rgba(22, 52, 110, .16), "y": 10, "blur": 22,
            "spread": -6, "under": _rgba(10, 99, 214, .10), "radius": 14},
@@ -76,11 +78,11 @@ SURFACE_LIGHT: dict[str, dict[str, Any]] = {
            "shadow": _rgba(22, 42, 84, .22), "y": 18, "blur": 40, "spread": -8, "radius": 12},
 }
 SURFACE_DARK: dict[str, dict[str, Any]] = {
-    "L2": {"fill": _rgba(24, 36, 62, .62), "solid": "#131d33", "edge": _rgba(150, 185, 255, .12),
+    "L2": {"fill": _rgba(24, 36, 62, .50), "solid": "#131d33", "edge": _rgba(150, 185, 255, .12),
            "rimLit": _rgba(255, 255, 255, .16), "rimShade": _rgba(255, 255, 255, .03), "glow": _rgba(140, 180, 255, .05),
            "glowPx": 28, "wash": _rgba(90, 174, 255, 0), "shadow": _rgba(0, 0, 0, .34), "y": 4, "blur": 14,
            "spread": -2, "radius": 10},
-    "L3": {"fill": _rgba(34, 52, 88, .72), "solid": "#1b2a48", "edge": _rgba(150, 200, 255, .20),
+    "L3": {"fill": _rgba(34, 52, 88, .60), "solid": "#1b2a48", "edge": _rgba(150, 200, 255, .20),
            "rimLit": _rgba(170, 210, 255, .34), "rimShade": _rgba(90, 174, 255, .08), "glow": _rgba(90, 174, 255, .10),
            "glowPx": 40, "wash": _rgba(90, 174, 255, .12), "shadow": _rgba(0, 0, 0, .45), "y": 10, "blur": 22,
            "spread": -6, "under": _rgba(74, 163, 255, .16), "radius": 14},

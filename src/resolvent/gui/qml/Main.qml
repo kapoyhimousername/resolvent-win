@@ -128,42 +128,45 @@ Window {
                 onNavigate: function (p) { win.page = p }
             }
             // The content sheet: a translucent layer over Mica, so the glass cards on it read as glass, and
-            // opaque when Mica is not shown. A page that comes in fades in and rises 12 px; the page that
-            // leaves hides at once (Windows "page refresh").
+            // opaque when Mica is not shown. A page that comes in slides from the side of the sidebar it lies
+            // on, out of a light blur, and its cards follow from the top down (parts/Swap.qml).
             Rectangle {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 color: win.micaShown ? theme.c.sheet : theme.c.win
                 radius: 10
                 border.color: theme.c.stroke
                 clip: true
+                LightField {
+                    anchors.fill: parent
+                    pageIndex: pages.currentIndex
+                    pointer: sheetHover.point.position; pointerIn: sheetHover.hovered
+                }
+                HoverHandler { id: sheetHover }   // only watches the pointer, for the light field's lean
                 StackLayout {
                     id: pages
                     anchors.fill: parent
                     currentIndex: ["test", "running", "results", "settings", "about"].indexOf(win.page)
-                    transform: Translate { id: pageShift }
-                    onCurrentIndexChanged: if (motion.on) pageIn.restart()
-                    ParallelAnimation {
-                        id: pageIn
-                        NumberAnimation { target: pages; property: "opacity"; from: 0; to: 1; duration: motion.normal }
-                        NumberAnimation { target: pageShift; property: "y"; from: motion.travel; to: 0; duration: motion.slow
-                                          easing.type: Easing.BezierSpline; easing.bezierCurve: motion.decelMax }
-                    }
                     TestPage { app: win }
                     RunningPage { app: win }
                     ResultsPage { app: win }
                     SettingsPage { id: settingsPage; app: win }
                     AboutPage { app: win }
                 }
+                Swap { target: pages; index: pages.currentIndex; vertical: true }   // outside: a StackLayout child is a page
             }
         }
     }
 
-    // ---- the opening panel: the window behind it is blurred until the network is known
+    // ---- the opening panel and the dialogs: the window behind them is blurred (frosted), so the panel in
+    // front is the one thing in focus. The blur eases in and out with a dialog.
+    readonly property bool veiled: opening.visible || checks.shown || netEditor.visible || resolverEditor.visible
+    property real veil: veiled ? 1 : 0
+    Behavior on veil { enabled: motion.on; NumberAnimation { duration: motion.slow; easing.type: Easing.OutCubic } }
     MultiEffect {
         anchors.fill: shell
         source: shell
-        visible: opening.visible
-        blurEnabled: true; blur: 1.0; blurMax: 48
+        visible: win.veil > 0.01 && GraphicsInfo.api !== GraphicsInfo.Software
+        blurEnabled: true; blur: opening.visible ? 1.0 : 0.55 * win.veil; blurMax: 48
     }
     Rectangle {
         id: opening

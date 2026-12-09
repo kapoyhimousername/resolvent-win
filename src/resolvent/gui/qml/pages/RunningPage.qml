@@ -60,6 +60,8 @@ ScrollView {
     }
     function clock(sec) { sec = Math.max(0, Math.round(sec)); var m = Math.floor(sec / 60), x = sec % 60
                           return m + ":" + (x < 10 ? "0" : "") + x }
+    // the fastest server so far that is still in the test (the board is sorted that way)
+    readonly property var fastest: board.filter(function (b) { return !b.off && b.median_ms != null })[0] || null
     readonly property real boardMax: Math.max.apply(null, board.map(function (b) { return b.median_ms || 0 }).concat([1]))
 
     ColumnLayout {
@@ -127,36 +129,28 @@ ScrollView {
                         model: [
                             {k: "Lookups", v: pg.prog ? pg.prog.queries.toLocaleString(Qt.locale(), "f", 0) : "0",
                              s: pg.prog ? "of about " + pg.prog.planned.toLocaleString(Qt.locale(), "f", 0) : "", tone: "",
-                             tip: "The planned number can drop when a server is stopped for failing"},
+                             tip: "The planned number can drop when a server is stopped for failing",
+                             back: {k: "Done", v: pg.prog && pg.prog.planned > 0 ? Math.min(100, Math.round(100 * pg.prog.queries / pg.prog.planned)) + "%" : "0%",
+                                    s: "of the planned lookups", tone: ""}},
                             {k: "Failed", v: pg.prog ? String(pg.prog.errors) : "0", s: pg.prog && pg.prog.queries > 0
                              ? (100 * pg.prog.errors / pg.prog.queries).toFixed(1) + "% of lookups" : "", tone: pg.prog && pg.prog.errors > 0 ? "warn" : "ok",
-                             tip: "Lookups with no answer or an error. A server with a burst of errors is paused for 60 seconds."},
+                             tip: "Lookups with no answer or an error. A server with a burst of errors is paused for 60 seconds.",
+                             back: {k: "Answered", v: pg.prog && pg.prog.queries > 0 ? (100 - 100 * pg.prog.errors / pg.prog.queries).toFixed(1) + "%" : "-",
+                                    s: "of lookups so far", tone: pg.prog && pg.prog.errors === 0 && pg.prog.queries > 0 ? "good" : ""}},
                             {k: "Excluded time", v: pg.prog ? Math.round(pg.prog.set_aside_s || 0) + " s" : "0 s",
                              s: pg.prog && pg.prog.ping_ms != null ? "Router ping " + Math.round(pg.prog.ping_ms) + " ms" : "No router ping",
-                             tone: "", tip: "Time when the PC paused or most servers failed at once. Lookups from that time are not counted for any server. Router delays are excluded too, when the test is analyzed."},
+                             tone: "", tip: "Time when the PC paused or most servers failed at once. Lookups from that time are not counted for any server. Router delays are excluded too, when the test is analyzed.",
+                             back: {k: "Counted time", v: pg.prog && pg.prog.elapsed_s > 0 ? Math.max(0, Math.round(100 * (1 - (pg.prog.set_aside_s || 0) / pg.prog.elapsed_s))) + "%" : "-",
+                                    s: "of the test so far", tone: ""}},
                             {k: "Pace", v: pg.prog ? pg.prog.rate.toFixed(1) + " per second" : "", s: pg.prog ? pg.prog.units_live + (pg.prog.units_live === 1 ? " server in the test" : " servers in the test") : "",
-                             tone: "", tip: "Lookups per second, kept under the limits in Settings > Limits and scoring"}]
-                        delegate: Rectangle {     // an inset well on the feature card
+                             tone: "", tip: "Lookups per second, kept under the limits in Settings > Limits and scoring",
+                             back: {k: "Fastest so far", v: pg.fastest ? pg.fastest.median_ms.toFixed(1) + " ms" : "-",
+                                    s: pg.fastest ? pg.fastest.label : "Median lookup time", tone: ""}}]
+                        // inset live tiles on the feature card: each flips now and then to a related number
+                        delegate: LiveTile {
                             required property var modelData
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true      // one height per row, when one tile's text wraps
-                            implicitHeight: tile.implicitHeight + 20
-                            radius: 10; color: theme.c.well; border.color: theme.c.stroke
-                            HoverHandler { id: th }
-                            ToolTip.visible: th.hovered; ToolTip.delay: 500; ToolTip.text: modelData.tip
-                            ColumnLayout {
-                                id: tile
-                                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12; topMargin: 10 }
-                                spacing: 1
-                                Text { text: modelData.k; color: theme.c.tx3Hi; font.pixelSize: Math.round(11 * theme.text)
-                                       font.weight: Font.DemiBold; font.letterSpacing: 0.8; font.capitalization: Font.AllUppercase
-                                       Layout.fillWidth: true; wrapMode: Text.Wrap }
-                                Text { text: modelData.v; color: modelData.tone === "warn" ? theme.c.amb : theme.c.tx
-                                       font.pixelSize: Math.round(22 * theme.text); font.weight: Font.DemiBold; font.features: { "tnum": 1 }
-                                       Layout.fillWidth: true; wrapMode: Text.Wrap }
-                                Text { visible: modelData.s !== ""; text: modelData.s; color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text)
-                                       Layout.fillWidth: true; wrapMode: Text.Wrap }
-                            }
+                            tip: modelData.tip
+                            faces: [modelData, modelData.back]
                         }
                     }
                 }

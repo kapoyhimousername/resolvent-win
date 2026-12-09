@@ -14,6 +14,8 @@ Card {
     gap: 10
     revealKey: s ? s.run_id : undefined
     order: 0
+    // the counted tests on this network stand behind this one: up to 2 sheets peek out under the card
+    stack: dec && dec.runs ? Math.min(2, Math.max(0, dec.runs - 1)) : 0
     implicitHeight: Math.max(contentHeight, narrow ? 0 : radar.height + 32)
     property var s: null              // the summary
     property var ranked: []

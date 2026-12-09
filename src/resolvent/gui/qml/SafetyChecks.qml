@@ -63,6 +63,7 @@ Item {
         })
     }
 
+    readonly property bool shown: pop.visible       // the window blurs behind it (Main.qml)
     Popup {
         id: pop
         modal: true

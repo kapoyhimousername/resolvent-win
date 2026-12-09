@@ -225,12 +225,20 @@ ScrollView {
                         ToolTip.visible: hovered; ToolTip.delay: 500; ToolTip.text: modelData.description
                         onClicked: { pg.profile = modelData.name; pg.refresh() }
                         focusPolicy: Qt.StrongFocus
-                        // a choice card: lifts 2 px under the pointer, sinks when pressed, lit when chosen
-                        transform: Translate { y: -2 * pbSurface.up }
+                        // A choice card: lifts 2 px under the pointer, catches the light where the pointer is,
+                        // and tilts toward the point where it is pressed (a Windows Phone tile press), then
+                        // springs back flat. Lit when chosen.
+                        property real tilt: pb.down && motion.on ? 8 : 0
+                        Behavior on tilt { SpringAnimation { spring: pb.down ? 14 : 5; damping: pb.down ? 0.9 : 0.25; epsilon: 0.05 } }
+                        transform: [Translate { y: -2 * pbSurface.up },
+                                    Rotation { origin.x: pb.width / 2; origin.y: pb.height / 2; angle: pb.tilt
+                                               axis { x: -(pb.pressY - pb.height / 2) / Math.max(1, pb.height); y: (pb.pressX - pb.width / 2) / Math.max(1, pb.width) + 0.001; z: 0 } }]
+                        HoverHandler { id: pbHover }
                         background: GlassSurface {
                             id: pbSurface
                             level: 2
                             hovered: pb.hovered; pressed: pb.down; selected: pb.on
+                            light: pbHover.point.position; lightOn: pb.hovered
                             FocusRing { control: pb; round: 10 }
                         }
                         contentItem: ColumnLayout {

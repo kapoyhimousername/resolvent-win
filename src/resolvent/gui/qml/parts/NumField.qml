@@ -20,6 +20,17 @@ ColumnLayout {
     property string approved: ""      // the approved (default) value as text, shown with the guide
     property string approvedName: "Default"   // what that value is called ("Standard test" for Custom)
     readonly property bool valid: own === "" && error === ""
+    // a short shake when a value becomes invalid, the way a login box shakes its head at a wrong password
+    transform: Translate { id: nudge }
+    onValidChanged: if (!valid && motion.on) shake.restart()
+    SequentialAnimation {
+        id: shake
+        NumberAnimation { target: nudge; property: "x"; to: -7; duration: 45; easing.type: Easing.OutQuad }
+        NumberAnimation { target: nudge; property: "x"; to: 6; duration: 70; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: nudge; property: "x"; to: -4; duration: 60; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: nudge; property: "x"; to: 2; duration: 55; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: nudge; property: "x"; to: 0; duration: 50; easing.type: Easing.OutQuad }
+    }
     readonly property string own: {
         var t = field.text.trim()
         if (t === "" || isNaN(Number(t))) return "Enter a number."

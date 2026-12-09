@@ -143,7 +143,9 @@ Item {
         }
         Para { visible: pg.importNote !== ""; small: true; text: pg.importNote }
 
+    Swap { target: views; index: views.currentIndex; vertical: false }   // outside: a StackLayout child is a view
     StackLayout {
+        id: views
         Layout.fillWidth: true
         Layout.fillHeight: true
         currentIndex: ["tests", "compare", "decide"].indexOf(pg.view)

@@ -16,15 +16,26 @@ Item {
                                         : page === "about" ? navAbout : navTest
     onPageChanged: { intent = true; intentTimer.restart() }
     Timer { id: intentTimer; interval: 700; onTriggered: side.intent = false }
+    // Liquid travel: the edge that leads moves on a quick spring and the trailing edge on a slower one, so
+    // the pill stretches toward the new page like a drop and then pulls itself together.
+    readonly property real tTop: currentItem ? col.y + currentItem.y : 0
+    readonly property real tBot: currentItem ? col.y + currentItem.y + currentItem.height : 0
+    property real eTop: 0
+    property real eBot: 0
+    property bool goingDown: false
+    onTTopChanged: { goingDown = tTop > eTop; eTop = tTop; eBot = tBot }
+    onTBotChanged: eBot = tBot
+    Component.onCompleted: { eTop = tTop; eBot = tBot }
+    Behavior on eTop { enabled: side.intent && motion.on; SpringAnimation { spring: side.goingDown ? 2.6 : 7.5; damping: 0.42; epsilon: 0.25 } }
+    Behavior on eBot { enabled: side.intent && motion.on; SpringAnimation { spring: side.goingDown ? 7.5 : 2.6; damping: 0.42; epsilon: 0.25 } }
     Rectangle {
         id: pill
         x: col.x; width: side.currentItem ? side.currentItem.width : 0
-        y: side.currentItem ? col.y + side.currentItem.y : 0
-        height: side.currentItem ? side.currentItem.height : 0
+        y: side.eTop
+        height: Math.max(8, side.eBot - side.eTop)
         radius: 6
         color: theme.c.accBg
         border.width: 1; border.color: Qt.alpha(theme.c.acc, theme.dark ? 0.22 : 0.18)
-        Behavior on y { enabled: side.intent && motion.on; SpringAnimation { spring: 6.1; damping: 0.5; epsilon: 0.25 } }
         Rectangle { width: 3; height: 16; radius: 2; color: theme.c.acc
                     anchors.left: parent.left; anchors.leftMargin: 2; anchors.verticalCenter: parent.verticalCenter }
     }
