@@ -40,6 +40,8 @@ ScrollView {
                       helpTitle: "When does Resolvent recommend a change?"
                       helpBody: "After 4 Standard or Thorough tests on the same network: 2 at peak hours (" + dv.peakText + " unless the network has its own peak hours) and 2 off-peak, on at least 2 different days. One test can be affected by a brief slowdown, so a single test is never enough.\n\nA recommended server must be tied with the fastest in at least 3 of every 4 tests and be ranked in all of them. Quick, Overnight, Custom, stopped and imported tests can be compared but are not counted." }
             Para { visible: dv.error !== ""; text: dv.error; color: theme.c.red }
+Item { visible: dv.networks !== null && dv.networks.length === 0; Layout.fillWidth: true; Layout.preferredHeight: 96
+                   DecoField { anchors.fill: parent; fade: Math.max(width * 0.35, 80); clipRadius: 8 } }
             Para { visible: dv.networks !== null && dv.networks.length === 0
                    text: "A recommendation needs 4 Standard or Thorough tests on a network, 2 at peak hours and 2 off-peak, on at least 2 different days. Quick tests show early results but are not counted." }
             BtnRow { visible: dv.networks !== null && dv.networks.length === 0 && !!dv.app
@@ -50,11 +52,15 @@ ScrollView {
             delegate: Card {
                 id: nc
                 required property var modelData
+                required property int index
                 Layout.fillWidth: true
-                Heading { eyebrow: "Network"; title: nc.modelData.network
+                level: index === 0 ? 3 : 2          // the first network's verdict is this view's feature card
+                revealKey: dv.networks ? nc.modelData.network_id + ":" + nc.modelData.runs : undefined
+                order: index
+                Heading { level: nc.level; eyebrow: "Network"; title: nc.modelData.network
                           helpTitle: "What do the counts mean?"
                           helpBody: "Each tile counts the completed Standard and Thorough tests on this network. The bars below show, for each server, in how many of those tests it was tied with the fastest." }
-                // Three progress tiles: tests at peak, tests off-peak, days.
+                // Three progress tiles: tests at peak, tests off-peak, days, each with a ring that fills toward 2.
                 GridLayout {
                     Layout.fillWidth: true
                     columns: dv.inner < 640 * theme.text ? 1 : 3
@@ -63,27 +69,33 @@ ScrollView {
                         model: [{name: "Peak hours", have: nc.modelData.peak, need: 2, tip: "Tests that ran mostly during peak hours, " + theme.hours(nc.modelData.peak_hours || [19, 23])},
                                 {name: "Off-peak", have: nc.modelData.off_peak, need: 2, tip: "Tests that ran mostly outside peak hours"},
                                 {name: "Days", have: nc.modelData.days, need: 2, tip: "Different days with at least 1 counted test", days: true}]
-                        delegate: Rectangle {
+                        delegate: Rectangle {        // an inset well on the card, not a card on a card
+                            id: tile
                             required property var modelData
                             readonly property bool done: modelData.have >= modelData.need
                             Layout.fillWidth: true
-                            implicitHeight: tileCol.implicitHeight + 24
-                            radius: 8
-                            color: done ? theme.c.grnBg : theme.c.card2
-                            border.color: done ? theme.c.grn : theme.c.stroke
+                            implicitHeight: tileRow.implicitHeight + 24
+                            radius: 10
+                            color: theme.c.well
+                            border.color: done ? Qt.alpha(theme.c.grn, 0.45) : theme.c.stroke
                             HoverHandler { id: th }
                             ToolTip.visible: th.hovered; ToolTip.text: modelData.tip; ToolTip.delay: 400
-                            ColumnLayout {
-                                id: tileCol
+                            RowLayout {
+                                id: tileRow
                                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 12 }
-                                spacing: 6
-                                Text { text: parent.parent.modelData.name; color: theme.c.tx2; font.pixelSize: Math.round(12 * theme.text); font.weight: Font.DemiBold
-                                       Layout.fillWidth: true; wrapMode: Text.Wrap }
-                                Text { text: parent.parent.modelData.have + (parent.parent.modelData.days ? (parent.parent.modelData.have === 1 ? " day" : " days") : (parent.parent.modelData.have === 1 ? " test" : " tests")) + ", " + parent.parent.modelData.need + " needed"
-                                       color: parent.parent.done ? theme.c.grn : theme.c.tx; font.pixelSize: Math.round(20 * theme.text); font.weight: Font.Bold
-                                       Layout.fillWidth: true; wrapMode: Text.Wrap }
-                                Meter { Layout.fillWidth: true; value: parent.parent.modelData.have / parent.parent.modelData.need
-                                        fill: parent.parent.done ? theme.c.grn : theme.c.acc }
+                                spacing: 12
+                                ProgressRing { have: tile.modelData.have; need: tile.modelData.need; revealKey: nc.revealKey
+                                               Layout.preferredWidth: 44; Layout.preferredHeight: 44 }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 2
+                                    Text { text: tile.modelData.name; color: theme.c.tx2; font.pixelSize: Math.round(12 * theme.text); font.weight: Font.DemiBold
+                                           Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                    Text { text: tile.modelData.have + (tile.modelData.days ? (tile.modelData.have === 1 ? " day" : " days") : (tile.modelData.have === 1 ? " test" : " tests")) + ", " + tile.modelData.need + " needed"
+                                           color: tile.done ? theme.c.grn : theme.c.tx; font.pixelSize: Math.round(18 * theme.text); font.weight: Font.Bold
+                                           font.features: { "tnum": 1 }
+                                           Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                }
                             }
                         }
                     }

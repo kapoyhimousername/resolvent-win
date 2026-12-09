@@ -108,6 +108,7 @@ ScrollView {
             }
             PathDiagram {
                 visible: !!pg.snap && !!pg.net
+                revealKey: pg.net && pg.snap ? pg.net.id + ":" + pg.snap.gateway : undefined
                 nodes: !pg.snap || !pg.net ? [] : [
                     {glyph: ({wifi: "\uE701", ethernet: "\uE839", mobile: "\uE8EA"})[pg.snap.adapter ? pg.snap.adapter.kind : ""] || "\uE968",
                      title: "This PC", sub: !pg.snap.adapter ? "" : (function (a) {
@@ -192,7 +193,9 @@ ScrollView {
         // ---------------------------------------------------------------- test settings
         Card {
             Layout.fillWidth: true
+            level: 3                    // choosing and starting the test is what this page is for
             Heading {
+                level: 3
                 eyebrow: "Test"
                 title: "Test settings"
                 helpTitle: "Which test length should I use?"
@@ -222,10 +225,13 @@ ScrollView {
                         ToolTip.visible: hovered; ToolTip.delay: 500; ToolTip.text: modelData.description
                         onClicked: { pg.profile = modelData.name; pg.refresh() }
                         focusPolicy: Qt.StrongFocus
-                        background: Rectangle {
-                            radius: 8; color: pb.on ? theme.c.solid : theme.c.card2
-                            border.color: pb.on ? theme.c.acc : theme.c.stroke; border.width: pb.on ? 2 : 1
-                            FocusRing { control: pb; round: 8 }
+                        // a choice card: lifts 2 px under the pointer, sinks when pressed, lit when chosen
+                        transform: Translate { y: -2 * pbSurface.up }
+                        background: GlassSurface {
+                            id: pbSurface
+                            level: 2
+                            hovered: pb.hovered; pressed: pb.down; selected: pb.on
+                            FocusRing { control: pb; round: 10 }
                         }
                         contentItem: ColumnLayout {
                             spacing: 2
@@ -320,7 +326,7 @@ ScrollView {
         Card {
             Layout.fillWidth: true
             Heading {
-                eyebrow: "Test"
+                eyebrow: "Selection"
                 title: "Resolvers (" + pg.picked.length + " selected)"
                 helpTitle: "Which resolvers are tested?"
                 helpBody: "Each selected resolver is tested over every protocol it supports from the ones selected above. Automatic DNS, the servers your router gives devices, is always included, because every other server is compared with it."

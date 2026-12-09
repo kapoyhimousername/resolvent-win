@@ -26,6 +26,11 @@ Card {
             return a.rank - b.rank })
     readonly property real scaleMax: Math.max.apply(null, shown.map(function (u) { return u.score_ci[1] || u.score || 0 }).concat([1]))
     readonly property bool narrow: width < 700 * theme.text
+    // the range capsules grow from the score mark outward when a new test opens
+    property real grow: 1
+    onRevealKeyChanged: if (motion.on) growIn.restart(); else grow = 1
+    NumberAnimation { id: growIn; target: rc; property: "grow"; from: 0; to: 1; duration: motion.reveal
+                      easing.type: Easing.BezierSpline; easing.bezierCurve: motion.decel }
     Layout.fillWidth: true
     Heading { eyebrow: "Ranking"; title: "Score by server"
               helpTitle: "How is the score calculated?"
@@ -54,15 +59,17 @@ Card {
             ToolTip.visible: hovered; ToolTip.delay: 600
             ToolTip.text: "Score " + u.score.toFixed(1) + " ms, 95% range " + u.score_ci[0].toFixed(1) + " to " + u.score_ci[1].toFixed(1) + " ms. Select to see the parts of the score."
             onClicked: rc.pick(u.uid)
-            background: Rectangle { radius: 4; color: rc.selected === row.u.uid ? theme.c.accBg : row.hovered ? theme.c.track : "transparent"
-                                    FocusRing { control: row; round: 4 } }
+            background: Rectangle { radius: 6; color: rc.selected === row.u.uid ? theme.c.accBg : row.hovered ? theme.c.track : "transparent"
+                                    border.width: rc.selected === row.u.uid ? 1 : 0; border.color: Qt.alpha(theme.c.acc, 0.45)
+                                    FocusRing { control: row; round: 6 } }
             contentItem: GridLayout {
                 id: grid
                 columns: rc.narrow ? 3 : 4
                 columnSpacing: 10; rowSpacing: 2
-                Text { text: row.u.rank; color: theme.c.tx3; font.pixelSize: Math.round(12 * theme.text)
+                Text { text: row.u.rank; color: row.u.rank === 1 ? theme.c.ember : theme.c.tx3; font.pixelSize: Math.round(12 * theme.text)
+                       font.weight: row.u.rank === 1 ? Font.Bold : Font.Normal; font.features: { "tnum": 1 }
                        Layout.preferredWidth: Math.max(Math.ceil(22 * theme.text), implicitWidth); horizontalAlignment: Text.AlignRight }
-                Clip { text: row.u.label + (row.u.baseline ? "  (Automatic DNS)" : "")
+                Clip { text: row.u.label
                        color: theme.c.tx; font.pixelSize: Math.round(12 * theme.text); font.weight: row.u.tied_best ? Font.DemiBold : Font.Normal
                        Layout.columnSpan: rc.narrow ? 2 : 1
                        Layout.fillWidth: rc.narrow
@@ -76,12 +83,19 @@ Card {
                         x: row.base ? parent.width * row.base.score / rc.scaleMax : 0
                         width: 1; height: parent.height; color: theme.c.tx3; opacity: 0.6
                     }
-                    Rectangle {   // the 95% range
+                    Rectangle {   // the 95% range: a capsule, lit from blue to cyan when tied with the fastest
+                        readonly property real lowX: parent.width * (row.u.score_ci[0] || row.u.score) / rc.scaleMax
+                        readonly property real highX: parent.width * (row.u.score_ci[1] || row.u.score) / rc.scaleMax
+                        readonly property real markX: parent.width * row.u.score / rc.scaleMax
                         anchors.verticalCenter: parent.verticalCenter; height: 8; radius: 4
-                        color: row.u.tied_best ? theme.c.accBg : theme.c.track
-                        border.color: row.u.tied_best ? theme.c.acc : theme.c.stroke2
-                        x: parent.width * (row.u.score_ci[0] || row.u.score) / rc.scaleMax
-                        width: Math.max(2, parent.width * ((row.u.score_ci[1] || row.u.score) - (row.u.score_ci[0] || row.u.score)) / rc.scaleMax)
+                        x: markX - (markX - lowX) * rc.grow
+                        width: Math.max(2, (highX - lowX) * rc.grow)
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0; color: row.u.tied_best ? Qt.alpha(theme.c.acc, 0.38) : theme.c.track }
+                            GradientStop { position: 1; color: row.u.tied_best ? Qt.alpha(theme.c.cy, 0.38) : theme.c.track }
+                        }
+                        border.color: row.u.tied_best ? Qt.alpha(theme.c.acc, 0.85) : theme.c.stroke2
                     }
                     Rectangle {   // the score
                         anchors.verticalCenter: parent.verticalCenter; width: 3; height: 14; radius: 1

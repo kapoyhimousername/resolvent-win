@@ -68,8 +68,11 @@ ScrollView {
         spacing: 16
         Item { Layout.preferredHeight: 8 }
         Card {
+            id: gaugeCard
             Layout.fillWidth: true
+            level: 3                    // the live state is this page's feature card
             Heading {
+                level: 3
                 eyebrow: pg.state === "finished" ? "Finished" : pg.state === "failed" ? "Stopped" : "Testing"
                 title: pg.state === "finished" ? "Test finished" : pg.state === "failed" ? "Test stopped by an error"
                        : (pg.app && pg.app.detected ? pg.app.detected.network.name : "")
@@ -93,6 +96,7 @@ ScrollView {
                     Radar {
                         anchors.fill: parent
                         ticks: 60
+                        sweep: pg.state === "running"
                         progress: !pg.prog || pg.prog.phase !== "dns" ? (pg.prog ? 1 : 0) : pg.frac
                         arcColor: pg.state === "stopping" ? theme.c.amb : theme.c.acc
                         blips: pg.board.slice(0, 8).map(function (b, i) {
@@ -131,21 +135,23 @@ ScrollView {
                              tone: "", tip: "Time when the PC paused or most servers failed at once. Lookups from that time count for no server. Router delays are excluded too, when the test is analyzed."},
                             {k: "Pace", v: pg.prog ? pg.prog.rate.toFixed(1) + " per s" : "", s: pg.prog ? pg.prog.units_live + " servers in the test" : "",
                              tone: "", tip: "Lookups per second, kept under the limits in Settings > Limits and scoring"}]
-                        delegate: Rectangle {
+                        delegate: Rectangle {     // an inset well on the feature card
                             required property var modelData
                             Layout.fillWidth: true
                             implicitHeight: tile.implicitHeight + 20
-                            radius: 8; color: theme.c.card2; border.color: theme.c.stroke
+                            radius: 10; color: theme.c.well; border.color: theme.c.stroke
                             HoverHandler { id: th }
                             ToolTip.visible: th.hovered; ToolTip.delay: 500; ToolTip.text: modelData.tip
                             ColumnLayout {
                                 id: tile
                                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 12 }
                                 spacing: 1
-                                Text { text: modelData.k.toUpperCase(); color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text)
-                                       font.weight: Font.DemiBold; font.letterSpacing: 0.5; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                Text { text: modelData.k; color: theme.c.tx3Hi; font.pixelSize: Math.round(11 * theme.text)
+                                       font.weight: Font.DemiBold; font.letterSpacing: 0.8; font.capitalization: Font.AllUppercase
+                                       Layout.fillWidth: true; wrapMode: Text.Wrap }
                                 Text { text: modelData.v; color: modelData.tone === "warn" ? theme.c.amb : theme.c.tx
-                                       font.pixelSize: Math.round(20 * theme.text); font.weight: Font.Bold; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                       font.pixelSize: Math.round(22 * theme.text); font.weight: Font.DemiBold; font.features: { "tnum": 1 }
+                                       Layout.fillWidth: true; wrapMode: Text.Wrap }
                                 Text { visible: modelData.s !== ""; text: modelData.s; color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text)
                                        Layout.fillWidth: true; wrapMode: Text.Wrap }
                             }
@@ -153,10 +159,27 @@ ScrollView {
                     }
                 }
             }
-            Repeater {
-                model: pg.headline
-                delegate: Para { required property var modelData; text: modelData }
+            // finished: a still scope in green with one echo, beside the summary lines
+            RowLayout {
+                visible: pg.state === "finished"
+                Layout.fillWidth: true
+                spacing: 16
+                Radar {
+                    id: doneScope
+                    Layout.preferredWidth: 72; Layout.preferredHeight: 72; Layout.alignment: Qt.AlignTop
+                    rings: 3; spokes: 8; strength: 1.2; tint: theme.c.grn
+                    DecoEcho { id: doneEcho; x: doneScope.width / 2; y: doneScope.height / 2; tint: theme.c.grn; reach: 56 }
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Repeater {
+                        model: pg.headline
+                        delegate: Para { required property var modelData; text: modelData }
+                    }
+                }
             }
+            Connections { target: pg; function onStateChanged() { if (pg.state === "finished") doneEcho.play() } }
             Para { visible: pg.detail !== ""; text: pg.state === "failed" ? pg.detail : "The test ended early because " + (pg.detail === "stopped by you" ? "you stopped it" : pg.detail) + ". The results cover what was measured until then." }
             BtnRow {
                 Btn { visible: pg.state === "running"; text: "Stop test"; glyph: "\uE711"; tip: "Ends the test now. Results cover what was measured until then, and a stopped test does not count toward a recommendation."

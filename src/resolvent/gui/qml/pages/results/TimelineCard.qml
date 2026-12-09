@@ -24,6 +24,7 @@ Card {
               helpTitle: "How do I read this chart?"
               helpBody: "Each point is the median lookup time in one " + (tc.s ? tc.s.bucket_s : 10) + "-second interval, for the 3 fastest servers and Automatic DNS. Shaded intervals were excluded for every server alike, because the router was slow or the PC paused. A line that rises while the others stay flat points to that server, not to your network." }
     LineChart {
+        revealKey: tc.revealKey
         series: tc.picks.map(function (u, i) {
             return {name: u.baseline ? "Automatic DNS" : u.label, color: tc.colors[i],
                     points: (u.timeline || []).map(function (p) { return [p[0] - tc.t0, p[1]] })} })

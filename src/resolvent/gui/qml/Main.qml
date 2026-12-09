@@ -127,15 +127,27 @@ Window {
                 app: win
                 onNavigate: function (p) { win.page = p }
             }
+            // The content sheet: a translucent layer over Mica, so the glass cards on it read as glass, and
+            // opaque when Mica is not shown. A page that comes in fades in and rises 12 px; the page that
+            // leaves hides at once (Windows "page refresh").
             Rectangle {
                 Layout.fillWidth: true; Layout.fillHeight: true
-                color: theme.c.win
-                opacity: 1
-                radius: 8
+                color: win.micaShown ? theme.c.sheet : theme.c.win
+                radius: 10
                 border.color: theme.c.stroke
+                clip: true
                 StackLayout {
+                    id: pages
                     anchors.fill: parent
                     currentIndex: ["test", "running", "results", "settings", "about"].indexOf(win.page)
+                    transform: Translate { id: pageShift }
+                    onCurrentIndexChanged: if (motion.on) pageIn.restart()
+                    ParallelAnimation {
+                        id: pageIn
+                        NumberAnimation { target: pages; property: "opacity"; from: 0; to: 1; duration: motion.normal }
+                        NumberAnimation { target: pageShift; property: "y"; from: motion.travel; to: 0; duration: motion.slow
+                                          easing.type: Easing.BezierSpline; easing.bezierCurve: motion.decelMax }
+                    }
                     TestPage { app: win }
                     RunningPage { app: win }
                     ResultsPage { app: win }
@@ -164,9 +176,17 @@ Window {
             anchors.centerIn: parent
             width: openingBody.width + 64
             height: openingBody.implicitHeight + 56
-            radius: 12
+            radius: 14
             color: theme.c.solid
             border.color: theme.c.stroke2
+            Rectangle {                // the top sheen that gives the panel its thickness
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 1 }
+                height: 36; radius: 13
+                gradient: Gradient {
+                    GradientStop { position: 0; color: Qt.rgba(1, 1, 1, theme.dark ? 0.07 : 0.8) }
+                    GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) }
+                }
+            }
         }
         ColumnLayout {
             id: openingBody
@@ -191,7 +211,16 @@ Window {
                          : !backend.ready ? "Starting the test engine…"
                          : !win.catalog ? "Loading the resolver list…"
                          : "Detecting the router, DNS servers and internet provider… This takes about 5 seconds." }
-            BusyIndicator { id: openingSpin; running: win.fatal === ""; visible: running; Layout.alignment: Qt.AlignHCenter }
+            // a small radar scope that listens while the network is read (red and still if the start failed)
+            Radar {
+                id: openingSpin
+                visible: opening.height > 300
+                implicitWidth: 72; implicitHeight: 72
+                Layout.preferredWidth: 72; Layout.preferredHeight: 72; Layout.alignment: Qt.AlignHCenter
+                rings: 3; spokes: 8; ticks: 0; strength: 1.2
+                tint: win.fatal !== "" ? theme.c.red : theme.c.acc
+                sweep: win.fatal === "" && opening.visible
+            }
         }
     }
 

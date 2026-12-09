@@ -18,30 +18,75 @@ def _rgba(r: int, g: int, b: int, a: float) -> str:
     return f"#{round(a * 255):02x}{r:02x}{g:02x}{b:02x}"
 
 
+# The "Echo Field" palette (design brief 2.2). Roles keep one meaning everywhere: acc (signal blue) is what
+# you can act on or what is selected, cy (echo cyan) is live data, ember is the pick (the recommended server,
+# from the logo's arrow), grn is faster than Automatic DNS, amb a warning, red a failure. Text colors were
+# checked for WCAG contrast against the composited card surfaces.
 LIGHT: dict[str, str] = {
-    "canvas": "#dce4ef", "win": "#edf2f9", "card": _rgba(255, 255, 255, .80), "card2": _rgba(255, 255, 255, .52),
-    "solid": "#ffffff", "stroke": _rgba(16, 36, 72, .09), "stroke2": _rgba(16, 36, 72, .17),
-    "tx": "#0d1626", "tx2": "#3a4860", "tx3": "#566479", "acc": "#0a66d1", "accTx": "#ffffff",
-    "accBg": _rgba(10, 102, 209, .10), "cy": "#0b7a96", "cyBg": _rgba(11, 122, 150, .10),
-    "amb": "#9a5b00", "ambBg": _rgba(245, 170, 40, .17), "grn": "#0f7a45", "grnBg": _rgba(30, 170, 105, .13),
-    "red": "#b42318", "redBg": _rgba(220, 50, 40, .09), "redLine": _rgba(180, 35, 24, .35),
-    "track": _rgba(16, 36, 72, .08), "ring": _rgba(10, 102, 209, .13), "glow": _rgba(10, 102, 209, .20),
-    "scrim": _rgba(220, 228, 240, .55), "shadow": _rgba(13, 22, 38, .10),
+    "canvas": "#d8e1ee", "win": "#eef3fa", "sheet": _rgba(238, 243, 250, .80),
+    "card": _rgba(255, 255, 255, .74), "card2": _rgba(255, 255, 255, .52), "solid": "#ffffff",
+    "well": _rgba(16, 36, 72, .045), "stroke": _rgba(16, 36, 72, .09), "stroke2": _rgba(16, 36, 72, .17),
+    "tx": "#0b1424", "tx2": "#36445c", "tx3": "#536179", "tx3Hi": "#4a586f",
+    "acc": "#0a63d6", "acc2": "#0b6fdc", "accVivid": "#1a7dff", "accTx": "#ffffff", "accBg": _rgba(10, 99, 214, .11),
+    "cy": "#06728d", "cyVivid": "#0096b8", "cyBg": _rgba(6, 114, 141, .11),
+    "ember": "#b34a06", "emberVivid": "#e3600a", "emberBg": _rgba(255, 122, 26, .14),
+    "amb": "#965800", "ambBg": _rgba(245, 170, 40, .20), "grn": "#0d7a45", "grnVivid": "#129a58",
+    "grnBg": _rgba(30, 170, 105, .14), "red": "#b42318", "redBg": _rgba(220, 50, 40, .10),
+    "redLine": _rgba(180, 35, 24, .35),
+    "track": _rgba(16, 36, 72, .08), "ring": _rgba(10, 99, 214, .13), "glow": _rgba(10, 99, 214, .20),
+    "glowAcc": _rgba(10, 99, 214, .28), "glowGrn": _rgba(18, 154, 88, .26), "glowEmber": _rgba(227, 96, 10, .26),
+    "scrim": _rgba(216, 225, 238, .55), "shadow": _rgba(22, 42, 84, .10),
     # Chart series, in this fixed order (validated for color vision deficiency against the light surface).
     "s1": "#257de0", "s2": "#f47230", "s3": "#00b894", "s4": "#f2a600",
     "s5": "#ee7fac", "s6": "#008a17", "s7": "#6a4ce2", "s8": "#ec4647",
 }
 DARK: dict[str, str] = {
-    "canvas": "#060a12", "win": "#0b1220", "card": _rgba(25, 37, 61, .62), "card2": _rgba(36, 51, 82, .45),
-    "solid": "#141f33", "stroke": _rgba(150, 185, 255, .11), "stroke2": _rgba(150, 185, 255, .22),
-    "tx": "#e9eff9", "tx2": "#b4c1d7", "tx3": "#8d9cb5", "acc": "#4aa3ff", "accTx": "#04101f",
-    "accBg": _rgba(74, 163, 255, .14), "cy": "#4fd6f2", "cyBg": _rgba(79, 214, 242, .12),
-    "amb": "#f6bd54", "ambBg": _rgba(246, 189, 84, .14), "grn": "#45d99b", "grnBg": _rgba(69, 217, 155, .12),
-    "red": "#ff7f75", "redBg": _rgba(255, 90, 80, .13), "redLine": _rgba(255, 127, 117, .45),
-    "track": _rgba(150, 185, 255, .10), "ring": _rgba(79, 214, 242, .12), "glow": _rgba(79, 214, 242, .28),
+    "canvas": "#05080f", "win": "#0a1120", "sheet": _rgba(10, 17, 32, .86),
+    "card": _rgba(24, 36, 62, .62), "card2": _rgba(36, 51, 82, .45), "solid": "#152038",
+    "well": _rgba(3, 8, 18, .40), "stroke": _rgba(150, 185, 255, .11), "stroke2": _rgba(150, 185, 255, .22),
+    "tx": "#ecf2fb", "tx2": "#b6c3d9", "tx3": "#8f9eb8", "tx3Hi": "#a3b1c8",
+    "acc": "#5aaeff", "acc2": "#4fc3ff", "accVivid": "#4aa3ff", "accTx": "#04101f", "accBg": _rgba(90, 174, 255, .16),
+    "cy": "#4fd8f3", "cyVivid": "#2fd0ee", "cyBg": _rgba(79, 216, 243, .14),
+    "ember": "#ff9a52", "emberVivid": "#ff8a3d", "emberBg": _rgba(255, 154, 82, .16),
+    "amb": "#f7c15a", "ambBg": _rgba(247, 193, 90, .16), "grn": "#4ade9f", "grnVivid": "#4ade9f",
+    "grnBg": _rgba(74, 222, 159, .14), "red": "#ff8077", "redBg": _rgba(255, 128, 119, .16),
+    "redLine": _rgba(255, 128, 119, .45),
+    "track": _rgba(150, 185, 255, .10), "ring": _rgba(79, 216, 243, .12), "glow": _rgba(79, 216, 243, .28),
+    "glowAcc": _rgba(90, 174, 255, .35), "glowGrn": _rgba(74, 222, 159, .30), "glowEmber": _rgba(255, 154, 82, .30),
     "scrim": _rgba(4, 8, 16, .55), "shadow": _rgba(0, 0, 0, .35),
     "s1": "#338ced", "s2": "#e76624", "s3": "#00a888", "s4": "#d28e05",
     "s5": "#e24d8b", "s6": "#0aac23", "s7": "#9887ef", "s8": "#eb6263",
+}
+
+# Glass surfaces by elevation (design brief 3.2): L2 a card, L3 the one feature card of a screen, L4 dialogs
+# and overlays. rimLit is the edge facing the light (top left), rimShade the edge facing away, glow the light
+# that enters through the top edge, wash a radial tint under the feature card's motif. Shadows are tinted
+# navy in light mode, never pure black, and each level's reach stays inside the 24 px page margins.
+SURFACE_LIGHT: dict[str, dict[str, Any]] = {
+    "L2": {"fill": _rgba(255, 255, 255, .74), "solid": "#fbfcfe", "edge": _rgba(16, 36, 72, .11),
+           "rimLit": _rgba(255, 255, 255, .95), "rimShade": _rgba(16, 36, 72, .06), "glow": _rgba(255, 255, 255, .60),
+           "glowPx": 18, "wash": _rgba(10, 99, 214, 0), "shadow": _rgba(22, 42, 84, .10), "y": 4, "blur": 14,
+           "spread": -2, "radius": 10},
+    "L3": {"fill": _rgba(255, 255, 255, .90), "solid": "#ffffff", "edge": _rgba(10, 99, 214, .18),
+           "rimLit": _rgba(255, 255, 255, 1), "rimShade": _rgba(10, 99, 214, .16), "glow": _rgba(255, 255, 255, .75),
+           "glowPx": 28, "wash": _rgba(10, 99, 214, .07), "shadow": _rgba(22, 52, 110, .16), "y": 10, "blur": 22,
+           "spread": -6, "under": _rgba(10, 99, 214, .10), "radius": 14},
+    "L4": {"fill": "#ffffff", "solid": "#ffffff", "edge": _rgba(16, 36, 72, .14), "rimLit": _rgba(255, 255, 255, 1),
+           "rimShade": _rgba(16, 36, 72, .08), "glow": _rgba(255, 255, 255, 0), "glowPx": 1, "wash": _rgba(0, 0, 0, 0),
+           "shadow": _rgba(22, 42, 84, .22), "y": 18, "blur": 40, "spread": -8, "radius": 12},
+}
+SURFACE_DARK: dict[str, dict[str, Any]] = {
+    "L2": {"fill": _rgba(24, 36, 62, .62), "solid": "#131d33", "edge": _rgba(150, 185, 255, .12),
+           "rimLit": _rgba(255, 255, 255, .16), "rimShade": _rgba(255, 255, 255, .03), "glow": _rgba(140, 180, 255, .05),
+           "glowPx": 28, "wash": _rgba(90, 174, 255, 0), "shadow": _rgba(0, 0, 0, .34), "y": 4, "blur": 14,
+           "spread": -2, "radius": 10},
+    "L3": {"fill": _rgba(34, 52, 88, .72), "solid": "#1b2a48", "edge": _rgba(150, 200, 255, .20),
+           "rimLit": _rgba(170, 210, 255, .34), "rimShade": _rgba(90, 174, 255, .08), "glow": _rgba(90, 174, 255, .10),
+           "glowPx": 40, "wash": _rgba(90, 174, 255, .12), "shadow": _rgba(0, 0, 0, .45), "y": 10, "blur": 22,
+           "spread": -6, "under": _rgba(74, 163, 255, .16), "radius": 14},
+    "L4": {"fill": "#152038", "solid": "#152038", "edge": _rgba(150, 185, 255, .18), "rimLit": _rgba(255, 255, 255, .14),
+           "rimShade": _rgba(255, 255, 255, .03), "glow": _rgba(140, 180, 255, .06), "glowPx": 24,
+           "wash": _rgba(0, 0, 0, 0), "shadow": _rgba(0, 0, 0, .50), "y": 18, "blur": 40, "spread": -8, "radius": 12},
 }
 MODES = ("auto", "light", "dark")
 
@@ -54,7 +99,6 @@ class Theme(QObject):
         self._mode = mode if mode in MODES else "auto"
         self._mica = False
         self._text = text_scale()
-        self._motion = motion_on()
         hints = QGuiApplication.styleHints()
         hints.colorSchemeChanged.connect(lambda *_: self.changed.emit())
 
@@ -70,15 +114,8 @@ class Theme(QObject):
     def _get_text(self) -> float:
         return self._text
 
-    def _get_motion(self) -> bool:
-        return self._motion
-
-    def reload_motion(self) -> None:
-        """Read the Windows "Animation effects" setting again."""
-        new = motion_on()
-        if new != self._motion:
-            self._motion = new
-            self.changed.emit()
+    def _get_surface(self) -> dict[str, Any]:
+        return {k: dict(v) for k, v in (SURFACE_DARK if self._get_dark() else SURFACE_LIGHT).items()}
 
     def reload_text(self) -> None:
         """Read the Windows text size again (it was changed in Settings while the window was open)."""
@@ -129,18 +166,8 @@ class Theme(QObject):
     mica = Property(bool, _get_mica, notify=changed)
     micaOverlay = Property(float, _get_mica_overlay, notify=changed)  # noqa: N815  (QML naming)
     text = Property(float, _get_text, notify=changed)   # Windows "Text size" (Accessibility), 1.0 to 2.25
-    motion = Property(bool, _get_motion, notify=changed)  # animations on (Windows "Animation effects")
+    surface = Property("QVariantMap", _get_surface, notify=changed)  # type: ignore[arg-type]  # glass by elevation
 
-
-def motion_on() -> bool:
-    """Whether the window animates: the Windows "Animation effects" setting. RESOLVENT_MOTION=0 turns motion
-    off (the layout checks measure settled layouts, so they run without it)."""
-    env = os.environ.get("RESOLVENT_MOTION", "")
-    if env:
-        return env not in ("0", "off", "false")
-    from . import winfx
-
-    return winfx.animations_on()
 
 
 def text_scale() -> float:

@@ -85,6 +85,8 @@ ScrollView {
             Heading { eyebrow: "Compare"; title: "Tests to compare (" + cv.picked.length + " selected)"
                       helpTitle: "How does Compare work?"
                       helpBody: "Select 2 or more tests. Each server gets one row and each test one column, with the oldest test on the left. Tests from different networks can be compared, but each score describes its own network." }
+Item { visible: cv.runs.length < 2; Layout.fillWidth: true; Layout.preferredHeight: 96
+                   DecoField { anchors.fill: parent; fade: Math.max(width * 0.35, 80); clipRadius: 8 } }
             Para { visible: cv.runs.length < 2; text: "Comparing needs at least 2 tests. Run another test, or import results from Resolvent 1.2.0 on the One test view." }
             Flow {
                 Layout.fillWidth: true
@@ -138,6 +140,7 @@ ScrollView {
                       helpTitle: "How do I read this chart?"
                       helpBody: "The 4 servers ranked highest across the selected tests, and Automatic DNS, with the oldest test on the left. A line that stays low in every test is a dependable choice. A line that jumps points to a brief slowdown or a busy time of day." }
             LineChart {
+                revealKey: cv.result ? cv.result.runs.map(function (r) { return r.run_id }).join(",") : undefined
                 xNames: cv.result ? cv.result.runs.map(function (r) { return r.started ? new Date(r.started * 1000).toLocaleString(Qt.locale(), "d MMM HH:mm") : r.run_id }) : []
                 series: cv.trend
             }

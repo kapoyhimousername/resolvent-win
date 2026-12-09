@@ -1,5 +1,7 @@
 // A line chart on one axis: up to four series of (seconds from the start, milliseconds), shaded windows for
-// moments set aside, a crosshair with the values at the pointer, and the series named in a legend.
+// excluded time, a soft area under the first series, a crosshair with the values at the pointer, and the
+// series named in a legend. On a new revealKey the lines draw in from left to right (a clip over a chart
+// drawn once, so the canvas is not painted every frame).
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -22,6 +24,11 @@ ColumnLayout {
         return niceMax(m)
     }
     property real hoverX: -1          // the x under the pointer (a point of the first series), or -1
+    property var revealKey: undefined
+    property real drawn: 1
+    onRevealKeyChanged: if (motion.on && visible) drawIn.restart(); else drawn = 1
+    NumberAnimation { id: drawIn; target: lc; property: "drawn"; from: 0; to: 1; duration: motion.draw
+                      easing.type: Easing.BezierSpline; easing.bezierCurve: motion.decel }
     // A series' value at x: the point at that x, or none (a series can miss a bucket).
     function at(s, x) { for (var i = 0; i < s.points.length; ++i) if (Math.abs(s.points[i][0] - x) < 0.5) return s.points[i][1]; return null }
     function niceMax(v) { var e = Math.pow(10, Math.floor(Math.log(v) / Math.LN10)); var f = v / e
@@ -55,9 +62,14 @@ ColumnLayout {
         readonly property real h: Math.max(10, height - padB - 6)
         function px(x) { return padL + w * x / lc.xMax }
         function py(y) { return 6 + h - h * y / lc.yMax }
+        Item {
+            id: revealWindow
+            width: lc.drawn >= 1 ? plot.width : plot.padL + plot.w * lc.drawn + 6
+            height: plot.height
+            clip: lc.drawn < 1
         Canvas {
             id: cvs
-            anchors.fill: parent
+            width: plot.width; height: plot.height
             Accessible.ignored: true
             onWidthChanged: requestPaint(); onHeightChanged: requestPaint()
             Connections { target: lc; function onSeriesChanged() { cvs.requestPaint() } function onHoverXChanged() { cvs.requestPaint() } }
@@ -72,6 +84,17 @@ ColumnLayout {
                 ctx.strokeStyle = theme.c.stroke; ctx.lineWidth = 1
                 for (var g = 0; g <= 4; ++g) { var gy = Math.round(plot.py(lc.yMax * g / 4)) + 0.5
                                                ctx.beginPath(); ctx.moveTo(plot.padL, gy); ctx.lineTo(plot.padL + plot.w, gy); ctx.stroke() }
+                // a soft area under the first series, fading toward the axis
+                if (lc.series.length && lc.series[0].points.length > 1) {
+                    var s0 = lc.series[0], first = null, last = null
+                    var area = ctx.createLinearGradient(0, 6, 0, 6 + plot.h)
+                    area.addColorStop(0, Qt.alpha(s0.color, theme.dark ? 0.22 : 0.16)); area.addColorStop(1, Qt.alpha(s0.color, 0))
+                    ctx.fillStyle = area; ctx.beginPath()
+                    s0.points.forEach(function (p) { if (p[1] == null) return
+                        if (first === null) { first = p; ctx.moveTo(plot.px(p[0]), plot.py(p[1])) } else ctx.lineTo(plot.px(p[0]), plot.py(p[1]))
+                        last = p })
+                    if (first !== null) { ctx.lineTo(plot.px(last[0]), 6 + plot.h); ctx.lineTo(plot.px(first[0]), 6 + plot.h); ctx.closePath(); ctx.fill() }
+                }
                 // lines
                 ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.lineCap = "round"
                 lc.series.forEach(function (s) {
@@ -95,6 +118,7 @@ ColumnLayout {
                         ctx.fillStyle = s.color; ctx.beginPath(); ctx.arc(hx, plot.py(v), 3.5, 0, 2 * Math.PI); ctx.fill() })
                 }
             }
+        }
         }
         // axis labels
         Repeater {

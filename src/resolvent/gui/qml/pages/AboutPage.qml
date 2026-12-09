@@ -15,14 +15,21 @@ ScrollView {
         x: (pg.availableWidth - width) / 2
         spacing: 16
         Item { Layout.preferredHeight: 8 }
-        Image {
-            source: "qrc:/brand/about-banner.png"
-            Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: Math.min(parent.width, 360)
-            Layout.preferredHeight: Layout.preferredWidth * sourceSize.height / Math.max(1, sourceSize.width)
-            fillMode: Image.PreserveAspectFit
-            smooth: true; mipmap: true
-            Accessible.name: "Resolvent"
+        // the logo on a stage: the feature card of this page, over a dot grid and a constellation
+        Card {
+            level: 3
+            Layout.fillWidth: true
+            pad: 28
+            deco: DecoField { anchors.fill: parent; clipRadius: 14; fade: Math.max(width, height) * 0.55 }
+            Image {
+                source: "qrc:/brand/about-banner.png"
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: Math.min(parent.width, 360)
+                Layout.preferredHeight: Layout.preferredWidth * sourceSize.height / Math.max(1, sourceSize.width)
+                fillMode: Image.PreserveAspectFit
+                smooth: true; mipmap: true
+                Accessible.name: "Resolvent"
+            }
         }
         Card {
             Layout.fillWidth: true

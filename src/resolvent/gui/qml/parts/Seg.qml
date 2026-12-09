@@ -1,51 +1,97 @@
-// A segmented switch: one choice out of a few, shown side by side (wraps on a narrow window).
+// A segmented switch: one choice out of a few, shown side by side on a recessed track (wraps on a narrow
+// window). A lit thumb sits behind the current choice and slides to a new choice after a click or a key
+// press. A resize or a wrap moves it at once, so it never lags the layout.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-Flow {
+Item {
     id: seg
     property var items: []          // [{id, name, tip}]
     property string current: ""
     signal picked(string id)
-    spacing: 4
+    property bool intent: false
+    readonly property real spacing: flow.spacing
     // As wide as its buttons, but never wider than the room it has (then the buttons wrap).
     readonly property real natural: {
         var w = 0
-        for (var i = 0; i < children.length; ++i)
-            if (children[i].implicitWidth > 0) w += children[i].implicitWidth + spacing
-        return Math.max(0, w - spacing)
+        for (var i = 0; i < flow.children.length; ++i)
+            if (flow.children[i].implicitWidth > 0) w += flow.children[i].implicitWidth + flow.spacing
+        return Math.max(0, w - flow.spacing) + 2 * pad
     }
+    readonly property int pad: 3
     width: parent && parent.width > 0 ? Math.min(natural, parent.width) : natural
+    implicitWidth: natural
+    implicitHeight: flow.implicitHeight + 2 * pad
+    height: implicitHeight
     // Inside a layout the layout sets the width: fill the row, but never wider than the buttons need.
     Layout.fillWidth: true
     Layout.maximumWidth: natural
-    Repeater {
-        model: seg.items
-        delegate: AbstractButton {
-            id: sb
-            required property var modelData
-            readonly property bool on: seg.current === modelData.id
-            TextMetrics { id: tm; text: sb.modelData.name; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold }
-            implicitWidth: Math.ceil(tm.advanceWidth) + 28
-            implicitHeight: Math.max(32, Math.ceil(tm.height) + 14)
-            hoverEnabled: true
-            focusPolicy: Qt.StrongFocus     // reachable with Tab, activated with Space
-            Accessible.role: Accessible.RadioButton
-            Accessible.name: modelData.name
-            Accessible.checked: on
-            ToolTip.visible: (modelData.tip || "") !== "" && hovered; ToolTip.delay: 500; ToolTip.text: modelData.tip || ""
-            onClicked: seg.picked(modelData.id)
-            background: Rectangle {
-                radius: 6
-                color: sb.on ? theme.c.accBg : (sb.hovered ? theme.c.track : "transparent")
-                border.color: sb.on ? theme.c.acc : theme.c.stroke
-                FocusRing { control: sb; round: 6 }
+    readonly property Item currentButton: {
+        for (var i = 0; i < flow.children.length; ++i)
+            if (flow.children[i].segId !== undefined && flow.children[i].segId === seg.current) return flow.children[i]
+        return null
+    }
+    Timer { id: intentTimer; interval: 600; onTriggered: seg.intent = false }
+    Rectangle {                     // the recessed track
+        anchors.fill: parent
+        radius: 9
+        color: theme.c.well
+        border.width: 1; border.color: theme.c.stroke
+    }
+    Rectangle {                     // the thumb: lit glass behind the current choice
+        id: thumb
+        visible: !!seg.currentButton
+        x: seg.currentButton ? flow.x + seg.currentButton.x : 0
+        y: seg.currentButton ? flow.y + seg.currentButton.y : 0
+        width: seg.currentButton ? seg.currentButton.width : 0
+        height: seg.currentButton ? seg.currentButton.height : 0
+        radius: 6
+        color: theme.dark ? Qt.alpha(theme.c.acc, 0.20) : theme.c.solid
+        border.width: 1; border.color: Qt.alpha(theme.c.acc, theme.dark ? 0.55 : 0.45)
+        Behavior on x { enabled: seg.intent && motion.on; SpringAnimation { spring: 12.8; damping: 0.54; epsilon: 0.25 } }
+        Behavior on width { enabled: seg.intent && motion.on; SpringAnimation { spring: 12.8; damping: 0.54; epsilon: 0.25 } }
+        Rectangle {                 // the top highlight on the thumb
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 1 }
+            height: parent.height / 2; radius: 5
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, theme.dark ? 0.12 : 0.9) }
+                GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) }
             }
-            contentItem: Text {
-                text: sb.modelData.name; color: sb.on ? theme.c.acc : theme.c.tx
-                font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold
-                horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+        }
+    }
+    Flow {
+        id: flow
+        x: seg.pad; y: seg.pad
+        width: Math.max(0, seg.width - 2 * seg.pad)
+        spacing: 2
+        Repeater {
+            model: seg.items
+            delegate: AbstractButton {
+                id: sb
+                required property var modelData
+                readonly property string segId: modelData.id
+                readonly property bool on: seg.current === modelData.id
+                TextMetrics { id: tm; text: sb.modelData.name; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold }
+                implicitWidth: Math.ceil(tm.advanceWidth) + 28
+                implicitHeight: Math.max(30, Math.ceil(tm.height) + 12)
+                hoverEnabled: true
+                focusPolicy: Qt.StrongFocus     // reachable with Tab, activated with Space
+                Accessible.role: Accessible.RadioButton
+                Accessible.name: modelData.name
+                Accessible.checked: on
+                ToolTip.visible: (modelData.tip || "") !== "" && hovered; ToolTip.delay: 500; ToolTip.text: modelData.tip || ""
+                onClicked: { seg.intent = true; intentTimer.restart(); seg.picked(modelData.id) }
+                background: Rectangle {
+                    radius: 6
+                    color: !sb.on && sb.hovered ? theme.c.track : "transparent"
+                    FocusRing { control: sb; round: 6 }
+                }
+                contentItem: Text {
+                    text: sb.modelData.name; color: sb.on ? theme.c.acc : theme.c.tx2
+                    font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold
+                    horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                }
             }
         }
     }

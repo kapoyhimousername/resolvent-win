@@ -12,6 +12,7 @@ sweep() repeats the check on every page, at several window sizes, in light and d
 
 from __future__ import annotations
 
+import os
 import time
 from typing import Any
 
@@ -128,8 +129,15 @@ def check(root: QQuickItem, label: str = "") -> tuple[list[str], int]:
             if not _in_flickable(item) and (r.right() > win_w + 1 or r.bottom() > win_h + 1):
                 problems.append(f"{label}: image runs past the window: {src}")
             continue
-        # A focus ring sits 3 px outside its control on purpose, so it is not a box that runs out.
-        is_ring = item.metaObject().className().startswith("FocusRing")
+        # A focus ring sits 3 px outside its control on purpose, so it is not a box that runs out. Deco items
+        # (echo rings, packets) reach past their box on purpose and are invisible at rest.
+        is_ring = item.metaObject().className().startswith(("FocusRing", "Deco"))
+        # With motion off every entrance is finished: a card left faded or shifted would hide its faults.
+        cname = item.metaObject().className()
+        if ("Card_QMLTYPE" in cname or cname.startswith("GlassSurface_QMLTYPE")) and item.isVisible() \
+                and os.environ.get("RESOLVENT_MOTION") == "0":
+            if item.opacity() < 0.999:
+                problems.append(f"{label}: a card is still fading in (opacity {item.opacity():.2f})")
         if (item.inherits("QQuickRectangle") or item.inherits("QQuickControl")) and _visible(item) and item.width() > 0 \
                 and not is_ring:
             # A chip, tag, button or panel must stay inside the box it sits in (outside scrolling areas, and
@@ -329,10 +337,10 @@ SAMPLE_PROGRESS = {
     "rounds_left": 0, "ping_ms": 3.0, "probes_left": 12, "units_live": 21, "units_off": 1, "set_aside_s": 4.0,
     "board": [{"unit": f"u{i}", "label": label, "median_ms": ms, "done": 60, "failed": 0, "off": off}
               for i, (label, ms, off) in enumerate([
-                  ("Google Public DNS [UDP 8.8.8.8]", 24.5, False),
-                  ("Cloudflare for Families (malware) [DoH3 2606:4700:4700::1112 port 8443]", 31.2, False),
-                  ("Tencent DNSPod [DoT 1.12.12.12]", 88.0, False),
-                  ("Control D free (unfiltered) [DoH 76.76.2.11]", None, True)])],
+                  ("Google Public DNS 8.8.8.8 (UDP)", 24.5, False),
+                  ("Cloudflare for Families (malware) 2606:4700:4700::1112 (DoH3, port 8443)", 31.2, False),
+                  ("Tencent DNSPod 1.12.12.12 (DoT)", 88.0, False),
+                  ("Control D free (unfiltered) 76.76.2.11 (DoH)", None, True)])],
 }
 
 

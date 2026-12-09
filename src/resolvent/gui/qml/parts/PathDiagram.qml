@@ -1,5 +1,7 @@
 // The way a DNS query leaves this PC: the PC and its connection, the router, the internet provider, and
 // the DNS servers the network hands out. Side by side when there is room, stacked on narrow windows.
+// When a network is detected (a new revealKey), a packet runs once along each connector in turn, like a
+// lookup leaving the PC, and an echo marks its arrival at the DNS servers.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -7,6 +9,11 @@ import QtQuick.Layouts
 GridLayout {
     id: path
     property var nodes: []           // [{glyph, title, sub, tip}]
+    property var revealKey: undefined
+    signal sendPacket()
+    signal arrived()
+    onRevealKeyChanged: if (motion.on && revealKey !== undefined) sendTimer.restart()
+    Timer { id: sendTimer; interval: 250; onTriggered: path.sendPacket() }
     // Side by side only when each box has room for a provider's full name on a few lines.
     readonly property bool narrow: width < (nodes.length * 180 + (nodes.length - 1) * 28) * theme.text
     Layout.fillWidth: true
@@ -33,6 +40,24 @@ GridLayout {
                 width: path.narrow ? 2 : parent.width - 6
                 height: path.narrow ? parent.height - 6 : 2
             }
+            Rectangle {                 // the packet that runs along this connector once
+                id: packet
+                visible: !cell.isNode && opacity > 0
+                width: 6; height: 6; radius: 3; color: theme.c.cy
+                opacity: 0
+                x: path.narrow ? 22 : t * Math.max(0, cell.width - 12)
+                y: path.narrow ? t * Math.max(0, cell.height - 12) : cell.height / 2 - 3
+                property real t: 0
+                Connections { target: path; function onSendPacket() { if (!cell.isNode) run.restart() } }
+                SequentialAnimation {
+                    id: run
+                    PauseAnimation { duration: Math.max(0, (cell.index - 1) / 2 * 260) }
+                    PropertyAction { target: packet; property: "opacity"; value: 1 }
+                    NumberAnimation { target: packet; property: "t"; from: 0; to: 1; duration: 320; easing.type: Easing.InOutSine }
+                    NumberAnimation { target: packet; property: "opacity"; to: 0; duration: 120 }
+                    ScriptAction { script: if (cell.index === path.nodes.length * 2 - 3) path.arrived() }
+                }
+            }
             Glyph {
                 visible: !cell.isNode
                 code: path.narrow ? "\uE70D" : "\uE76C"     // ChevronDown, ChevronRight
@@ -45,8 +70,8 @@ GridLayout {
                 visible: cell.isNode
                 width: parent.width
                 implicitHeight: row.implicitHeight + 16
-                radius: 6
-                color: theme.c.card2
+                radius: 8
+                color: theme.c.well
                 border.color: theme.c.stroke
                 HoverHandler { id: hover }
                 ToolTip.visible: hover.hovered && !!cell.node && (cell.node.tip || "") !== ""
@@ -56,11 +81,20 @@ GridLayout {
                     id: row
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 8 }
                     spacing: 8
-                    Rectangle {
-                        Layout.preferredWidth: 32; Layout.preferredHeight: 32; radius: 6
+                    Rectangle {                 // the icon tile, lit from the top
+                        Layout.preferredWidth: 32; Layout.preferredHeight: 32; radius: 8
                         Layout.alignment: Qt.AlignTop
-                        color: theme.c.accBg
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: Qt.alpha(theme.c.acc, theme.dark ? 0.30 : 0.18) }
+                            GradientStop { position: 1; color: Qt.alpha(theme.c.cy, theme.dark ? 0.14 : 0.10) }
+                        }
+                        border.width: 1; border.color: Qt.alpha(theme.c.acc, 0.35)
                         Glyph { anchors.centerIn: parent; code: cell.node ? cell.node.glyph : ""; size: 16; color: theme.c.acc }
+                        DecoEcho {
+                            id: nodeEcho
+                            x: 16; y: 16; tint: theme.c.cy; reach: 30
+                            Connections { target: path; function onArrived() { if (cell.index === path.nodes.length * 2 - 2) nodeEcho.play() } }
+                        }
                     }
                     ColumnLayout {
                         spacing: 0

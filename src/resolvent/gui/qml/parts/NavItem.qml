@@ -14,12 +14,11 @@ AbstractButton {
     Accessible.name: text
     ToolTip.visible: compact && hovered
     ToolTip.text: text
-    background: Rectangle {
-        radius: 4
-        color: n.current ? theme.c.accBg : n.hovered ? theme.c.track : "transparent"
-        Rectangle { visible: n.current; width: 3; height: 16; radius: 2; color: theme.c.acc
-                    anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter }
-        FocusRing { control: n; round: 4 }
+    background: Rectangle {             // the sidebar draws the selection pill; this is the hover only
+        radius: 6
+        color: !n.current && n.hovered ? theme.c.track : "transparent"
+        Behavior on color { enabled: motion.on; ColorAnimation { duration: motion.fast } }
+        FocusRing { control: n; round: 6 }
     }
     contentItem: RowLayout {
         spacing: 12

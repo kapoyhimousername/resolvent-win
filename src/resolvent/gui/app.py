@@ -107,6 +107,9 @@ class MainWindow:
 
         ui = bridge.load_ui()
         self.theme = Theme(ui.get("theme", "auto"))
+        from resolvent.gui.motion import Motion
+
+        self.motion = Motion()
         self.backend = bridge.Backend()
         self.engine = QQmlApplicationEngine()
         self.errors: list[str] = []
@@ -114,10 +117,12 @@ class MainWindow:
         # The engine owns the theme and the bridge, so they live until the window's items are gone (otherwise
         # Python may free them first at exit and every binding to theme.c fails while the window closes).
         self.theme.setParent(self.engine)
+        self.motion.setParent(self.engine)
         self.backend.setParent(self.engine)
         ctx = self.engine.rootContext()
         ctx.setContextProperty("backend", self.backend)
         ctx.setContextProperty("theme", self.theme)
+        ctx.setContextProperty("motion", self.motion)
         self.backdrop = Backdrop(paths.settings_dir() / "cache", self.engine)
         ctx.setContextProperty("backdrop", self.backdrop)
         self._keeper = GeometryKeeper(self.engine)
@@ -134,6 +139,7 @@ class MainWindow:
         self._keeper.target = self
         theme: Any = self.theme
         self.theme.set_mica(winfx.apply(self.window, bool(theme.dark)))
+        self.motion.set_low_power(winfx.battery_saver_on())
         self.theme.changed.connect(lambda: winfx.set_dark_title_bar(self.window, bool(theme.dark)))
         self._watch_backdrop()
         # Follow changes to the text size, transparency effects, and the wallpaper made in Settings while the
@@ -170,9 +176,10 @@ class MainWindow:
             self.theme.reload_text()
         elif key in (winfx.DESKTOP_KEY, winfx.COLORS_KEY):
             self.backdrop.refresh()
-            self.theme.reload_motion()   # "Animation effects" is kept with the desktop settings (UserPreferencesMask)
+            self.motion.refresh()   # "Animation effects" is kept with the desktop settings (UserPreferencesMask)
         else:
             self.theme.set_mica(winfx.apply(self.window, bool(theme.dark)))
+            self.motion.set_low_power(winfx.battery_saver_on())
 
     def _watch_backdrop(self) -> None:
         """Build the Mica picture, rebuild it when screens change, and keep the title bar's color in step

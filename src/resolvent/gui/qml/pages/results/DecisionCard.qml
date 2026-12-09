@@ -1,6 +1,7 @@
 // The decision for one device across the counted tests that include it (decide._device_decisions): use, keep
 // or change, which servers, the count behind it, and how much faster or slower than Automatic DNS the first
-// server was in each test. The radar web sits behind it, as on the hero card.
+// server was in each test. It sits in its network's card as an inset well (not a card on a card), with a
+// small radar of the per-test results; a "Use" or "Change" verdict gets an ember rail and the route arrow.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -18,15 +19,22 @@ Rectangle {
     readonly property int count: !d ? 0 : byChanges ? (d.changes || 0) : d.won
     Layout.fillWidth: true
     implicitHeight: col.implicitHeight + 36
-    radius: 8
-    color: dcd.change ? theme.c.grnBg : theme.c.card2
-    border.color: dcd.change ? theme.c.grn : theme.c.stroke
+    radius: 10
+    color: theme.c.well
+    border.color: dcd.change ? Qt.alpha(theme.c.ember, 0.45) : theme.c.stroke
     clip: true
+    Rectangle {                         // the ember rail of a recommended change
+        visible: dcd.change
+        width: 3; radius: 1.5; color: theme.c.ember
+        anchors { left: parent.left; top: parent.top; bottom: parent.bottom; margins: 8 }
+    }
     Radar {
         width: Math.min(dcd.narrow ? 160 : 220, dcd.height + 40) * theme.text; height: width
         x: dcd.width - width * (dcd.narrow ? 0.55 : 0.85); y: (dcd.height - height) / 2
         strength: dcd.narrow ? 0.45 : 0.8
-        tint: dcd.change ? theme.c.grn : theme.c.acc
+        tint: theme.c.acc
+        clipRect: Qt.rect(-x, -y, dcd.width, dcd.height); clipRadius: dcd.radius
+        // one blip per counted test: farther out the more it differed from Automatic DNS, green when faster
         blips: dcd.d ? dcd.d.deltas.map(function (x, i) { return {a: (i * 0.618 + 0.1) % 1, r: 0.25 + Math.min(0.7, Math.abs(x) / 20), good: x < 0} }) : []
     }
     ColumnLayout {
@@ -34,10 +42,16 @@ Rectangle {
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 18 }
         anchors.rightMargin: dcd.narrow ? 18 : 18 + Math.min(200 * theme.text, dcd.width * 0.3)
         spacing: 8
-        Text { text: dcd.d ? dcd.d.name.toUpperCase() : ""; color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text)
-               font.weight: Font.DemiBold; font.letterSpacing: 0.6; Layout.fillWidth: true; wrapMode: Text.Wrap }
-        Text { text: dcd.d ? dcd.d.verdict : ""; color: theme.c.tx; font.pixelSize: Math.round(18 * theme.text); font.weight: Font.Bold
+        Text { text: dcd.d ? dcd.d.name : ""; color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text)
+               font.weight: Font.DemiBold; font.letterSpacing: 0.8; font.capitalization: Font.AllUppercase
                Layout.fillWidth: true; wrapMode: Text.Wrap }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            Glyph { visible: dcd.change; code: "\uE72A"; size: 16; color: theme.c.ember; Layout.alignment: Qt.AlignTop; Layout.topMargin: 3 }
+            Text { text: dcd.d ? dcd.d.verdict : ""; color: theme.c.tx; font.pixelSize: Math.round(17 * theme.text); font.weight: Font.Bold
+                   Layout.fillWidth: true; wrapMode: Text.Wrap }
+        }
         Text { visible: !!dcd.d && dcd.d.runs > 0
                text: !dcd.d ? "" : (dcd.byChanges ? "CHANGE SUGGESTED IN " : "TIED WITH THE FASTEST IN ") + dcd.count + " OF " + dcd.d.runs
                                    + " TESTS" + (dcd.d.need ? ", " + dcd.d.need + " NEEDED" : "")

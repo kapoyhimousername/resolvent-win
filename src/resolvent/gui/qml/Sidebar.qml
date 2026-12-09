@@ -9,8 +9,28 @@ Item {
     property bool compact: false
     property string page: "test"
     signal navigate(string p)
+    // The selection pill travels to the chosen page with a soft spring, but only right after a click or a
+    // key press (intent): a window resize, the compact switch or a text size change moves it at once.
+    property bool intent: false
+    readonly property Item currentItem: page === "results" ? navResults : page === "settings" ? navSettings
+                                        : page === "about" ? navAbout : navTest
+    onPageChanged: { intent = true; intentTimer.restart() }
+    Timer { id: intentTimer; interval: 700; onTriggered: side.intent = false }
+    Rectangle {
+        id: pill
+        x: col.x; width: side.currentItem ? side.currentItem.width : 0
+        y: side.currentItem ? col.y + side.currentItem.y : 0
+        height: side.currentItem ? side.currentItem.height : 0
+        radius: 6
+        color: theme.c.accBg
+        border.width: 1; border.color: Qt.alpha(theme.c.acc, theme.dark ? 0.22 : 0.18)
+        Behavior on y { enabled: side.intent && motion.on; SpringAnimation { spring: 6.1; damping: 0.5; epsilon: 0.25 } }
+        Rectangle { width: 3; height: 16; radius: 2; color: theme.c.acc
+                    anchors.left: parent.left; anchors.leftMargin: 2; anchors.verticalCenter: parent.verticalCenter }
+    }
 
     ColumnLayout {
+        id: col
         anchors.fill: parent
         anchors.margins: 10
         spacing: 4
@@ -26,14 +46,14 @@ Item {
             Text { visible: !side.compact; text: "RESOLVENT"; color: theme.c.tx; font.pixelSize: 13
                    font.weight: Font.Bold; font.letterSpacing: 2.8; Accessible.ignored: true }
         }
-        NavItem { text: "Test"; glyph: "\uEC4A"; compact: side.compact; Layout.fillWidth: true
+        NavItem { id: navTest; text: "Test"; glyph: "\uEC4A"; compact: side.compact; Layout.fillWidth: true
                   current: side.page === "test" || side.page === "running"
                   onClicked: side.navigate(side.app && side.app.running ? "running" : "test") }
-        NavItem { text: "Results"; glyph: "\uE9F9"; compact: side.compact; Layout.fillWidth: true
+        NavItem { id: navResults; text: "Results"; glyph: "\uE9F9"; compact: side.compact; Layout.fillWidth: true
                   current: side.page === "results"; onClicked: side.navigate("results") }
-        NavItem { text: "Settings"; glyph: "\uE713"; compact: side.compact; Layout.fillWidth: true
+        NavItem { id: navSettings; text: "Settings"; glyph: "\uE713"; compact: side.compact; Layout.fillWidth: true
                   current: side.page === "settings"; onClicked: side.navigate("settings") }
-        NavItem { text: "About"; glyph: "\uE946"; compact: side.compact; Layout.fillWidth: true
+        NavItem { id: navAbout; text: "About"; glyph: "\uE946"; compact: side.compact; Layout.fillWidth: true
                   current: side.page === "about"; onClicked: side.navigate("about") }
         Item { Layout.fillHeight: true }
         ColumnLayout {

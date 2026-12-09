@@ -103,6 +103,8 @@ Item {
     readonly property var base: summary ? summary.units.filter(function (u) { return u.baseline && u.score != null })
                                            .sort(function (a, b) { return a.score - b.score })[0] || null : null
     property string pickedUid: ""
+    // the test shown: a new value plays the cards' entrance, the count-ups and the chart draw-in once
+    readonly property var revealKey: summary ? summary.run_id : undefined
     property var decisions: []        // Decide's answer, for the evidence on the hero card
     readonly property var netDecision: summary && summary.network ? decisions.filter(function (d) { return d.network_id === summary.network.id })[0] || null : null
 
@@ -189,6 +191,8 @@ Item {
                 Card {
                     visible: !pg.summary
                     Layout.fillWidth: true
+Item { visible: pg.runs.length === 0 && pg.error === ""; Layout.fillWidth: true; Layout.preferredHeight: 96
+                   DecoField { anchors.fill: parent; fade: Math.max(width * 0.35, 80); clipRadius: 8 } }
                     Para { text: pg.error !== "" ? pg.error : pg.runs.length ? "Loading results…" : "No tests yet. Results appear here when a test finishes." }
                     BtnRow { visible: pg.runs.length === 0 && pg.error === ""
                              Btn { text: "Go to Test page"; accent: true; glyph: "\uEC4A"; onClicked: pg.app.page = "test" }
@@ -201,14 +205,16 @@ Item {
                 Card {
                     visible: !!pg.summary && pg.summary.headline.length > 0
                     Layout.fillWidth: true
+                    revealKey: pg.revealKey; order: 1
                     Heading { eyebrow: "Summary"; title: "Key findings"
                               helpTitle: "How is the score calculated?"
                               helpBody: "The score is the average lookup time in milliseconds, plus a cost for failed lookups and for answers that send you to a more distant website server. Lower is better. Servers whose 95% ranges overlap with the fastest one are tied with it, because this test cannot tell them apart." }
                     Repeater { model: pg.summary ? pg.summary.headline : []
                                delegate: Para { required property var modelData; text: modelData } }
                 }
-                DevicesCard { s: pg.summary }
+                DevicesCard { s: pg.summary; revealKey: pg.revealKey; order: 2 }
                 RankingCard {
+                    revealKey: pg.revealKey; order: 3
                     visible: pg.ranked.length > 0
                     units: pg.summary ? pg.summary.units : []
                     selected: pg.pickedUid
@@ -219,9 +225,9 @@ Item {
                     answers: pg.summary ? (pg.summary.answers || []) : []
                     https: pg.summary ? (pg.summary.https || []) : []
                 }
-                TimelineCard { s: pg.summary; ranked: pg.ranked }
-                ConsistencyCard { ranked: pg.ranked }
-                ProtocolsCard { s: pg.summary; ranked: pg.ranked }
+                TimelineCard { s: pg.summary; ranked: pg.ranked; revealKey: pg.revealKey; order: 4 }
+                ConsistencyCard { ranked: pg.ranked; revealKey: pg.revealKey; order: 5 }
+                ProtocolsCard { s: pg.summary; ranked: pg.ranked; revealKey: pg.revealKey; order: 6 }
                 HeatmapCard { s: pg.summary; ranked: pg.ranked }
                 TableCard { visible: !!pg.summary; units: pg.summary ? pg.summary.units : [] }
                 NotesCard { s: pg.summary; part: "unranked" }
