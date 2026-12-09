@@ -1,4 +1,4 @@
-// What one resolver address's score is made of, and everything else measured about it.
+// What one server's score is made of (the bar adds up to the score), and everything else measured about it.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -11,17 +11,22 @@ Card {
     property var https: []            // the summary's HTTPS rows
     readonly property var ans: u ? answers.filter(function (a) { return a.uid === dc.u.uid })[0] || null : null
     readonly property var sites: u ? https.filter(function (h) { return h.uid === dc.u.uid }) : []
-    function ms(v) { return v == null ? "not measured" : v.toFixed(1) + " ms" }
-    function pct(v) { return v == null ? "not measured" : (100 * v).toFixed(1) + "%" }
+    function ms(v) { return v == null ? "Not measured" : v.toFixed(1) + " ms" }
+    function pct(v) { return v == null ? "Not measured" : (100 * v).toFixed(1) + "%" }
     readonly property var parts: u && u.score != null ? [
-        {k: "Everyday wait", v: u.everyday || 0, c: theme.c.s1, tip: "The average wait for one lookup, mixing names people visit and names no cache holds"},
-        {k: "Failed lookups", v: u.fail_cost || 0, c: theme.c.s2, tip: "Each failed lookup costs a device a retry: the failure cost in Settings, times the share that failed"},
-        {k: "Farther answers", v: u.answer_excess || 0, c: theme.c.s4, tip: "Extra time to reach the address it answered with, compared with the nearest address any resolver gave"}] : []
+        // tests from before "expected" was saved used the typical lookup in its place
+        {k: "Average lookup", v: u.expected != null ? u.expected : (u.everyday || 0), c: theme.c.s1,
+         tip: "Mean time per lookup, mixing common domains and uncached domains by the weights in Settings > Scoring. The slowest 1% are capped so one stall cannot dominate."},
+        {k: "Failed lookups", v: u.fail_cost || 0, c: theme.c.s2,
+         tip: "Share of lookups that failed, times the retry cost in Settings > Scoring. A device waits that long before it tries again."},
+        {k: "Distant answers", v: u.answer_excess || 0, c: theme.c.s4,
+         tip: "Average extra ping time to the website addresses this server gave, compared with the nearest address any server gave for the same domain."}] : []
     readonly property real partSum: parts.reduce(function (a, p) { return a + p.v }, 0)
     Layout.fillWidth: true
     visible: !!u
     Heading { eyebrow: "Details"; title: dc.u ? dc.u.label : ""
-              helpBody: "The score adds the everyday wait, the cost of failed lookups, and the extra distance of its answers. The numbers below are the medians (the middle value) of each kind of lookup." }
+              helpTitle: "How is the score made up?"
+              helpBody: "The score is the sum of three parts: the average lookup time, a cost for failed lookups, and a cost for answers that send you to a more distant website server. The bar shows each part's share. Times listed below are medians (the middle value) unless they say otherwise." }
     // the score as one bar, split into its parts
     Row {
         visible: dc.parts.length > 0
@@ -59,22 +64,22 @@ Card {
         Repeater {
             model: dc.u ? [
                 {k: "Score", v: dc.u.score != null ? dc.ms(dc.u.score) + " (95% range " + dc.ms(dc.u.score_ci[0]) + " to " + dc.ms(dc.u.score_ci[1]) + ")" : (dc.u.why_not || "not ranked")},
-                {k: "Names people visit, middle", v: dc.ms(dc.u.popular_p50)},
-                {k: "Names people visit, slow 10%", v: dc.ms(dc.u.popular_p90)},
-                {k: "Names people visit, slowest 1%", v: dc.ms(dc.u.popular_p99)},
-                {k: "Names it had cached", v: dc.ms(dc.u.cached_p50)},
-                {k: "Names no cache holds", v: dc.ms(dc.u.uncached_p50)},
-                {k: "On a new connection", v: dc.ms(dc.u.fresh_p50)},
-                {k: "Answered correctly", v: dc.pct(dc.u.success) + (dc.u.success_lo != null ? " (at least " + dc.pct(dc.u.success_lo) + ")" : "")},
+                {k: "Common domains, median", v: dc.ms(dc.u.popular_p50)},
+                {k: "Common domains, slowest 10%", v: dc.ms(dc.u.popular_p90) + " or more"},
+                {k: "Common domains, slowest 1%", v: dc.ms(dc.u.popular_p99) + " or more"},
+                {k: "Cached lookups", v: dc.ms(dc.u.cached_p50)},
+                {k: "Uncached domains", v: dc.ms(dc.u.uncached_p50)},
+                {k: "First lookup on a new connection", v: dc.ms(dc.u.fresh_p50)},
+                {k: "Answered correctly", v: dc.pct(dc.u.success) + (dc.u.success_lo != null ? " (95% range starts at " + dc.pct(dc.u.success_lo) + ")" : "")},
                 {k: "Failed", v: dc.u.failures + " of " + dc.u.sent + (Object.keys(dc.u.failure_kinds || {}).length
                     ? ": " + Object.keys(dc.u.failure_kinds).map(function (k) { return dc.u.failure_kinds[k] + " " + k }).join(", ") : "")},
-                {k: "Refused on purpose (filtering)", v: String(dc.u.filtered || 0)},
-                {k: "Reconnections", v: dc.u.protocol === "udp" || dc.u.protocol === "tcp" ? "not used by plain DNS"
+                {k: "Blocked by filtering", v: String(dc.u.filtered || 0) + " lookups"},
+                {k: "Reconnections", v: dc.u.protocol === "udp" || dc.u.protocol === "tcp" ? "Not applicable to unencrypted DNS"
                     : dc.u.reconnects + " of " + dc.u.reconnect_base + (dc.u.connect_p50 != null ? ", " + dc.ms(dc.u.connect_p50) + " to connect" : "")},
-                {k: "Set aside (slow router moments)", v: String(dc.u.spike_set_aside || 0) + " lookups"},
-                {k: "Farther answers", v: dc.ans ? dc.ans.far + " of " + dc.ans.names + " names pointed farther than the best" : "not checked"},
-                {k: "Websites over HTTPS", v: dc.u.https_ttfb != null ? dc.ms(dc.u.https_ttfb) + " to the first byte, " + dc.u.https_sites + " sites" : "not timed"},
-                {k: "Shared cache correction", v: dc.u.sibling_adjust_ms ? "+" + dc.u.sibling_adjust_ms.toFixed(1) + " ms added back" : "none needed"}
+                {k: "Excluded during router delays", v: String(dc.u.spike_set_aside || 0) + " lookups"},
+                {k: "Distant answers", v: dc.ans ? dc.ans.far + " of " + dc.ans.names + " domains pointed to a more distant server than the nearest one found" : "Not checked"},
+                {k: "Website response over HTTPS", v: dc.u.https_ttfb != null ? dc.ms(dc.u.https_ttfb) + " to the first byte, across " + dc.u.https_sites + " websites" : "Not timed"},
+                {k: "Shared cache correction", v: dc.u.sibling_adjust_ms ? "+" + dc.u.sibling_adjust_ms.toFixed(1) + " ms added to lookups that another of its servers had already asked" : "None needed"}
             ] : []
             delegate: ColumnLayout {
                 required property var modelData
@@ -86,7 +91,7 @@ Card {
         }
     }
     Para { visible: !!dc.ans && dc.ans.worst.length > 0; small: true
-           text: dc.ans ? "Farthest answers: " + dc.ans.worst.map(function (w) { return w.q + " +" + w.extra_ms.toFixed(0) + " ms" + (w.as_name ? " (" + w.as_name + ")" : "") }).join(", ") + "." : "" }
+           text: dc.ans ? "Most distant answers: " + dc.ans.worst.map(function (w) { return w.q + " +" + w.extra_ms.toFixed(0) + " ms" + (w.as_name ? " (" + w.as_name + ")" : "") }).join(", ") + "." : "" }
     Para { visible: dc.sites.length > 0; small: true
            text: "Websites: " + dc.sites.map(function (h) { return h.site + " " + h.ms.toFixed(0) + " ms" }).join(", ") + "." }
 }

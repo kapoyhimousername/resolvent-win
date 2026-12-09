@@ -19,9 +19,13 @@ ScrollView {
     function hour(h) { return h === 0 || h === 24 ? "midnight" : h === 12 ? "noon" : (h % 12) + (h < 12 ? " am" : " pm") }
     readonly property var peak: app && app.catalog && app.catalog.settings.peak_hours ? app.catalog.settings.peak_hours : [19, 23]
     readonly property string peakText: hour(peak[0]) + " to " + hour(peak[1])
+    property int asked: 0
     function load() {
         networks = null; error = ""
-        app.call("decide", {}, function (ok, d) { if (ok) dv.networks = d; else dv.error = d })
+        var ask = ++dv.asked     // only the reply to the latest request is shown
+        app.call("decide", {}, function (ok, d) {
+            if (ask !== dv.asked) return
+            if (ok) dv.networks = d; else dv.error = d })
     }
     onVisibleChanged: if (visible && app) load()
 

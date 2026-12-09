@@ -20,11 +20,12 @@ Card {
                                        .map(function (b) { return [b[0] - tc.t0, b[1] - tc.t0] }) : []
     Layout.fillWidth: true
     visible: !!s && picks.length > 0 && picks[0].timeline && picks[0].timeline.length > 1
-    Heading { eyebrow: "Over time"; title: "Answer times during the test"
-              helpBody: "The middle answer time in each " + (tc.s ? tc.s.bucket_s : 10) + "-second slice, for the three best addresses and your network's DNS. Shaded slices were set aside for every resolver alike: the router was slow, or the PC paused. A line that climbs at one moment while the others stay flat points at that resolver, not at your network." }
+    Heading { eyebrow: "Over time"; title: "Lookup times during the test"
+              helpTitle: "How do I read this chart?"
+              helpBody: "Each point is the median lookup time in one " + (tc.s ? tc.s.bucket_s : 10) + "-second interval, for the 3 fastest servers and Automatic DNS. Shaded intervals were excluded for every server alike, because the router was slow or the PC paused. A line that rises while the others stay flat points to that server, not to your network." }
     LineChart {
         series: tc.picks.map(function (u, i) {
-            return {name: u.baseline ? "Your network's DNS" : u.label, color: tc.colors[i],
+            return {name: u.baseline ? "Automatic DNS" : u.label, color: tc.colors[i],
                     points: (u.timeline || []).map(function (p) { return [p[0] - tc.t0, p[1]] })} })
         bands: tc.bands
     }
@@ -37,7 +38,5 @@ Card {
                          points: (tc.s.ping_series || []).map(function (p) { return [p[0] - tc.t0, p[2]] })}] : []
         bands: tc.bands
     }
-    Para { small: true; visible: !!tc.s && !!tc.s.local
-           text: tc.s && tc.s.local ? (tc.s.local.ping_available ? "Router ping usually " + (tc.s.local.ping_usual_ms || 0).toFixed(0) + " ms. "
-                 + tc.s.local.spikes + " slow moments set aside." : "Your router did not answer ping, so slow moments could not be set aside.") : "" }
+    Para { small: true; visible: text !== ""; text: tc.s ? (tc.s.excluded_note || "") : "" }
 }

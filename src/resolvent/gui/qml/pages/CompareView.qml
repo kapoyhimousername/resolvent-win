@@ -27,13 +27,17 @@ ScrollView {
         picked = p
         refresh()
     }
+    property int asked: 0
     function refresh() {
         result = null; error = ""
         if (picked.length < 2) return
         // Oldest first, so columns read left to right in time.
         var ids = runs.filter(function (r) { return picked.indexOf(r.run_id) >= 0 })
                       .sort(function (a, b) { return (a.started || 0) - (b.started || 0) }).map(function (r) { return r.run_id })
-        app.call("compare", {run_ids: ids}, function (ok, d) { if (ok) cv.result = d; else cv.error = d })
+        var ask = ++cv.asked     // only the reply to the latest pick is shown
+        app.call("compare", {run_ids: ids}, function (ok, d) {
+            if (ask !== cv.asked) return
+            if (ok) cv.result = d; else cv.error = d })
     }
     readonly property real maxScore: {
         if (!result) return 1
@@ -101,11 +105,12 @@ ScrollView {
         }
         BtnRow {
             visible: cv.runs.length >= 2
-            Btn { text: "Pick the tests Decide counts"; tip: "Standard and Thorough tests of the network of the newest test"
-                  onClicked: { var net = cv.runs[0].network ? cv.runs[0].network.id : ""
-                               cv.picked = cv.runs.filter(function (r) { return r.network && r.network.id === net && (r.profile === "standard" || r.profile === "thorough") })
+            Btn { text: "Select counted tests"; tip: "Completed Standard and Thorough tests on the network of the newest test. These are the tests a recommendation uses."
+                  onClicked: { var newest = cv.runs.filter(function (r) { return r.network && r.counted })[0]
+                               var net = newest ? newest.network.id : ""
+                               cv.picked = cv.runs.filter(function (r) { return r.network && r.network.id === net && r.counted })
                                                   .map(function (r) { return r.run_id }); cv.refresh() } }
-            Btn { visible: cv.picked.length > 0; text: "Clear the picks"; tip: "Pick nothing"; onClicked: { cv.picked = []; cv.refresh() } }
+            Btn { visible: cv.picked.length > 0; text: "Clear selection"; onClicked: { cv.picked = []; cv.refresh() } }
         }
         // What to keep in mind before reading the numbers: one network or several, the provider's number,
         // tests with a warm cache, and tests Decide does not count.

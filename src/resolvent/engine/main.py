@@ -169,6 +169,16 @@ class Engine:
         rid = str(r.get("id", "")).strip()
         if not rid:
             raise ValueError("The resolver needs an id.")
+        if rid == "network-default":
+            raise ValueError("Automatic DNS is built in and cannot be replaced.")
+        if msg.get("new"):
+            # A new resolver's id comes from its name: never let it replace another resolver with that id.
+            defaults, user_raw = await self.blocking(rconfig.load_raw)
+            taken = {x["id"] for f in (defaults, user_raw) for x in f.get("resolvers.toml", {}).get("resolver", [])}
+            base, n = rid[:36], 2
+            while rid in taken or rid == "network-default":
+                rid, n = f"{base}-{n}", n + 1
+            r["id"] = rid
         user = self._user()
         rs = user.setdefault("resolvers.toml", {})
         rs["resolver"] = [x for x in rs.get("resolver", []) if x.get("id") != rid] + [r]
@@ -294,8 +304,9 @@ class Engine:
         if msg.get("reset"):
             budgets.pop(name, None)
         else:
-            values = {f: float(msg["values"][f]) for f in settingsrules.LIMIT_FIELDS}
+            values = {f: msg["values"].get(f) for f in settingsrules.LIMIT_FIELDS}
             self._raise(settingsrules.check_limits(values, approved))
+            values = {f: float(v) for f, v in values.items()}
             budgets[name] = {f: v for f, v in values.items() if v != approved[f]}
             if not budgets[name]:
                 budgets.pop(name)
@@ -312,11 +323,12 @@ class Engine:
             profiles.pop("custom", None)
         else:
             p = dict(msg["profile"])
+            # checked first, so a value that is not a number is refused with its reason, not a crash
+            self._raise(settingsrules.check_custom(p, set(self.config().domain_sets)))
             for f in settingsrules.CUSTOM_RANGES:
                 if isinstance(p.get(f), float) and p[f] == int(p[f]) and f != "round_interval_min":
                     p[f] = int(p[f])
             p["round_interval_min"] = float(p.get("round_interval_min") or 0) if int(p.get("rounds", 1)) > 1 else 0.0
-            self._raise(settingsrules.check_custom(p, set(self.config().domain_sets)))
             keep = ("title", "description", "domain_sets", "answer_quality", "http_probes", "http_light_only",
                     "ip_policy", *settingsrules.CUSTOM_RANGES)
             p = {k: p[k] for k in keep if k in p}
@@ -372,6 +384,10 @@ class Engine:
                  "default": bool(s.get("default", True)), "names": checked["names"]}
         if sid not in built_in and not is_new and sid not in {x.get("id") for x in ds.get("set", [])}:
             raise ValueError(f"No list is called {sid}.")
+        others_default = any(x.default for k, x in cfg.domain_sets.items() if k != sid)
+        if not entry["default"] and not others_default:
+            raise ValueError("Keep at least one list in the standard tests. Quick, Standard and Thorough tests look "
+                             "up only those lists.")
         ds["set"] = [x for x in ds.get("set", []) if x.get("id") != sid] + [entry]
         return await self._save_then_settings(user)
 
@@ -535,7 +551,9 @@ class Engine:
                             "profile_title": s.get("profile_title") or str(s.get("profile") or "").title(),
                             "started": s.get("started"), "time_of_day": s.get("time_of_day"),
                             "network": s.get("network"), "imported": bool(s.get("imported")),
-                            "headline": (s.get("headline") or [""])[0], "stop_reason": s.get("stop_reason")})
+                            "headline": (s.get("headline") or [""])[0], "stop_reason": s.get("stop_reason"),
+                            "warm": bool((s.get("previous_on_network") or {}).get("warm")),
+                            "counted": not decide.not_counted_why(s)})
             return out
 
         return await self.blocking(brief)

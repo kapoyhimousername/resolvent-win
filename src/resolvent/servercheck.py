@@ -51,8 +51,14 @@ async def check(cfg: Config, text: str, family: str = "ipv4") -> dict[str, Any]:
         start = time.perf_counter()
         try:
             r = await asyncio.wait_for(t.query("example.com"), TIMEOUT_S + 2)
-            ok = bool(r.ok)
-            detail = "" if ok else (r.detail or r.error or "no answer")
+            # A reply counts when the server resolved the name (NOERROR, or NXDOMAIN from one that filters or
+            # has its own view). REFUSED or SERVFAIL means it answers this protocol but will not resolve for
+            # this PC, so it cannot be tested.
+            rcode = r.parsed.rcode if r.ok and r.parsed else ""
+            ok = bool(r.ok) and rcode in ("NOERROR", "NXDOMAIN")
+            detail = "" if ok else (f"answered {rcode}, so it does not resolve for this PC" if rcode
+                                    else transports.describe_error(r.error) if r.error and not r.detail
+                                    else r.detail or "no answer")
             ms = r.elapsed_ms if ok else None
         except Exception as e:  # noqa: BLE001 - one protocol failing must not hide the others
             ok, detail, ms = False, f"{type(e).__name__}: {e}"[:160], None

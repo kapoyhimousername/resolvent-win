@@ -73,6 +73,21 @@ class UnitState:
     recent: deque = field(default_factory=lambda: deque(maxlen=200))
 
 
+def covered_s(spans: list[tuple[float, float]]) -> float:
+    """Seconds covered by these time spans, counting overlaps once."""
+    total, end = 0.0, float("-inf")
+    for a, b in sorted(spans):
+        if b <= a:
+            continue
+        if a > end:
+            total += b - a
+            end = b
+        elif b > end:
+            total += b - end
+            end = b
+    return total
+
+
 class Runner:
     def __init__(self, cfg: Config, prof: Profile, plan: Plan, budget: str, outdir: Path,
                  gateway: str = "", adapter_index: int | None = None, network_dns: list[str] | None = None,
@@ -106,6 +121,7 @@ class Runner:
         self.name_fail: dict[str, set[str]] = {}
         self.name_ok: set[str] = set()
         self.round = 0
+        self.round_zero: float | None = None   # when round 1 started (monotonic), for the time-left estimate
         self.round_starts: list[float] = []
         self.repeat_names: set[str] = set()
         self.repeat_types: dict[str, str] = {}
@@ -195,7 +211,7 @@ class Runner:
                 self.max_lag_ms = max(self.max_lag_ms, late_ms)
                 self._w(self._probes, {"type": "lag", "t": round(now, 3), "ms": round(late_ms, 1)})
                 start = now - late_ms / 1000.0 - self.budget.query_timeout_s
-                self.disturbed.append((start, now, f"the app was paused for {late_ms:.0f} ms (busy PC or sleep)"))
+                self.disturbed.append((start, now, f"Resolvent was paused for {late_ms:.0f} ms because the PC was busy or asleep"))
 
     async def traffic_monitor(self) -> None:
         if self.adapter_index is None:
@@ -426,7 +442,7 @@ class Runner:
         if failing / len(live) >= 0.5:
             now = time.time()
             self.pause_until = time.monotonic() + 30
-            self.disturbed.append((now - 20, now + 30, "most resolvers failed at once (network problem)"))
+            self.disturbed.append((now - 20, now + 30, "most servers failed at once, which points to a network problem"))
             for u in live:
                 u.consecutive_fail = 0
                 u.backoff.cancel_recent(30)  # the errors that paused it were the network's
@@ -541,17 +557,25 @@ class Runner:
             # The pace cannot beat the total rate limit, so the first seconds (opening connections) do not
             # produce a wild estimate.
             pace = min(max(rate, 0.1), self.budget.total_qps) if rate > 0 else self.budget.total_qps
+            eta = left / pace
+            if rounds_left and self.round_zero is not None:
+                # The whole test, not this round: the last round starts on its schedule (or when this one
+                # ends, if later) and then takes its own lookups. Servers stopped for good send none.
+                last_start = self.round_zero + (len(self.plan.rounds) - 1) * self.prof.round_interval_min * 60
+                last = sum(len(t) for uid, t in self.plan.rounds[-1].items()
+                           if self.units[uid].disabled_kind in ("", "failures"))
+                eta = max(eta, last_start - time.monotonic()) + last / pace
             ev: dict[str, Any] = {
                 "type": "progress", "phase": self.phase, "elapsed_s": round(el, 1), "queries": q,
                 "planned": self.total_planned, "errors": self.counts["errors"], "rate": round(rate, 2),
-                "left_in_round": left, "eta_s": round(left / pace) if self.phase == "dns" else None,
+                "left_in_round": left, "eta_s": round(eta) if self.phase == "dns" else None,
                 "owners_done": self.owners_done, "owners_total": self.owners_total, "round": self.round + 1,
                 "rounds": len(self.plan.rounds), "rounds_left": rounds_left, "ping_ms": self.last_ping,
                 "probes_left": self.connect_q.qsize() + self.http_q.qsize(),
                 "units_live": sum(1 for u in self.units.values() if not u.disabled),
                 "units_off": sum(1 for u in self.units.values() if u.disabled),
                 # seconds of the test set aside so far (the PC paused, or most resolvers failed at once)
-                "set_aside_s": round(sum(max(0.0, min(b, time.time()) - a) for a, b, _ in self.disturbed), 1)}
+                "set_aside_s": round(covered_s([(a, min(b, time.time())) for a, b, _ in self.disturbed]), 1)}
             if time.monotonic() - last_board >= 5:
                 last_board = time.monotonic()
                 board = []
@@ -602,7 +626,7 @@ class Runner:
                                                      self.traffic_monitor(), self.progress_loop())]
         lanes = [asyncio.create_task(self.connect_lane()), asyncio.create_task(self.http_lane())]
         await self._warmup()
-        round_start = time.monotonic()
+        round_start = self.round_zero = time.monotonic()
         for rnd, per_unit in enumerate(self.plan.rounds):
             if self.stop:
                 break

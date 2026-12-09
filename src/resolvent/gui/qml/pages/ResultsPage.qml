@@ -29,7 +29,10 @@ Item {
     }
     function open(id) {
         selected = id; summary = null; pickedUid = ""
-        app.call("summary", {run_id: id}, function (ok, d) { if (ok) pg.summary = d; else pg.error = d })
+        // a reply for a test picked earlier arrives after the newer pick: keep only the reply for the test shown
+        app.call("summary", {run_id: id}, function (ok, d) {
+            if (id !== pg.selected) return
+            if (ok) pg.summary = d; else pg.error = d })
     }
     onVisibleChanged: if (visible && app) load()
 

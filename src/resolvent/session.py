@@ -202,9 +202,7 @@ def new_run_dir(profile: str, net: Network | None) -> Path:
 
 
 def write_json(p: Path, data: Any) -> None:
-    tmp = p.with_suffix(p.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, indent=1, default=str), encoding="utf-8")
-    tmp.replace(p)
+    paths.write_atomic(p, json.dumps(data, indent=1, default=str))
 
 
 class Session:

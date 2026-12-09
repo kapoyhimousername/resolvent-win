@@ -289,6 +289,14 @@ def evidence(dec: dict[str, Any] | None, uid: str) -> dict[str, Any]:
     return {"tied": tied, "runs": n, "total": max(4, n), "note": note, "recommended": rec}
 
 
+def not_counted_why(s: dict[str, Any]) -> str:
+    """Why a test does not count toward a recommendation ("imported", "stopped", "custom", "length"), or ""
+    when it counts. The Compare picker uses the same rule."""
+    return ("imported" if s.get("imported") else "stopped" if s.get("stop_reason")
+            else "custom" if s.get("profile") == "custom"
+            else "length" if s.get("profile") not in DECIDING_PROFILES else "")
+
+
 def _hours(peak_hours: list[int] | None) -> str:
     a, b = (peak_hours or [19, 23])[:2]
 
@@ -322,9 +330,7 @@ def decision(summaries: list[dict[str, Any]]) -> list[dict[str, Any]]:
         net = s.get("network") or {}
         if not net.get("id"):
             continue
-        why = ("imported" if s.get("imported") else "stopped" if s.get("stop_reason")
-               else "custom" if s.get("profile") == "custom"
-               else "length" if s.get("profile") not in DECIDING_PROFILES else "")
+        why = not_counted_why(s)
         if why:
             not_counted[net["id"]][why] += 1
             continue

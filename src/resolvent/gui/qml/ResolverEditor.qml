@@ -101,7 +101,7 @@ Popup {
     }
     function save() {
         error = ""
-        app.call("resolver_save", {resolver: build()}, function (ok, d) {
+        app.call("resolver_save", {resolver: build(), "new": editingId === ""}, function (ok, d) {
             if (!ok) { ed.error = d; return }
             ed.app.catalog = d
             ed.saved()

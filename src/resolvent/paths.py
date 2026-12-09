@@ -12,6 +12,9 @@ from __future__ import annotations
 import ctypes
 import os
 import sys
+import tempfile
+import threading
+import time
 import uuid
 from pathlib import Path
 
@@ -65,3 +68,34 @@ def reports_dir() -> Path:
 
 def defaults_dir() -> Path:
     return Path(__file__).resolve().parent / "defaults"
+
+
+_locks: dict[str, threading.Lock] = {}
+_locks_guard = threading.Lock()
+
+
+def lock_for(p: Path) -> threading.Lock:
+    """One lock per file or folder, for work that must not run twice at once on it (judging a test again)."""
+    with _locks_guard:
+        return _locks.setdefault(str(Path(p).resolve()), threading.Lock())
+
+
+def write_atomic(p: Path, text: str) -> None:
+    """Write a file whole or not at all: a temporary file with a unique name beside it, then a rename. On
+    Windows the rename fails while another program holds the file open, so it tries again for up to 2 s."""
+    p = Path(p)
+    fd, tmp = tempfile.mkstemp(dir=p.parent, prefix=f".{p.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        for attempt in range(20):
+            try:
+                os.replace(tmp, p)
+                return
+            except PermissionError:
+                if attempt == 19:
+                    raise
+                time.sleep(0.1)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)

@@ -73,3 +73,90 @@ def test_h3_whole_numbers_sent_as_floats_are_accepted():
     assert settingsrules._whole(3.0) == 3 and settingsrules._whole(3) == 3
     assert settingsrules._whole(2.5) is None and settingsrules._whole(float("nan")) is None
     assert settingsrules._whole(True) is None and settingsrules._whole("3") is None
+
+
+def test_l7_peak_is_where_most_of_the_test_ran():
+    from datetime import datetime
+
+    from resolvent.report import time_of_day
+
+    t = datetime(2026, 12, 9, 18, 50).timestamp()
+    assert time_of_day(t, t + 50 * 60, [19, 23]) == "peak"          # 6:50 PM to 7:40 PM
+    assert time_of_day(t, t + 15 * 60, [19, 23]) == "off-peak"      # 6:50 PM to 7:05 PM
+    assert time_of_day(None, t, [19, 23]) == ""
+
+
+def test_l3_overlapping_excluded_spans_count_once():
+    from resolvent.runner import covered_s
+
+    assert covered_s([(0, 10), (5, 15), (20, 25), (24, 24)]) == 20
+
+
+def test_m10_an_unstable_link_claims_no_exclusion():
+    from resolvent.report import excluded_note
+
+    note = excluded_note({"local": {"ping_samples": 50, "ping_usual_ms": 2.0, "spikes": 9, "unstable": True,
+                                    "spike_share": 0.4}})
+    assert "too much to exclude" in note and "excluded for every server" not in note
+    assert "1 router delay was excluded" in excluded_note({"local": {"ping_samples": 50, "ping_usual_ms": 2.0, "spikes": 1}})
+    assert "could not be measured" in excluded_note({"local": {"ping_available": False}})
+
+
+def test_m12_at_least_one_list_stays_in_the_standard_tests():
+    import pytest
+
+    from resolvent import config
+
+    defaults, _ = config.load_raw()
+    raw = config.layer(defaults, {})
+    for s in raw["domains.toml"]["set"]:
+        s["default"] = False
+    with pytest.raises(config.ConfigError, match="default = true"):
+        config.parse(raw)
+
+
+def test_l4_budget_fields_outside_settings_cannot_be_hand_edited():
+    import pytest
+
+    from resolvent import config
+
+    defaults, _ = config.load_raw()
+    with pytest.raises(config.ConfigError, match="cannot be changed"):
+        config.layer(defaults, {"resolvent.toml": {"budget": {"household": {"http_min_interval_s": 0.1}}}})
+
+
+def test_m4_automatic_dns_blocking_is_a_block_and_casts_no_vote(tmp_path):
+    """Automatic DNS (kind network) can filter without saying so: its NXDOMAIN for a name the public resolvers
+    answer is counted as blocked, not as a wrong answer, and does not decide whether the name exists."""
+    import json
+
+    from resolvent import analyze
+    from resolvent.config import load_defaults
+
+    def unit(uid, kind):
+        return {"uid": uid, "label": uid, "resolver_id": uid.split("@")[0], "name": uid, "operator": uid,
+                "kind": kind, "filtering": "none", "ecs": None, "protocol": "udp", "ip": "192.0.2.9", "host": "",
+                "optional": False, "family": 4}
+
+    units = [unit("net@192.168.1.1/udp", "network"), unit("a@1.1.1.1/udp", "public"), unit("b@8.8.8.8/udp", "public")]
+    raw, t = [], 1_000_000.0
+    for i in range(40):
+        for u in units:
+            t += 0.2
+            blocked = u["kind"] == "network" and i % 4 == 0
+            raw.append({"t": t, "round": 0, "unit": u["uid"], "kind": "popular", "q": f"n{i}.example", "qt": "A",
+                        "set": "global", "zone": "", "ok": True, "ms": 20.0,
+                        "outcome": "nxdomain" if blocked else "answer", "ans": [] if blocked else ["192.0.2.1"],
+                        "ttl": 60})
+    meta = {"format": 2, "version": "test", "profile": "standard", "profile_title": "Standard", "choices": {},
+            "time_of_day": "off-peak", "network": None, "analysis": load_defaults().analysis,
+            "plan": {"units": units, "skipped": []}, "result": {"started": 1_000_000.0, "finished": t}}
+    d = tmp_path / "run"
+    d.mkdir()
+    (d / "run.json").write_text(json.dumps(meta), encoding="utf-8")
+    (d / "raw.jsonl").write_text("\n".join(json.dumps(r) for r in raw), encoding="utf-8")
+    (d / "probes.jsonl").write_text("", encoding="utf-8")
+    a = analyze.analyze(d)
+    net = next(u for u in a.units if u.kind == "network")
+    assert net.blocked == 10 and net.failures == 0 and net.wrong_nx == 0, (net.blocked, net.failures, net.wrong_nx)
+    assert not a.dead_names

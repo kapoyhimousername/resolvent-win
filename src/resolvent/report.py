@@ -6,10 +6,11 @@ from __future__ import annotations
 import csv
 import dataclasses
 import json
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from . import __version__, recommend
+from . import __version__, paths, recommend
 from .analyze import Analysis, UnitResult
 from .config import Config
 from .plan import PROTO_LABEL
@@ -68,11 +69,11 @@ def build_summary(run_dir: Path, a: Analysis, cfg: Config | None) -> dict[str, A
     devices = recommend.for_devices(a, cfg.devices) if cfg else []
     local = {k: v for k, v in a.local.items() if k != "spike_windows"}
     net = meta.get("network") or {}
-    return {
+    out = {
         "analyzed_by": __version__, "format": meta.get("format", 1), "run_id": run_dir.name,
         "started": res.get("started"), "finished": res.get("finished"), "stop_reason": res.get("stop_reason", ""),
         "profile": meta.get("profile"), "profile_title": meta.get("profile_title", meta.get("profile")),
-        "time_of_day": meta.get("time_of_day", ""),
+        "time_of_day": time_of_day(res.get("started"), res.get("finished"), meta.get("peak_hours")) or meta.get("time_of_day", ""),
         "network": dict({k: net.get(k) for k in ("id", "name", "kind", "ssid")}, provider=net.get("provider") or {}),
         "previous_on_network": meta.get("previous_on_network"), "operator_cache": a.operator_cache,
         "peak_hours": meta.get("peak_hours"), "scoring": a.scoring, "judged_with": judged_with(a.scoring, cfg), "dead_names": a.dead_names,
@@ -86,12 +87,16 @@ def build_summary(run_dir: Path, a: Analysis, cfg: Config | None) -> dict[str, A
         "events": [{k: e.get(k) for k in ("t", "what", "detail", "level")} for e in a.events],
         "skipped": meta.get("plan", {}).get("skipped", []), "checks": meta.get("checks", {}),
         "bucket_s": a.bucket_s, "ping_series": [[b, _r(m), _r(x), lost] for b, m, x, lost in a.ping_series],
-        "spike_windows": [[round(x, 1), round(y, 1)] for x, y in a.local.get("spike_windows", [])],
+        # only windows that were excluded: an unstable link excludes nothing, so nothing is shaded
+        "spike_windows": [] if a.local.get("unstable") else [[round(x, 1), round(y, 1)] for x, y in a.local.get("spike_windows", [])],
         "disturbed": [[round(x, 1), round(y, 1), why] for x, y, why in res.get("disturbed", [])],
         "per_name": per_name(a),
         "https": [{"site": h, "uid": uid, "ip": ip, "ms": _r(ms), "status": st} for h, uid, ip, ms, st in a.http_rows],
         "answers": answer_summary(a),
     }
+    out["excluded_note"] = excluded_note(out)
+    return out
+
 
 
 def answer_summary(a: Analysis) -> list[dict[str, Any]]:
@@ -125,6 +130,51 @@ CSV_COLS = ["rank", "label", "resolver_id", "protocol", "family", "ip", "host", 
             "spike_set_aside", "reconnects", "https_ttfb", "why_not"]
 
 
+def time_of_day(started: Any, finished: Any, peak: Any) -> str:
+    """"peak" when most of the test ran inside the peak hours, else "off-peak" (a test that starts at 6:50 PM
+    and runs until 7:40 PM is mostly a peak test). "" when the times are unknown."""
+    if not isinstance(started, (int, float)) or not isinstance(finished, (int, float)) or finished < started \
+            or not isinstance(peak, (list, tuple)) or len(peak) < 2:
+        return ""
+    a, b = int(peak[0]), int(peak[1])
+    inside, t, step = 0.0, float(started), 60.0
+    while t < finished:
+        dt = min(step, finished - t)
+        h = datetime.fromtimestamp(t + dt / 2).hour
+        if (a <= h < b) if a <= b else (h >= a or h < b):
+            inside += dt
+        t += dt
+    total = finished - started
+    if total <= 0:
+        h = datetime.fromtimestamp(started).hour
+        return "peak" if ((a <= h < b) if a <= b else (h >= a or h < b)) else "off-peak"
+    return "peak" if inside * 2 > total else "off-peak"
+
+
+def excluded_note(s: dict[str, Any]) -> str:
+    """What was excluded from timing for every server alike, and why: router delays (from the router ping)
+    and moments the PC or the network disturbed the test. Shown under the timeline and in the notes."""
+    loc = s.get("local") or {}
+    out = []
+    if loc.get("ping_available") is False:
+        out.append("The router did not answer ping, so router delays could not be measured or excluded.")
+    elif loc.get("ping_samples"):
+        usual = f"Router ping was usually {fmt_ms(loc.get('ping_usual_ms'))} ms."
+        n = int(loc.get("spikes", 0) or 0)
+        if loc.get("unstable"):
+            out.append(f"{usual} Router delays covered {fmt_pct(loc.get('spike_share'), 0)} of the test, too much to "
+                       "exclude, so the results include them.")
+        elif n:
+            out.append(f"{usual} {n} router {'delay was' if n == 1 else 'delays were'} excluded for every server alike.")
+        else:
+            out.append(f"{usual} No router delays were found.")
+    dist = s.get("disturbed") or []
+    if dist:
+        out.append("Lookups were also excluded for every server during " + ("1 moment" if len(dist) == 1 else f"{len(dist)} moments")
+                   + ": " + "; ".join(str(d[2]) for d in dist) + ".")
+    return " ".join(out)
+
+
 def write_csv(p: Path, summary: dict[str, Any]) -> None:
     with open(p, "w", newline="", encoding="utf-8-sig") as fh:   # with BOM, so Excel reads it as UTF-8
         w = csv.writer(fh)
@@ -140,13 +190,8 @@ def text_summary(summary: dict[str, Any]) -> str:
     if summary["stop_reason"]:
         lines += [f"The run ended early: {summary['stop_reason']}.", ""]
     lines += summary["headline"] + [""]
-    loc = summary["local"]
-    if loc.get("ping_available") is False:
-        lines.append("Your router did not answer ping, so local spikes could not be measured or set aside.")
-    elif loc.get("ping_samples"):
-        lines.append(f"Gateway ping: usual {fmt_ms(loc.get('ping_usual_ms'))} ms, {loc.get('spikes', 0)} spikes "
-                     f"({fmt_pct(loc.get('spike_share'), 0)} of the run)."
-                     + (" The local network was too unstable to set spikes aside." if loc.get("unstable") else ""))
+    if excluded_note(summary):
+        lines.append(excluded_note(summary))
     lines.append("")
     lines.append(f"{'#':>3}  {'Resolver':<46} {'Score':>8} {'Range':>17} {'Typical':>8} {'OK':>7}")
     for u in summary["units"]:
@@ -203,13 +248,14 @@ def network_decision(summary: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def write_all(run_dir: Path, a: Analysis, cfg: Config | None = None) -> dict[str, Any]:
-    summary = build_summary(run_dir, a, cfg)
-    tmp = run_dir / "summary.json.tmp"
-    tmp.write_text(json.dumps(summary, indent=1, default=str), encoding="utf-8")
-    tmp.replace(run_dir / "summary.json")
-    write_csv(run_dir / "results.csv", summary)
-    (run_dir / "summary.txt").write_text(text_summary(summary), encoding="utf-8")
-    (run_dir / "report.html").write_text(html_report(summary, network_decision(summary)), encoding="utf-8")
+    # Judging a test again can start while it is still being judged (Settings saved twice): one at a time per
+    # test, and every file is written whole, so a reader never sees half a file.
+    with paths.lock_for(run_dir):
+        summary = build_summary(run_dir, a, cfg)
+        paths.write_atomic(run_dir / "summary.json", json.dumps(summary, indent=1, default=str))
+        write_csv(run_dir / "results.csv", summary)
+        paths.write_atomic(run_dir / "summary.txt", text_summary(summary))
+        paths.write_atomic(run_dir / "report.html", html_report(summary, network_decision(summary)))
     return summary
 
 

@@ -25,11 +25,8 @@ Card {
                                 text: modelData.operator + ": a name asked after another of its addresses had asked it came back "
                                       + Math.abs(modelData.effect_ms).toFixed(1) + " ms " + (modelData.effect_ms >= 0 ? "faster" : "slower") + (modelData.adjusted ? ", so that difference was added back to the later lookups."
                                       : ", which is within the noise, so nothing was changed.") } }
-    Text { text: "Set aside"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
-    Para { small: true
-           text: nc.s ? ((nc.s.local && nc.s.local.ping_available) ? nc.s.local.spikes + " slow router moments" : "No router ping")
-                 + ((nc.s.disturbed || []).length ? ", and " + nc.s.disturbed.length + " moments when " + nc.s.disturbed.map(function (d) { return d[2] }).join("; ") : "")
-                 + ". Lookups from these moments count for no resolver." : "" }
+    Text { visible: !!nc.s && !!nc.s.excluded_note; text: "Excluded time"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
+    Para { small: true; visible: !!nc.s && !!nc.s.excluded_note; text: nc.s ? (nc.s.excluded_note || "") : "" }
     Text { visible: !!nc.s && (nc.s.events || []).length > 0; text: "During the test"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
     Repeater { model: nc.s ? (nc.s.events || []).slice(0, 20) : []
                delegate: Para { required property var modelData; small: true; color: modelData.level === "warn" ? theme.c.amb : theme.c.tx2

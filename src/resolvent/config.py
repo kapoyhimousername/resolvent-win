@@ -278,6 +278,9 @@ def parse(raw: dict[str, dict]) -> Config:
         sets[sid] = DomainSet(sid, _opt(s, "description", str, "", where),
                               bool(_opt(s, "steered", bool, False, where)), names, added,
                               bool(_opt(s, "default", bool, True, where)))
+    if sets and not any(s.default for s in sets.values()):
+        raise ConfigError("domains.toml: at least one list must have default = true, or Quick, Standard and Thorough "
+                          "tests have no domains to look up")
 
     profiles = {}
     for name, p in main.get("profile", {}).items():
@@ -446,6 +449,13 @@ def _check_user_limits(defaults: dict, user: dict) -> None:
         base = (defaults.get("budget") or {}).get(name)
         if base is None:
             raise ConfigError(f"your resolvent.toml: there is no built-in [budget.{name}] to change")
+        # Only the speed limits Settings shows can change. Timeouts, intervals between new connections and
+        # website checks, and the back-off rules keep their tested values, so no file edit can make a test
+        # harder on a DNS provider than the approved limits allow.
+        fixed = sorted(set(over) - set(settingsrules.LIMIT_FIELDS))
+        if fixed:
+            raise ConfigError(f"your resolvent.toml [budget.{name}]: {', '.join(fixed)} cannot be changed. Only "
+                              + ", ".join(settingsrules.LIMIT_FIELDS) + " can.")
         merged = dict(base, **over)
         problems = settingsrules.check_limits(merged, base)
         if problems:

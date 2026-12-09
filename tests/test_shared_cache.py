@@ -57,6 +57,13 @@ def test_a_shared_cache_is_found_and_the_later_lookups_get_the_difference_back(t
     assert by["cf@1.1.1.1/doh"].sibling_adjust_ms == cf["effect_ms"] and by["g@8.8.8.8/doh"].sibling_adjust_ms is None
     # after the correction, Cloudflare's typical lookup is back level with Google's (all three are 30 to 34 ms)
     assert abs(analyze.median(by["cf@1.1.1.1/doh"].popular) - analyze.median(by["g@8.8.8.8/doh"].popular)) < 2
+    # M3 of the 2026-12-09 audit: every other view of the same lookups gets the same correction
+    cf1, g = by["cf@1.1.1.1/doh"], by["g@8.8.8.8/doh"]
+    assert abs(cf1.by_qtype["A"] - g.by_qtype["A"]) < 2
+    assert abs(analyze.median([v for _, v in cf1.timeline]) - analyze.median([v for _, v in g.timeline])) < 2
+    assert abs(cf1.rounds[0][1] - g.rounds[0][1]) < 2
+    per = [m for m in a.per_domain.values() if "cf@1.1.1.1/doh" in m and "g@8.8.8.8/doh" in m]
+    assert abs(analyze.median([m["cf@1.1.1.1/doh"] for m in per]) - analyze.median([m["g@8.8.8.8/doh"] for m in per])) < 2
 
 
 def test_no_shared_cache_means_no_change(tmp_path):

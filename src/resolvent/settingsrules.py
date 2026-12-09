@@ -89,7 +89,7 @@ def check_custom(p: dict[str, Any], set_ids: set[str], check_sets: bool = True) 
     check_sets=False skips the list names (the configuration check reports an unknown list itself)."""
     problems = []
     for f, (lo, hi, what) in CUSTOM_RANGES.items():
-        if f == "round_interval_min" and int(p.get("rounds", 1) or 1) <= 1:
+        if f == "round_interval_min" and (_whole(p.get("rounds", 1)) or 1) <= 1:
             continue
         v = _num(p.get(f))
         if v is None or v != int(v):

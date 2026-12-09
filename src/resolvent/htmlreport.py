@@ -221,20 +221,22 @@ def html_report(summary: dict[str, Any], decision: dict[str, Any] | None = None)
     for u in ranked + [u for u in units if not u.get("rank")]:
         a = answers.get(u["uid"])
         kinds = ", ".join(f"{n} {k}" for k, n in (u.get("failure_kinds") or {}).items())
-        items = [("Score", f'{_ms(u.get("score"))} (95% range {_ms(u["score_ci"][0])} to {_ms(u["score_ci"][1])})' if u.get("score") is not None else (u.get("why_not") or "not ranked")),
-                 ("Everyday wait", _ms(u.get("everyday"))), ("Failed lookups cost", _ms(u.get("fail_cost"))),
-                 ("Farther answers cost", _ms(u.get("answer_excess"))),
-                 ("Names people visit: middle, slow 10%, slowest 1%", f'{_ms(u.get("popular_p50"))}, {_ms(u.get("popular_p90"))}, {_ms(u.get("popular_p99"))}'),
-                 ("Names it had cached", _ms(u.get("cached_p50"))), ("Names no cache holds", _ms(u.get("uncached_p50"))),
-                 ("On a new connection", _ms(u.get("fresh_p50"))),
-                 ("Answered correctly", fmt_pct(u.get("success"), 1) if u.get("success") is not None else "not measured"),
+        # the three parts add up to the score (tests from before "expected" was saved used the typical lookup)
+        avg = u.get("expected") if u.get("expected") is not None else u.get("everyday")
+        items = [("Score", f'{_ms(u.get("score"))} (95% range {_ms(u["score_ci"][0])} to {_ms(u["score_ci"][1])})' if u.get("score") is not None else (u.get("why_not") or "Not ranked")),
+                 ("Average lookup", _ms(avg)), ("Failed lookup cost", _ms(u.get("fail_cost"))),
+                 ("Distant answer cost", _ms(u.get("answer_excess"))),
+                 ("Common domains: median, slowest 10%, slowest 1%", f'{_ms(u.get("popular_p50"))}, {_ms(u.get("popular_p90"))}, {_ms(u.get("popular_p99"))}'),
+                 ("Cached lookups", _ms(u.get("cached_p50"))), ("Uncached domains", _ms(u.get("uncached_p50"))),
+                 ("First lookup on a new connection", _ms(u.get("fresh_p50"))),
+                 ("Answered correctly", fmt_pct(u.get("success"), 1) if u.get("success") is not None else "Not measured"),
                  ("Failed", f'{u.get("failures", 0)} of {u.get("sent", 0)}' + (f": {kinds}" if kinds else "")),
-                 ("Refused on purpose (filtering)", str(u.get("filtered", 0))),
-                 ("Set aside (slow router moments)", f'{u.get("spike_set_aside", 0)} lookups'),
-                 ("Farther answers", f'{a["far"]} of {a["names"]} names pointed farther than the best' if a else "not checked"),
-                 ("Websites over HTTPS", ", ".join(f'{h["site"]} {h["ms"]:.0f} ms' for h in sites.get(u["uid"], [])) or "not timed"),
-                 ("Shared cache correction", f'+{u["sibling_adjust_ms"]:.1f} ms added back' if u.get("sibling_adjust_ms") else "none needed")]
-        det += (f'<details><summary>{e(u["label"])} <span class=small>{_ms(u.get("score")) if u.get("score") is not None else "not ranked"}</span></summary>'
+                 ("Blocked by filtering", f'{u.get("filtered", 0)} lookups'),
+                 ("Excluded during router delays", f'{u.get("spike_set_aside", 0)} lookups'),
+                 ("Distant answers", f'{a["far"]} of {a["names"]} domains pointed to a more distant server than the nearest one found' if a else "Not checked"),
+                 ("Website response over HTTPS", ", ".join(f'{h["site"]} {h["ms"]:.0f} ms' for h in sites.get(u["uid"], [])) or "Not timed"),
+                 ("Shared cache correction", f'+{u["sibling_adjust_ms"]:.1f} ms added to lookups that another of its servers had already asked' if u.get("sibling_adjust_ms") else "None needed")]
+        det += (f'<details><summary>{e(u["label"])} <span class=small>{_ms(u.get("score")) if u.get("score") is not None else "Not ranked"}</span></summary>'
                 '<dl>' + "".join(f"<dt>{e(k)}</dt><dd>{e(v)}</dd>" for k, v in items) + "</dl></details>")
     details = f'<section class=card><p class=eyebrow>Details</p><h2>What each score is made of</h2>{det}</section>' if det else ""
     # ---- over time
@@ -247,11 +249,9 @@ def html_report(summary: dict[str, Any], decision: dict[str, Any] | None = None)
         ping = s.get("ping_series") or []
         ping_svg = line_svg([{"name": "Router ping, slowest in each slice", "color": "var(--tx2)", "points": [[p[0] - t0, p[2]] for p in ping]}],
                             bands, height=100) if len(ping) > 1 else ""
-        loc = s.get("local") or {}
-        note = (f'Router ping usually {fmt_ms(loc.get("ping_usual_ms"))} ms. {loc.get("spikes", 0)} slow moments set aside.'
-                if loc.get("ping_available") else "Your router did not answer ping, so slow moments could not be set aside.")
+        note = s.get("excluded_note") or ""
         timeline = (f'<section class=card><p class=eyebrow>Over time</p><h2>Answer times during the test</h2>'
-                    f'<p class=small>The middle answer time in each {s.get("bucket_s", 10)}-second slice. Shaded slices were set aside for every resolver alike.</p>'
+                    f'<p class=small>Median lookup time in each {s.get("bucket_s", 10)}-second interval. Shaded intervals were excluded for every server alike.</p>'
                     f'{line_svg(series, bands)}' + (f'<h3>Router ping</h3>{ping_svg}' if ping_svg else "") + f'<p class=small>{e(note)}</p></section>')
     # ---- consistency
     crow = [u for u in ranked if u.get("popular_p50") is not None][:10]
@@ -348,10 +348,8 @@ def html_report(summary: dict[str, Any], decision: dict[str, Any] | None = None)
             notes += (f'<p class=small>Shared cache, {e(c["operator"])}: a name asked after another of its addresses had asked it came back '
                       f'{abs(c["effect_ms"]):.1f} ms {"faster" if c["effect_ms"] >= 0 else "slower"}'
                       + (", so that difference was added back to the later lookups." if c.get("adjusted") else ", which is within the noise, so nothing was changed.") + "</p>")
-    loc = s.get("local") or {}
-    dist = s.get("disturbed") or []
-    notes += ("<h3>Set aside</h3><p class=small>" + (f'{loc.get("spikes", 0)} slow router moments' if loc.get("ping_available") else "No router ping")
-              + (f", and {len(dist)} moments when " + e("; ".join(d[2] for d in dist)) if dist else "") + ". Lookups from these moments count for no resolver.</p>")
+    if s.get("excluded_note"):
+        notes += f'<h3>Excluded time</h3><p class=small>{e(s["excluded_note"])}</p>'
     if s.get("events"):
         notes += "<h3>During the test</h3><ul class=small>" + "".join(
             f'<li>{max(0, round(((ev.get("t") or t0) - t0) / 60)) if t0 else ""} min: {e(ev.get("what", ""))}{". " + e(ev["detail"]) if ev.get("detail") else ""}</li>'

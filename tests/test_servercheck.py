@@ -32,3 +32,18 @@ async def test_an_address_alone_is_asked_over_plain_dns_only(fake_resolver):
     got = {r["protocol"]: r for r in out["results"]}
     assert got["udp"]["ok"]
     assert all(got[p].get("skipped") for p in ("dot", "doh", "doh3", "doq"))
+
+
+async def test_a_server_that_refuses_this_pc_does_not_count_as_supported(fake_resolver):
+    """M11 of the 2026-12-09 audit: REFUSED and SERVFAIL are replies, but the server will not resolve for
+    this PC, so the protocol cannot be tested."""
+    from tests.fakenet.behavior import Behavior
+
+    ep = await fake_resolver(Behavior(servfail_rate=1.0))
+    out = await servercheck.check(load_defaults(), f"udp://{HOST}:{ep.udp}")
+    got = {r["protocol"]: r for r in out["results"]}
+    assert not got["udp"]["ok"] and "SERVFAIL" in got["udp"]["detail"], got["udp"]
+    ep = await fake_resolver(Behavior(rate_limit_qps=0))
+    out = await servercheck.check(load_defaults(), f"udp://{HOST}:{ep.udp}")
+    got = {r["protocol"]: r for r in out["results"]}
+    assert not got["udp"]["ok"] and "REFUSED" in got["udp"]["detail"], got["udp"]
