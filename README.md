@@ -8,15 +8,15 @@
 
 Resolvent is a Windows 11 app that measures DNS resolvers on the network your PC is connected to and recommends what to set on each of your devices. It tests every resolver the way phones, consoles, and laptops actually use it, and it reports each result as a time in milliseconds with a 95% range.
 
-> **Status:** Resolvent 2.0.0 is in development and is built in stages. Work in progress is on the [`dev` branch](https://github.com/kapoyhimousername/resolvent-win/tree/dev), which currently holds Stage 2 in progress: the window on top of the Stage 1 test engine. The [user manual](https://github.com/kapoyhimousername/resolvent-win/blob/dev/docs/MANUAL.md) describes what the current build does. The `main` branch receives only tested releases. The app is not ready to use yet.
+> **Status:** Resolvent 2.0.0 is complete and in its last stage: signing and release. Work is on the [`dev` branch](https://github.com/kapoyhimousername/resolvent-win/tree/dev), and the `main` branch receives only tested releases. The [user manual](https://github.com/kapoyhimousername/resolvent-win/blob/dev/docs/MANUAL.md) describes the app.
 
 ## What Resolvent does
 
 **Protocols and addresses**
 
-- Tests plain DNS over UDP and TCP, DNS over TLS (DoT), DNS over HTTPS (DoH), DNS over HTTP/3 (DoH3), and DNS over QUIC (DoQ).
+- Tests unencrypted DNS over UDP and TCP, DNS over TLS (DoT), DNS over HTTPS (DoH), DNS over HTTP/3 (DoH3), and DNS over QUIC (DoQ).
 - Tests over IPv4 only, IPv6 only, or both.
-- Marks a protocol as blocked on the current network when the network does not let it through, so a blocked port never counts against a resolver.
+- Skips a protocol the current network refuses, and says so, so a blocked port never counts against a resolver.
 
 **Network detection**
 
@@ -41,14 +41,14 @@ Resolvent is a Windows 11 app that measures DNS resolvers on the network your PC
 
 **Results and decisions**
 
-- Scores each resolver as the expected time of one everyday lookup, with failures counted as lost time, and marks resolvers whose ranges overlap as tied.
-- Recommends settings for your router (for example a TP-Link Deco or an ASUS ZenWiFi), iPhone, Android, and Windows, from either different companies (safer) or the same company (more consistent content servers).
-- Compares any runs you pick. It recommends a change only after at least four standard runs: two at peak hours and two off-peak, on at least two days.
-- Exports each run as JSON, CSV, and an HTML report.
+- Scores each resolver as the expected time of one everyday lookup, with failures counted as the time Windows loses to them and farther answers counted on every round trip to them. Resolvers whose 95% ranges overlap, or that are less than 3 ms or 5% slower, are tied: a difference too small to notice never leads to a change.
+- Recommends settings for your router (for example a TP-Link Deco or an ASUS ZenWiFi), iPhone, Android, and Windows, from either different DNS providers (safer) or the same DNS provider (more consistent content servers).
+- Compares any tests you pick. It recommends a change only after at least 4 Standard or Thorough tests: 2 at peak hours and 2 off-peak, on at least 2 days.
+- Saves each test as JSON, CSV, and an HTML report.
 
 **Windows design**
 
-- Uses the Windows 11 look with Mica, follows the light or dark setting, and stays readable at any window size, in every Snap Layout zone, and at display scaling from 100% to 200%.
+- Glass cards over Mica, with motion that follows the Windows Animation effects setting (or a choice in Settings), light or dark to match Windows, and layouts that stay readable at any window size, in every Snap Layout zone, at display scaling from 100% to 200%, and with text up to 225%.
 - Explains every control with a tooltip and every section with a help button.
 - Shows the test progress on its taskbar button.
 
