@@ -411,7 +411,7 @@ def _domains(s: dict[str, Any], ranked: list[dict[str, Any]], base: dict[str, An
     rest = (f"<details><summary>The other {count(len(rows) - DOMAINS_SHOWN, 'domain')}</summary><div class=pad>{_heat(rows[DOMAINS_SHOWN:], heads, 'Domain')}</div></details>"
             if len(rows) > DOMAINS_SHOWN else "")
     return ('<section id=domains style="--c:var(--cy)">' + _head(
-        "By domain", "Lookup time by domain", f"{count(len(rows), 'domain')}, in milliseconds. The domains with the largest difference between servers come first.",
+        "By domain", "Lookup time by domain", f"{count(len(rows), 'domain')}. Times are in milliseconds. The domains with the largest difference between servers come first.",
         "Stronger color means slower than the fastest server for that domain.",
         "A single value a little above 1000 ms is usually one lost packet. A lookup is sent again after 1 second.")
         + _tile(_heat(rows[:DOMAINS_SHOWN], heads, "Domain") + rest) + "</section>")
@@ -486,7 +486,7 @@ def _notes(s: dict[str, Any], units: list[dict[str, Any]]) -> str:
               ("Speed", f"{test['total_qps']:g} lookups per second in total, {test['per_unit_qps']:g} per server" if test.get("total_qps") and test.get("per_unit_qps") else ""),
               ("Protocols", ", ".join(PROTO.get(p, p) for p in ch.get("protocols") or [])), ("Addresses", {"ipv4": "IPv4", "ipv6": "IPv6", "both": "IPv4 and IPv6"}.get(str(ch.get("family")), "")),
               ("Domain lists", ", ".join(test.get("domain_sets") or [])), ("Common domains", f"{dom.get('tested', 0)} looked up, {dom.get('dead', 0)} not usable, {dom.get('unstable', 0)} unreliable" if dom else ""),
-              ("Lookup time in the score", f"{100 * w[0]:.0f}% common domains, {100 * w[1]:.0f}% uncached" if w and w[0] is not None and w[1] is not None else ""),
+              ("Lookup time in the score", f"{100 * w[0]:.0f}% common domains and {100 * w[1]:.0f}% uncached" if w and w[0] is not None and w[1] is not None else ""),
               ("Cost of a failed lookup", f"{sc['failure_cost_ms']:g} ms" if sc.get("failure_cost_ms") else ""), ("Weight of answer distance", f"{sc['answer_weight']:g}" if sc.get("answer_weight") else ""),
               ("Lookups on new connections", f"{100 * sc['connection_share']:.0f}% for encrypted DNS" if sc.get("connection_share") is not None else ""),
               ("Smallest noticeable difference", f"{sc['notice_ms']:g} ms or 5%" if sc.get("notice_ms") is not None else ""),
