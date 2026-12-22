@@ -38,8 +38,8 @@ Card {
     // Tab-separated, which Excel and Google Sheets split into cells on paste (commas land in one column).
     function tableText() {
         var head = ["Rank", "Server", "Protocol", "Address", "Score (ms)", "95% range from (ms)", "95% range to (ms)",
-                    "Common domains, median (ms)", "Common domains, slowest 10% (ms)", "Uncached domains, median (ms)",
-                    "Cached lookups, median (ms)", "New connection, median (ms)", "Correct (%)", "Failed", "Not ranked because"]
+                    "Median of common domains (ms)", "Slowest 10% of common domains (ms)", "Median of uncached domains (ms)",
+                    "Median of cached lookups (ms)", "Median on a new connection (ms)", "Correct (%)", "Failed", "Not ranked because"]
         var lines = [head.join("\t")]
         units.forEach(function (u) {
             lines.push([u.rank, u.label, u.protocol, u.ip, u.score, u.score_ci[0], u.score_ci[1], u.popular_p50, u.popular_p90, u.uncached_p50,

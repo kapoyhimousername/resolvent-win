@@ -229,7 +229,7 @@ def excluded_note(s: dict[str, Any]) -> str:
                    "asleep and Resolvent could not time them.")
     if network:
         out.append(f"Lookups were excluded for every server at {count(len(network), 'moment')} when most servers "
-                   "failed at once, which points to a network problem.")
+                   "failed at once. The cause was the network.")
     for d in other:
         out.append(f"Lookups were excluded for every server at 1 moment ({d.rstrip('.')}).")
     return " ".join(out)

@@ -1,0 +1,11 @@
+# Texts that tools/check_writing.py flags and a person decided to keep. One per line. A flagged text is allowed
+# when it contains a line of this file.
+d MMM, HH:mm
+d MMM yyyy, HH:mm
+%b %Y, %H:%M
+, not ranked in
+X ms
+X% common domains, X% uncached
+Limits and scoring: under Home and office internet, type 25 in
+Home and office internet and Mobile data
+Resolvent is made by Vince Andrei B. Retutal.

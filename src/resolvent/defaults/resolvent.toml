@@ -26,7 +26,7 @@ notice_ms = 3.0                   # a difference below this (or below 5% of the 
 answer_weight = 3.0               # an answer that points to a farther server costs its extra connect time this
                                   # many times: a page fetch from it takes at least 3 round trips (TCP, TLS, HTTP)
 connection_share = 0.2            # share of lookups that wait for a new encrypted connection first (idle
-                                  # connections close after 10 to 60 seconds, see docs/MANUAL.md)
+                                  # connections are closed, see docs/MANUAL.md)
 spike_factor = 3.0                # a gateway ping this many times its usual value is a local spike
 spike_min_ms = 30.0               # and at least this many milliseconds above usual
 lag_limit_ms = 50.0               # the app itself was this late: queries around it are set aside

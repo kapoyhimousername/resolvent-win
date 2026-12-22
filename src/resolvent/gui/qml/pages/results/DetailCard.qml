@@ -70,9 +70,9 @@ Card {
         Repeater {
             model: dc.u ? [
                 {k: "Score", v: dc.u.score != null ? dc.ms(dc.u.score) + " (95% range " + dc.ms(dc.u.score_ci[0]) + " to " + dc.ms(dc.u.score_ci[1]) + ")" : (dc.u.why_not || "not ranked")},
-                {k: "Common domains, median", v: dc.ms(dc.u.popular_p50)},
-                {k: "Common domains, slowest 10%", v: dc.ms(dc.u.popular_p90) + " or more"},
-                {k: "Common domains, slowest 1%", v: dc.ms(dc.u.popular_p99) + " or more"},
+                {k: "Median of common domains", v: dc.ms(dc.u.popular_p50)},
+                {k: "Slowest 10% of common domains", v: dc.ms(dc.u.popular_p90) + " or more"},
+                {k: "Slowest 1% of common domains", v: dc.ms(dc.u.popular_p99) + " or more"},
                 {k: "Cached lookups", v: dc.ms(dc.u.cached_p50)},
                 {k: "Uncached domains", v: dc.ms(dc.u.uncached_p50)},
                 {k: "8 lookups at once, until the last answer", v: dc.ms(dc.u.burst_p50)},

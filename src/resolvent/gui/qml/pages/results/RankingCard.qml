@@ -68,7 +68,7 @@ Card {
             focusPolicy: Qt.StrongFocus
             Accessible.name: u.label + ", rank " + u.rank + ", score " + u.score + " ms"
             ToolTip.visible: hovered; ToolTip.delay: 600
-            ToolTip.text: "Score " + u.score.toFixed(1) + " ms, 95% range " + u.score_ci[0].toFixed(1) + " to " + u.score_ci[1].toFixed(1) + " ms. Select to see the parts of the score."
+            ToolTip.text: "Score " + u.score.toFixed(1) + " ms with a 95% range of " + u.score_ci[0].toFixed(1) + " to " + u.score_ci[1].toFixed(1) + " ms. Select to see the parts of the score."
             onClicked: rc.pick(u.uid)
             background: Rectangle { radius: 6; color: rc.selected === row.u.uid ? theme.c.accBg : row.hovered ? theme.c.track : "transparent"
                                     border.width: rc.selected === row.u.uid ? 1 : 0; border.color: Qt.alpha(theme.c.acc, 0.45)

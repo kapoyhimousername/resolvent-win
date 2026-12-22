@@ -221,3 +221,19 @@ Last checked: 6 December 2026, during Stage 1. The engine's share of each "In pr
 - The owner signed the CI build of commit `1938467` on his PC with the self-signed certificate (`Sign-Release.ps1`): Resolvent.exe and the installer are signed and timestamped by DigiCert, and Windows reported both as Valid. He installed it for all users with "Trust the publisher" ticked, and Resolvent.exe's Digital Signatures details read "This digital signature is OK."
 - The blank taskbar icon on the first start from the installer's last page remains and moves to `docs/future-releases.md`, section 3. Later starts show the right icon.
 - `dev` was merged into `main` (commit `89013b7`), and CI passed on `main` (run 48362281513). The owner created and published the GitHub Release `Resolvent 2.0.0` on 10 December 2026, which created the tag `v2.0.0` on that commit, with the signed installer (66,214,592 bytes) as its asset. The signed file went from his PC straight to GitHub.
+
+## Version 2.1.0 (request of 23 December 2026)
+
+| Requirement | Decision | Status |
+| --- | --- | --- |
+| Find and fix flaws in the test method | Comparison by name, same uncached zones for every server, resent lookups counted in full, shared packet loss set aside (`docs/METHOD.md`) | Built, waiting for the owner's test |
+| Results closer to real use | Bursts of 8, cost of new encrypted connections, 12 fresh connections per server | Built, waiting for the owner's test |
+| Faster tests | 20 lookups a second in total after a comparison with 10. The limit per server stays at 2 | Built, waiting for the owner's test |
+| Tests from 2.0.0 | They stay viewable and do not count toward a recommendation | Built |
+| Taskbar icon on the first start from the installer | Correct icon address, and the icon is sent again after the window opens. The fault depends on timing and never appeared on a build server | Waiting for the owner's installs |
+| Texts without machine-written patterns, shorter tips | `docs/WRITING.md`, `tools/check_writing.py`, one sentence per line | Built |
+| Keep glass, light and motion, and make them cheaper | Light field at a third of the size and 15 frames a second, highlights only under the pointer, pages built in steps | Built |
+| Contrast, spacing and text width | Text colors raised in dark mode, notes stop at a readable width | Built |
+| New report layout with all data | Skill's layout and fonts with Resolvent's colors and logo, phone layout, no purple ID tags | Built |
+| Project can continue without any chat | `AGENTS.md`, `docs/METHOD.md`, `docs/DESIGN.md`, `docs/WRITING.md` | Built |
+| Online domain and resolver lists, PDF export | Deferred to `docs/future-releases.md` | Deferred |

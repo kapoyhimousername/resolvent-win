@@ -154,7 +154,7 @@ Popup {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Label { text: "Servers, one per line" }
+                    Label { text: "Servers (one per line)" }
                     Btn { text: ed.showExamples ? "Hide examples" : "Show examples"; glyph: "\uE946"
                           tip: ed.showExamples ? "" : "Lists every accepted format and what it tests"; onClicked: ed.showExamples = !ed.showExamples }
                 }
@@ -197,7 +197,7 @@ Popup {
                 }
                 TextBox {
                     id: linesBox
-                    label: "Servers, one per line"
+                    label: "Servers (one per line)"
                     rows: 5
                     placeholder: "94.140.14.140\ntls://dns.adguard-dns.com\nhttps://dns.adguard-dns.com/dns-query"
                     bad: ed.checked.lines.some(function (l) { return l.error !== "" })

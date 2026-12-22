@@ -188,8 +188,8 @@ def parse_line(text: str) -> Line:
     if t.startswith("#"):
         return Line(text, kind="comment", explain="A note. It is ignored.")
     if t.startswith("[/"):
-        return Line(text, error="A [/domain/] rule sends some domains to a server, so it is a routing rule rather than "
-                                "a server to test. Write the server's address alone.")
+        return Line(text, error="A [/domain/] rule sends some domains to a server. It is a routing rule and cannot be "
+                                "tested. Write the server's address alone.")
     if " " in t or "\t" in t:
         return Line(text, error="Write one server per line.")
     if t.lower().startswith("sdns://"):

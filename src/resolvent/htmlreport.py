@@ -301,7 +301,7 @@ def _devices(s: dict[str, Any]) -> str:
         return ""
     return ('<section id=devices style="--c:var(--s2)">' + _head(
         "Devices", "Servers for each device", "One test can catch a brief slowdown.",
-        "Change DNS settings after a recommendation, which needs 4 Standard or Thorough tests on this network: 2 at peak hours and 2 off-peak, on at least 2 different days.")
+        "Change DNS settings after a recommendation. It needs 4 Standard or Thorough tests on this network: 2 at peak hours and 2 off-peak. They have to be on at least 2 different days.")
         + f"<div class=cards>{cards}</div></section>")
 
 
@@ -423,8 +423,8 @@ def _servers(s: dict[str, Any], units: list[dict[str, Any]]) -> str:
         sites.setdefault(h["uid"], []).append(h)
     rows = [u for u in units if u.get("rank")] + [u for u in units if not u.get("rank")]
     cols: list[tuple[str, str, str]] = [
-        ("rank", "#", ""), ("label", "Server", ""), ("score", "Score", "ms"), ("popular_p50", "Common", "Median, ms"), ("popular_p90", "Slow 10%", "Common domains, ms"),
-        ("popular_p99", "Slow 1%", "Common domains, ms"), ("cached_p50", "Cached", "Median, ms"), ("uncached_p50", "Uncached", "Median, ms"),
+        ("rank", "#", ""), ("label", "Server", ""), ("score", "Score", "ms"), ("popular_p50", "Common", "Median, ms"), ("popular_p90", "Slow 10%", "Of common domains, in ms"),
+        ("popular_p99", "Slow 1%", "Of common domains, in ms"), ("cached_p50", "Cached", "Median, ms"), ("uncached_p50", "Uncached", "Median, ms"),
         ("burst_p50", "8 at once", "Median time until the last answer, ms"), ("fresh_p50", "New conn.", "Median, ms"), ("answer_excess", "Distance", "Mean extra time to connect to its answers, ms"),
         ("success", "Correct", "Share of judged lookups"), ("resent", "Resent", "UDP lookups that needed a second send"), ("failures", "Failed", "Lookups"), ("filtered", "Blocked", "Lookups blocked by filtering"), ("sent", "Sent", "Lookups")]
     cols = [c for c in cols if c[0] in ("rank", "label") or any(u.get(c[0]) is not None for u in rows)]
@@ -478,7 +478,7 @@ def _notes(s: dict[str, Any], units: list[dict[str, Any]]) -> str:
     if bad:
         floor = sc.get("reliability_floor") or 0.98
         tiles.append(_tile(f'<div class=th><h3>Not ranked ({len(bad)})</h3>' + _say(
-            f"A server is ranked when it answered at least {100 * floor:g}% of its lookups correctly, had enough lookups to judge, was not stopped during the test, and reported missing domains as missing.", cls="small")
+            f"A ranked server answered at least {100 * floor:g}% of its lookups correctly and had enough lookups to judge. It was not stopped during the test, and it reported missing domains as missing.", cls="small")
             + "</div><ul>" + "".join(f"<li><b>{e(u['label'])}.</b> {e(u.get('why_not') or u.get('disabled') or ('Shown for reference only.' if u.get('eligible') else 'Too few correct answers to rank.'))}</li>" for u in bad) + "</ul>"))
     w = s.get("weights") or [sc.get("popular_weight"), sc.get("uncached_weight")]
     method = [("Test", f"{s.get('profile_title') or s.get('profile') or ''} ({s.get('run_id', '')})"), ("Lookups sent", f"{test['queries']:,}" if test.get("queries") else ""),

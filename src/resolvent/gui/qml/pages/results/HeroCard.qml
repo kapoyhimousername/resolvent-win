@@ -64,7 +64,7 @@ Card {
         spacing: 10
         Heading {
             level: 3
-            eyebrow: hc.best && hc.base && hc.best.uid === hc.base.uid ? "Fastest server, Automatic DNS" : "Fastest server"
+            eyebrow: hc.best && hc.base && hc.best.uid === hc.base.uid ? "Fastest server is Automatic DNS" : "Fastest server"
             title: hc.best ? hc.best.label : "No server could be ranked in this test"
         }
         // the answer as one large number: how much faster or slower than Automatic DNS per lookup

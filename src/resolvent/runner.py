@@ -459,11 +459,11 @@ class Runner:
         if failing / len(live) >= 0.5:
             now = time.time()
             self.pause_until = time.monotonic() + 30
-            self.disturbed.append((now - 20, now + 30, "most servers failed at once, which points to a network problem"))
+            self.disturbed.append((now - 20, now + 30, "most servers failed at once. The cause was the network"))
             for u in live:
                 u.consecutive_fail = 0
                 u.backoff.cancel_recent(30)  # the errors that paused it were the network's
-            self.event("Network problem, pausing 30 seconds", f"{failing} of {len(live)} servers failed at the same "
+            self.event("Network problem. Pausing for 30 seconds", f"{failing} of {len(live)} servers failed at the same "
                        "time. Lookups from that time are excluded for every server.", "warn")
 
     def _eligible(self, us: UnitState, now: float) -> int | None:

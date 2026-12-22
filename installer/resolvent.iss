@@ -6,7 +6,7 @@
 ; The AppId and the taskbar ID below must never change between versions.
 
 #define AppName "Resolvent"
-#define AppVersion "2.0.0"
+#define AppVersion "2.1.0"
 #define AppPublisher "Vince Retutal"
 #define AppExeName "Resolvent.exe"
 #define AppId "{{a6ce12dd-0642-445b-adda-65ae1f1db031}"
@@ -24,7 +24,7 @@ AppPublisher={#AppPublisher}
 AppPublisherURL=https://github.com/kapoyhimousername/resolvent-win
 AppSupportURL=https://github.com/kapoyhimousername/resolvent-win
 AppCopyright=© 2026 Vince Retutal
-VersionInfoVersion=2.0.0.0
+VersionInfoVersion=2.1.0.0
 VersionInfoCompany={#AppPublisher}
 VersionInfoDescription=Resolvent Setup
 VersionInfoProductName={#AppName}

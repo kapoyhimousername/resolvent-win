@@ -12,6 +12,7 @@ import sys
 
 CHECKS = [
     ("ignored files", [sys.executable, "tools/check_ignored.py"]),
+    ("writing", [sys.executable, "tools/check_writing.py"]),
     ("lint", [sys.executable, "-m", "ruff", "check", "src", "tests", "tools"]),
     ("types", [sys.executable, "-m", "mypy", "src"]),
     ("tests", [sys.executable, "-m", "pytest", "-q"]),

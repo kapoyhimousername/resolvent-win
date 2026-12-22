@@ -206,7 +206,7 @@ def test_review_notes_read_as_sentences():
     from resolvent.report import cache_note, excluded_note
     note = excluded_note({"local": {"ping_samples": 50, "ping_usual_ms": 2.0, "spikes": 10}, "spike_windows": [[0, 12]],
                           "disturbed": [[0, 1, "Resolvent was paused for 900 ms because the PC was busy or asleep"],
-                                        [5, 6, "most servers failed at once, which points to a network problem"]]})
+                                        [5, 6, "most servers failed at once. The cause was the network"]]})
     assert "1 router delay was excluded" in note and ";" not in note and "at 1 moment when the PC" in note, note
     assert "too small to correct" in cache_note({"operator": "Quad9", "effect_ms": 0.6, "ci": [0.2, 1.0], "adjusted": False})
     assert "margin of error" in cache_note({"operator": "Quad9", "effect_ms": 0.6, "ci": [-0.2, 1.0], "adjusted": False})

@@ -76,13 +76,13 @@ ColumnLayout {
                         tip: "Turn this on for websites on content delivery networks. Most large websites use one. The test then measures how far each server's answer is from the nearest website server."
                         onFlip: sec.form = Object.assign({}, sec.form, {steered: !sec.form.steered}) }
         }
-        Text { text: "Domains, one per line"; color: theme.c.tx; font.weight: Font.DemiBold
+        Text { text: "Domains (one per line)"; color: theme.c.tx; font.weight: Font.DemiBold
                font.pixelSize: Math.round(13 * theme.text); Layout.fillWidth: true; wrapMode: Text.Wrap }
         TextBox {
             id: box
             Layout.fillWidth: true
             rows: 8
-            label: "Domains, one per line"
+            label: "Domains (one per line)"
             bad: sec.checked.errors > 0
             onEdited: sec.recheck()
         }

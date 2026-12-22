@@ -182,7 +182,7 @@ def for_devices(a: Analysis, devices: list[Device]) -> list[DeviceRec]:
                 # none of them was tested: no keep or change answer, only what the device could use
                 rec.action = "none"
                 rec.verdict = ("The servers this device uses now were not in this test. There is no keep or change "
-                               "answer. Select their resolvers and protocols on the Test page to get one.")
+                               "answer. The next test gives one when their resolvers and protocols are selected on the Test page.")
                 rec.lines = changes + _lines(picks)
                 out.append(rec)
                 continue

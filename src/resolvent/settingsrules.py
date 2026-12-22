@@ -82,7 +82,7 @@ FIELD_GUIDE: dict[str, dict[str, str]] = {
         "advise": "Standard uses every domain (0). Quick uses 70."},
     "repeats": {
         "advice": "leave", "impact": "low",
-        "what": "Lookups of domains a server has just answered. They time answers from its cache. They are shown in the details and are not part of the score.",
+        "what": "Lookups of domains a server answered a few seconds before. They time answers from its cache. The details show them. The score does not include them.",
         "higher": "A more precise cached-lookup time and a longer test.",
         "lower": "A shorter test and a less precise cached-lookup time.",
         "advise": "Standard uses 50."},
@@ -142,7 +142,7 @@ FIELD_GUIDE: dict[str, dict[str, str]] = {
         "advise": "Keep 3."},
     "connection_share": {
         "advice": "care", "impact": "medium",
-        "what": "Share of encrypted lookups that wait for a new connection first. Devices and servers close idle connections after 10 to 60 seconds. The next lookup then waits for the connection setup. 0.2 means 20%.",
+        "what": "Share of encrypted lookups that wait for a new connection first. Devices and servers close idle connections. The next lookup then waits for the connection setup. 0.2 means 20%.",
         "higher": "Encrypted DNS scores slower. This suits a device that is used now and then, such as a phone.",
         "lower": "Encrypted DNS scores faster. This suits a router that sends lookups for a whole household all the time.",
         "advise": "Keep 0.2. A study of home networks found that 60% to 80% of lookups can reuse a connection that stays open for 60 seconds."},
@@ -272,7 +272,7 @@ def check_names(lines: list[str], limit: int = 2000) -> dict[str, Any]:
         name, error = norm_domain(line)
         note = ""
         if name and name in seen:
-            note = "Already in this list, so it is kept once."
+            note = "Already in this list. It is kept once."
         elif name:
             seen.add(name)
             names.append(name)
@@ -307,7 +307,7 @@ def check_targets(t: dict[str, Any]) -> list[dict[str, str]]:
         if u.scheme != "https" or not u.hostname or not is_hostname(u.hostname):
             problems.append({"field": f"http.{i}", "error": "Enter a website address that starts with https:// followed by a valid domain."})
     if not zones:
-        problems.append({"field": "uncached_zone", "error": "Keep at least 1 zone, so uncached lookups can be timed."})
+        problems.append({"field": "uncached_zone", "error": "Keep at least 1 zone. Uncached lookups need one."})
     if len(zones) > 20:
         problems.append({"field": "uncached_zone", "error": "Keep 20 zones or fewer."})
     seen = set()

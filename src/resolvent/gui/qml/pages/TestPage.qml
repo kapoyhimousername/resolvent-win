@@ -246,7 +246,7 @@ ScrollView {
                             Text { text: pg.estimates[pb.modelData.name] ? "About " + pg.minutes(pg.estimates[pb.modelData.name].total_s) : "Estimating…"
                                    color: theme.c.tx; font.pixelSize: Math.round(17 * theme.text); font.weight: Font.Bold; Layout.fillWidth: true; wrapMode: Text.Wrap }
                             Text { text: pb.modelData.title; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold }
-                            Text { text: pb.modelData.rounds > 1 ? pb.modelData.rounds + " rounds, 1 every " + pb.modelData.round_interval_min + " minutes. Not counted toward a recommendation"
+                            Text { text: pb.modelData.rounds > 1 ? pb.modelData.rounds + " rounds with 1 every " + pb.modelData.round_interval_min + " minutes. Not counted toward a recommendation"
                                          : pb.modelData.name === "quick" ? "Early results. Not counted toward a recommendation" : "Counts toward a recommendation"
                                    color: theme.c.tx2; font.pixelSize: Math.round(12 * theme.text); Layout.fillWidth: true; wrapMode: Text.Wrap }
                             Item { Layout.fillHeight: true }   // top-aligned, so the four titles line up whatever wraps below them
@@ -382,7 +382,7 @@ ScrollView {
             Para { text: "Keep the PC awake and plugged in. Pause downloads and Windows Update. Close apps that stream or sync files. Resolvent checks for antivirus web protection, VPNs, ad blockers and DNS apps when you start." }
             BtnRow {
                 Btn { text: "Power and sleep"; glyph: "\uE7E8"
-                      tip: "Set sleep to Never while plugged in. The PC then stays awake for the whole test."
+                      tip: "Opens the sleep settings. The PC stays awake during a test when sleep is set to Never."
                       onClicked: backend.openSettings("power") }
                 Btn { text: "Windows Update"; glyph: "\uE777"
                       tip: "Pause updates so that a download does not start during the test"

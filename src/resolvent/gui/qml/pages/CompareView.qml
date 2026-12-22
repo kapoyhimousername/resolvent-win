@@ -133,7 +133,7 @@ Item { visible: cv.runs.length < 2; Layout.fillWidth: true; Layout.preferredHeig
             Para { small: true; visible: !!cv.result && !cv.result.same_network
                    text: !cv.result ? "" : cv.result.networks.length > 1
                          ? "These tests come from " + cv.result.networks.length + " networks (" + cv.result.networks.join(", ") + "). A difference in score can come from the network instead of the server."
-                         : "Some of these tests have no saved network, so Resolvent cannot tell whether they all come from " + cv.result.networks[0] + "." }
+                         : "Some of these tests have no saved network. They may not all come from " + cv.result.networks[0] + "." }
             Para { small: true; visible: !!cv.result && cv.result.same_network && cv.result.provider_numbers.length > 1
                    text: cv.result ? "The internet provider's network number changed between these tests (" + cv.result.provider_numbers.join(", ") + "). The internet provider moved the line between its own networks. The tests still describe one network." : "" }
             Para { small: true; visible: !!cv.result && cv.result.runs.some(function (r) { return r.warm })
