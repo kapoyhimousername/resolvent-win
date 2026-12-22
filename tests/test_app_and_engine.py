@@ -285,3 +285,12 @@ def test_the_resolver_editor_lines_save_and_open_again_unchanged(tmp_path, monke
         assert any(x["spec"] == "my-quad9@9.9.9.9/udp" for x in st["specs"])
     finally:
         assert engine.stop() == 0
+
+
+def test_the_ui_test_clicks_labels_the_window_has():
+    """A reworded label would otherwise show up only in the Windows build, an hour later."""
+    from resolvent.gui import uitest
+    from tests.conftest import ROOT
+
+    qml = "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "src/resolvent/gui/qml").rglob("*.qml"))
+    assert [x for x in uitest.CONFIRMS + uitest.BUTTONS if f'"{x}"' not in qml] == []

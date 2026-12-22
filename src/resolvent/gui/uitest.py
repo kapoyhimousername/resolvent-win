@@ -19,6 +19,10 @@ from PySide6.QtCore import QMetaObject, QObject
 from resolvent.gui.layoutcheck import _wait, find, walk
 
 RESOLVERS = ["cloudflare", "google"]
+# Labels this test clicks. tests/test_app_and_engine.py checks that the window still has each of them.
+CONFIRMS = ["Web protection is off or not present", "No VPN is connected",
+            "No ad blocker or filter is running on this PC", "No DNS app is running"]
+BUTTONS = ["Start test", "Continue", "View results"]
 
 
 def need(main: Any, name: str) -> Any:
@@ -112,10 +116,8 @@ def run(out_path: str | None = None) -> int:
     checks = need(main, "safetyChecks")
     step("the safety checks finish looking at this PC",
          _until(app, lambda: checks.property("report") is not None and not checks.property("checking"), 60))
-    confirms = ["Web protection is off, or my antivirus has none", "No VPN is connected",
-                "No ad blocker or filter is running on this PC", "No DNS app is running"]
     dialog = need(main, "safetyDialog")
-    for i, confirm in enumerate(confirms):
+    for i, confirm in enumerate(CONFIRMS):
         nxt = "Continue" if i < 3 else "Start test"
         locked_before = not any(b.property("enabled") for b in _buttons(main, nxt, dialog))
         step(f"safety check {i + 1}: {nxt} is off until the box is ticked", locked_before)
