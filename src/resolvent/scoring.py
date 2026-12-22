@@ -44,11 +44,11 @@ def _fill(values: list[dict[str, float]], keys: list[str]) -> list[list[float]]:
     """One row per server, one column per key. A value a server lacks (a failed or blocked name) becomes the
     key's median over the other servers plus this server's usual distance from that median, so a server
     gains nothing from the names it did not answer."""
-    typical = {k: median([v[k] for v in values if k in v]) for k in keys}
+    typical = {k: median([v[k] for v in values if k in v]) or 0.0 for k in keys}
     out = []
     for v in values:
-        off = median([x - typical[k] for k, x in v.items() if typical.get(k) is not None]) or 0.0
-        out.append([v[k] if k in v else max(0.0, (typical[k] or 0.0) + off) for k in keys])
+        off = median([x - typical[k] for k, x in v.items()]) or 0.0
+        out.append([v[k] if k in v else max(0.0, typical[k] + off) for k in keys])
     return out
 
 

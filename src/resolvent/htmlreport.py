@@ -1,29 +1,43 @@
-"""report.html: the results of one test as one page, with the same content as the Results page of the window.
+"""report.html: the results of one test as one page, with the content of the Results page of the window and the
+numbers behind it.
 
-The page is self-contained (no outside files, works offline) and reads in light or dark as the browser
-prefers. Everything is in the HTML itself, drawn with inline SVG, so it reads and prints without scripts.
-A small script adds what needs one: the protocol filter on the ranking, and sorting the table. Before
-printing, every details section opens.
+The page is self-contained: its style, script, fonts and logo (resolvent/reportkit) are inside the file, so it
+opens offline and can be sent as it is. Everything is in the HTML itself, so it reads and prints without a
+script. The script adds motion, the light and dark switch, tooltips, chart readouts, the protocol filter and
+sorting. The design rules are in docs/DESIGN.md.
 """
 from __future__ import annotations
 
+import base64
 import json
 import math
 from datetime import datetime
+from functools import lru_cache
 from html import escape as e
+from pathlib import Path
 from typing import Any
 
 from . import decide, report
 from .stats import count, fmt_ms, fmt_pct
 
+KIT = Path(__file__).parent / "reportkit"
 PROTO = {"udp": "UDP", "tcp": "TCP", "dot": "DoT", "doh": "DoH", "doh3": "DoH3", "doq": "DoQ"}
 PROTO_LONG = {"udp": "Unencrypted DNS (UDP)", "tcp": "Unencrypted DNS (TCP)", "dot": "DNS over TLS (DoT)", "doh": "DNS over HTTPS (DoH)",
               "doh3": "DNS over HTTP/3 (DoH3)", "doq": "DNS over QUIC (DoQ)"}
 SERIES = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s7)"]
+PART_COLOR = {"expected": "var(--s1)", "fresh_cost": "var(--s3)", "resent_cost": "var(--s5)", "answer_cost": "var(--s4)", "fail_cost": "var(--s7)"}
+CUSTOM_NOTE = ("Custom tests can be compared with other tests but do not count toward a recommendation, because "
+               "their length can change from test to test.")
+OLD_NOTE = ("This test was measured the way of an earlier version. It can be compared with other tests, but it does not "
+            "count toward a recommendation.")
+DOMAINS_SHOWN = 40
+RANKS_SHOWN = 25
 
+
+# ---------------------------------------------------------------- small pieces
 
 def _ms(v: float | None) -> str:
-    return "not measured" if v is None else f"{fmt_ms(v)} ms"
+    return "Not measured" if v is None else f"{fmt_ms(v)} ms"
 
 
 def _when(ts: float | None) -> str:
@@ -33,28 +47,46 @@ def _when(ts: float | None) -> str:
     return f"{dt.day} {dt:%b %Y, %H:%M}"
 
 
-def radar_svg(blips: list[tuple[float, float, bool]], size: int = 260) -> str:
-    """The translucent radar web of the window, as SVG: rings, spokes, and blips (angle 0..1, radius 0..1)."""
-    c, r = size / 2, size / 2 - 4
-    parts = [f'<svg class=radar viewBox="0 0 {size} {size}" aria-hidden="true">',
-             '<defs><radialGradient id=rg><stop offset="0" stop-color="var(--acc)" stop-opacity=".18"/>'
-             '<stop offset="1" stop-color="var(--acc)" stop-opacity="0"/></radialGradient></defs>',
-             f'<circle cx="{c}" cy="{c}" r="{r}" fill="url(#rg)"/>']
-    for i in range(1, 6):
-        parts.append(f'<circle cx="{c}" cy="{c}" r="{r * i / 5:.1f}" fill="none" stroke="var(--acc)" '
-                     f'stroke-opacity="{0.10 + 0.12 * i / 5:.2f}"/>')
-    for s in range(12):
-        a = 2 * math.pi * s / 12 - math.pi / 2
-        parts.append(f'<line x1="{c + math.cos(a) * r * .12:.1f}" y1="{c + math.sin(a) * r * .12:.1f}" '
-                     f'x2="{c + math.cos(a) * r:.1f}" y2="{c + math.sin(a) * r:.1f}" stroke="var(--acc)" stroke-opacity=".12"/>')
-    for ang, rad, good in blips:
-        a = 2 * math.pi * ang - math.pi / 2
-        x, y = c + math.cos(a) * r * rad, c + math.sin(a) * r * rad
-        col = "var(--grn)" if good else "var(--acc)"
-        parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="8" fill="{col}" fill-opacity=".18"/>'
-                     f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.8" fill="{col}"/>')
-    parts.append("</svg>")
-    return "".join(parts)
+def _length(s: dict[str, Any]) -> str:
+    a, b = s.get("started"), s.get("finished")
+    if not a or not b or b <= a:
+        return ""
+    m = round((b - a) / 60)
+    return f"{m // 60} h {m % 60} min" if m >= 60 else f"{max(1, m)} min"
+
+
+def _say(*sentences: str, cls: str = "sub") -> str:
+    """A paragraph whose sentences move to the next line whole when they do not fit."""
+    return f'<p class="{cls}">' + " ".join(f"<span class=snt>{e(x)}</span>" for x in sentences if x) + "</p>"
+
+
+def _tag(text: str, cls: str = "", tip: str = "") -> str:
+    return f'<span class="tag {cls}"' + (f' title="{e(tip)}"' if tip else "") + f">{e(text)}</span>"
+
+
+def _head(eyebrow: str, title: str, *sentences: str) -> str:
+    return f'<div class=head><p class=eye>{e(eyebrow)}</p><h2>{e(title)}</h2>{_say(*sentences) if sentences else ""}</div>'
+
+
+def _tile(inner: str, span: str = "", cls: str = "") -> str:
+    return f'<div class="tile rise {span} {cls}">{inner}</div>'
+
+
+def _facts(items: list[tuple[str, str]]) -> str:
+    return "<dl class=facts>" + "".join(f"<div{' class=long' if len(v) > 85 else ''}><dt>{e(k)}</dt><dd>{e(v)}</dd></div>" for k, v in items if v) + "</dl>"
+
+
+def _parts(u: dict[str, Any]) -> list[tuple[str, str, float, str]]:
+    """(id, name, ms, color) of each part of the score. Tests saved before a part existed lack it."""
+    out = []
+    for pid, name in report.PARTS:
+        v = u.get(pid)
+        if v is None and pid == "expected":
+            v = u.get("everyday")
+        if v is None and pid == "answer_cost":
+            v = u.get("answer_excess")
+        out.append((pid, name, float(v or 0.0), PART_COLOR[pid]))
+    return out
 
 
 def _nice(v: float) -> float:
@@ -65,432 +97,454 @@ def _nice(v: float) -> float:
     return (1 if f <= 1 else 2 if f <= 2 else 5 if f <= 5 else 10) * p
 
 
-def line_svg(series: list[dict[str, Any]], bands: list[list[float]], unit: str = "ms", height: int = 180,
-             x_names: list[str] | None = None) -> str:
-    """A line chart on one axis, as SVG with a legend. series: [{name, color, points: [[x, y]]}]."""
-    w, h, left, bottom, top = 760, height, 46, 20, 6
-    pw, ph = w - left - 8, h - bottom - top
-    xs = [p[0] for s in series for p in s["points"]]
+def radar_svg(blips: list[tuple[float, float, bool]], size: int = 236) -> str:
+    """The radar of the window: rings, spokes, a turning sweep, and one blip per server (angle and radius 0..1)."""
+    c, r = size / 2, size / 2 - 4
+    out = [f'<svg class=radar viewBox="0 0 {size} {size}" aria-hidden="true"><defs><radialGradient id=rg>'
+           '<stop offset="0" stop-color="var(--accv)" stop-opacity=".22"/><stop offset="1" stop-color="var(--accv)" stop-opacity="0"/>'
+           '</radialGradient><linearGradient id=sg x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="var(--s3)" stop-opacity="0"/>'
+           '<stop offset="1" stop-color="var(--s3)" stop-opacity=".34"/></linearGradient></defs>'
+           f'<circle cx="{c}" cy="{c}" r="{r}" fill="url(#rg)"/>']
+    out += [f'<circle cx="{c}" cy="{c}" r="{r * i / 5:.1f}" fill="none" stroke="var(--accv)" stroke-opacity="{0.10 + 0.12 * i / 5:.2f}"/>'
+            for i in range(1, 6)]
+    for s in range(12):
+        a = 2 * math.pi * s / 12
+        out.append(f'<line x1="{c + math.cos(a) * r * .12:.1f}" y1="{c + math.sin(a) * r * .12:.1f}" x2="{c + math.cos(a) * r:.1f}" '
+                   f'y2="{c + math.sin(a) * r:.1f}" stroke="var(--accv)" stroke-opacity=".12"/>')
+    out.append(f'<path class=sweep d="M{c} {c}L{c} {c - r:.1f}A{r} {r} 0 0 1 {c + r * .643:.1f} {c - r * .766:.1f}Z" fill="url(#sg)"/>')
+    for ang, rad, good in blips:
+        a = 2 * math.pi * ang - math.pi / 2
+        x, y, col = c + math.cos(a) * r * rad, c + math.sin(a) * r * rad, "var(--grnv)" if good else "var(--accv)"
+        out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{10 if good else 7}" fill="{col}" fill-opacity=".2"/><circle cx="{x:.1f}" cy="{y:.1f}" r="3" fill="{col}"/>')
+    return "".join(out) + "</svg>"
+
+
+def line_svg(series: list[dict[str, Any]], bands: list[list[float]], label: str, height: int = 190) -> str:
+    """Lines on one axis of milliseconds. series: [{name, color, points: [[seconds, ms or None]]}]."""
+    w, h, left, bottom, top = 1200, height, 44, 22, 8
+    pw, ph = w - left - 6, h - bottom - top
+    xs = sorted({p[0] for s in series for p in s["points"]})
     ys = [p[1] for s in series for p in s["points"] if p[1] is not None]
-    if not xs or not ys:
+    if len(xs) < 2 or not ys:
         return ""
-    xmax = max(max(xs), 1)
-    # round steps from 0 (1, 2 or 5 times a power of ten), at most 4 of them, as in the window's charts
-    step = _nice(max(max(ys), 1) / 4)
+    xmax = max(xs[-1], 1)
+    step = _nice(max(max(ys), 1) / 4)          # round steps from 0, at most 4 of them, as in the window's charts
     ticks = max(1, math.ceil(max(max(ys), 1) / step - 1e-9))
-    ymax = step * ticks
 
     def px(x: float) -> float:
-        # clamped, so a bucket or band that starts before the test began stays inside the plot
         return left + pw * min(max(x, 0), xmax) / xmax
 
     def py(y: float) -> float:
-        return top + ph - ph * y / ymax
+        return top + ph - ph * y / (step * ticks)
 
-    out = [f'<svg class=chart viewBox="0 0 {w} {h}" role="img" aria-label="Line chart">']
-    for b in bands:
-        out.append(f'<rect x="{px(b[0]):.1f}" y="{top}" width="{max(2, px(b[1]) - px(b[0])):.1f}" height="{ph}" class=band />')
+    read = {"w": w, "x": [round(px(x), 1) for x in xs], "t": [f"{int(max(x, 0) // 60)}:{int(max(x, 0) % 60):02d}" for x in xs], "s": []}
+    out = [f'<rect x="{px(b[0]):.1f}" y="{top}" width="{max(2, px(b[1]) - px(b[0])):.1f}" height="{ph}" class=band />' for b in bands if b[0] < xmax]
     for g in range(ticks + 1):
         y = py(step * g)
-        out.append(f'<line x1="{left}" x2="{left + pw}" y1="{y:.1f}" y2="{y:.1f}" class=grid />'
-                   f'<text x="{left - 6}" y="{y + 4:.1f}" text-anchor="end" class=axis>{step * g:g}{" " + unit if g == ticks else ""}</text>')
-    first = x_names[0] if x_names else "0"
-    last = x_names[-1] if x_names else f"{round(xmax / 60)} min"
-    out.append(f'<text x="{left}" y="{h - 4}" class=axis>{e(first)}</text>'
-               f'<text x="{left + pw}" y="{h - 4}" text-anchor="end" class=axis>{e(last)}</text>')
+        out.append(f'<line x1="{left}" x2="{left + pw}" y1="{y:.1f}" y2="{y:.1f}" class=g /><text x="{left - 7}" y="{y + 4:.1f}" text-anchor="end">{step * g:g}</text>')
+    out.append(f'<text x="{left}" y="{h - 4}">0</text><text x="{left + pw}" y="{h - 4}" text-anchor="end">{round(xmax / 60)} min</text>'
+               f'<line class=x y1="{top}" y2="{top + ph}"/>')
     for s in series:
-        seg: list[str] = []
-        path: list[list[str]] = []
+        at = {p[0]: p[1] for p in s["points"]}
+        run: list[str] = []
+        d = ""
         for x, y in s["points"]:
             if y is None:
-                if seg:
-                    path.append(seg)
-                seg = []
-            else:
-                seg.append(f"{px(x):.1f},{py(y):.1f}")
-        if seg:
-            path.append(seg)
-        for p in path:
-            out.append(f'<polyline points="{" ".join(p)}" fill="none" stroke="{s["color"]}" stroke-width="2" '
-                       f'stroke-linejoin="round"><title>{e(s["name"])}</title></polyline>')
-        if x_names:
-            for i, (x, y) in enumerate(s["points"]):
-                if y is not None:
-                    label = x_names[i] if i < len(x_names) else ""
-                    out.append(f'<circle cx="{px(x):.1f}" cy="{py(y):.1f}" r="4" fill="{s["color"]}">'
-                               f'<title>{e(s["name"])}, {e(label)}: {y:.1f} {unit}</title></circle>')
-    out.append("</svg>")
-    legend = "".join(f'<span><i style="background:{s["color"]}"></i>{e(s["name"])}</span>' for s in series) if len(series) > 1 else ""
-    return (f'<div class=legend>{legend}</div>' if legend else "") + "".join(out)
+                run = []
+                continue
+            d += f"{'L' if run else 'M'}{px(x):.1f} {py(y):.1f}"
+            run.append("")
+        out.append(f'<path d="{d}" stroke="{s["color"]}"/>')
+        vals = [at.get(x) for x in xs]
+        read["s"].append({"n": s["name"], "v": [None if v is None else round(v, 1) for v in vals],          # type: ignore[attr-defined]
+                          "y": [None if v is None else round(py(v), 1) for v in vals]})
+    out += [f'<circle class=pt r="4.5" fill="{s["color"]}"/>' for s in series]
+    legend = "".join(f'<span><i class=l style="--k:{s["color"]}"></i>{e(s["name"])}</span>' for s in series)
+    return (f'<figure><div class=leg>{legend}</div><svg class=chart viewBox="0 0 {w} {h}" role="img" aria-label="{e(label)}" '
+            f"data-c='{e(json.dumps(read, separators=(',', ':')), quote=True)}'>{''.join(out)}</svg></figure>")
 
 
-CUSTOM_NOTE = ("Custom tests can be compared with other tests but do not count toward a recommendation, because "
-               "their length can change from test to test.")
-def _evidence_html(dec: dict[str, Any] | None, best: dict[str, Any] | None, profile: str | None) -> str:
-    if profile == "custom":
-        return f"<p class=small>{e(CUSTOM_NOTE)}</p>"
-    if not best:
-        return ""
+# ---------------------------------------------------------------- sections
+
+def _evidence(dec: dict[str, Any] | None, best: dict[str, Any], s: dict[str, Any]) -> str:
+    if s.get("profile") == "custom":
+        return _say(CUSTOM_NOTE)
+    if decide.not_counted_why(s) == "method":
+        return _say(OLD_NOTE)
     ev = decide.evidence(dec, best["uid"])
-    dots = "".join(f'<i class="{"on" if i < ev["tied"] else ""}"></i>' for i in range(ev["total"]))
-    return (f'<p class=eyebrow>Evidence</p>'
-            f'<div class=segs role="img" aria-label="Tied with the fastest in {ev["tied"]} of {ev["runs"]} '
-            f'{"test" if ev["runs"] == 1 else "tests"}">{dots}</div>'
-            f'<p class=small>{e(ev["note"])} This counts the tests saved when this report was written.</p>')
+    dots = "".join(f'<i class="{"on" if i < ev["tied"] else ""}" style="--i:{i}"></i>' for i in range(ev["total"]))
+    return (f'<div class=dots role="img" aria-label="Tied with the fastest in {ev["tied"]} of {count(ev["runs"], "test")}">{dots}</div>'
+            + _say(ev["note"], "This counts the tests saved when this report was written."))
 
 
-def html_report(summary: dict[str, Any], decision: dict[str, Any] | None = None) -> str:
-    s = summary
-    units = s.get("units", [])
+def _hero(s: dict[str, Any], ranked: list[dict[str, Any]], base: dict[str, Any] | None, autos: list[dict[str, Any]],
+          dec: dict[str, Any] | None) -> str:
     net = (s.get("network") or {}).get("name") or "Unknown network"
-    when = _when(s.get("started")) or s.get("run_id", "")
-    ranked = sorted((u for u in units if u.get("eligible") and u.get("rank")), key=lambda u: u["rank"])
-    # the comparison point: the fastest ranked Automatic DNS server, as in the window
-    autos = [u for u in units if u.get("baseline") or u.get("kind") == "network"]
-    base = min((u for u in autos if u.get("eligible") and u.get("score") is not None), key=lambda u: u["score"], default=None)
-    best = ranked[0] if ranked else None
-    t0 = s.get("started") or 0
-    # ---- hero
-    hero = ""
-    if best:
-        blips = []
-        top10 = ranked[:10]
-        lo, hi = top10[0]["score"], top10[-1]["score"]
-        for i, u in enumerate(top10):
-            blips.append(((i * 0.618) % 1, 0.15 + 0.8 * (u["score"] - lo) / (hi - lo) if hi > lo else 0.3, i == 0))
-        bars = ""
-        delta = ""
-        if base and base["uid"] != best["uid"]:
-            mx = max(best["score"], base["score"])
-            for name, v, cls in ((best["name"], best["score"], "good"), ("Automatic DNS", base["score"], "")):
-                bars += (f'<div class=hbar><div class=hl><span>{e(name)}</span><b>{v:.0f} ms</b></div>'
-                         f'<div class=track><span class="{cls}" style="width:{100 * v / mx:.1f}%"></span></div></div>')
-            d = best["score"] - base["score"]
-            pct = abs(100 * d / base["score"]) if base["score"] else 0
-            tied = bool(base.get("tied_best"))
-            delta = (f'<p class="delta {"" if tied else "good" if d < 0 else "warn"}">{abs(d):.0f} ms {"faster" if d < 0 else "slower"} per lookup '
-                     f'than Automatic DNS ({pct:.0f}%)</p>')
-            if tied:
-                delta += ("<p class=small>Automatic DNS was tied with the fastest in this test. The difference is within the "
-                          "95% range or too small to notice, so a change would not be felt.</p>")
-        elif not base and autos:
-            delta = ("<p class=small>Automatic DNS was in this test but failed the reliability checks, so it is listed under "
-                     "Not ranked and the scores are not compared with it.</p>")
-        elif not base:
-            delta = ("<p class=small>Automatic DNS was not in this test, so these scores cannot be compared with the DNS this "
-                     "network uses now. Include it in the next test.</p>")
-        prev = s.get("previous_on_network") or {}
-        prov = ((s.get("network") or {}).get("provider") or {})
-        tags = ""
-        if prev.get("warm"):
-            tags += (f'<span class="tag warn" title="This test started {round(prev.get("gap_minutes") or 0)} min after the previous test '
-                     'on this network. The router may still hold answers from it, which makes Automatic DNS look faster than usual.">'
-                     'Router cache may be warm</span>')
-        if prov.get("label"):
-            tags += (f'<span class=tag title="Internet provider during this test. One internet provider can use several network '
-                     f'numbers (ASNs), so the number can change while the network stays the same.">{e(prov.get("shown") or prov["label"])}</span>')
-        tags += f'<span class=tag>{e(str(s.get("profile_title") or s.get("profile") or ""))} test, {e(s.get("time_of_day") or "time unknown")}</span>'
-        title = "Fastest server, Automatic DNS" if base and base["uid"] == best["uid"] else "Fastest server"
-        hero = (f'<section class="card hero">{radar_svg(blips)}<div class=herobody><p class=eyebrow>{title}</p>'
-                f'<h2 class=big>{e(best["label"])}</h2>{bars}{delta}{_evidence_html(decision, best, s.get("profile"))}'
-                f'<p class=tags>{tags}</p></div></section>')
-    ended = (f"<p class=warn>The test ended early because {e(s['stop_reason'])}. The results cover what was measured until "
-             "then, and the test does not count toward a recommendation.</p>") if s.get("stop_reason") else ""
-    head = (f'<section class=card><p class=eyebrow>{e(str(s.get("profile_title") or ""))} test{", " + e(s["time_of_day"]) if s.get("time_of_day") else ""}</p>'
-            f'<h1>{e(net)}</h1><p class=small>{e(when)}</p>{ended}'
-            + "".join(f"<p>{e(x)}</p>" for x in s.get("headline", [])) + "</section>")
-    # ---- devices
-    devices = ""
+    prov = (s.get("network") or {}).get("provider") or {}
+    prev = s.get("previous_on_network") or {}
+    tod = s.get("time_of_day") or ""
+    title = str(s.get("profile_title") or s.get("profile") or "")
+    tags = _tag(f"{title} test" + (f", {tod}" if tod else ""))
+    if prov.get("label"):
+        tags += _tag(prov.get("shown") or prov["label"], "", "Internet provider during this test. A provider can use several network numbers (ASNs), so the number can change while the network stays the same.")
+    if prev.get("warm"):
+        tags += _tag("Router cache may be warm", "w", f"This test started {round(prev.get('gap_minutes') or 0)} min after the previous test on this network. "
+                     "The router may still hold answers from it, which makes Automatic DNS look faster than usual.")
+    ended = (f'<p class=warn>The test ended early because {e(s["stop_reason"])}. The results cover what was measured until then, '
+             "and the test does not count toward a recommendation.</p>") if s.get("stop_reason") else ""
+    eye = f'<p class=eye>{e(net)}</p>'
+    when = " · ".join(x for x in (_when(s.get("started")) or str(s.get("run_id", "")), _length(s)) if x)
+    if not ranked:
+        return (f'<section class=hero id=result><div class=grid>{_tile(f"""<div class=th>{eye}<h1>No server could be ranked</h1><p class=small>{e(when)}</p></div>{ended}"""
+                + _say(*s.get("headline", [])) + f"<div class=tags>{tags}</div>")}</div></section>')
+    best = ranked[0]
+    lo, hi = ranked[0]["score"], ranked[min(9, len(ranked) - 1)]["score"]
+    blips = [((i * 0.618) % 1, 0.15 + 0.8 * (u["score"] - lo) / (hi - lo) if hi > lo else 0.3, i == 0) for i, u in enumerate(ranked[:10])]
+    versus = ""
+    if base and base["uid"] != best["uid"]:
+        mx = max(best["score"], base["score"]) or 1.0
+        rows = "".join(f'<div><span>{e(n)}</span><span class=num>{fmt_ms(v)} ms</span><div class=track><i class="{c}" style="--w:{100 * v / mx:.1f}%"></i></div></div>'
+                       for n, v, c in ((best["label"], best["score"], "g"), ("Automatic DNS", base["score"], "")))
+        d = base["score"] - best["score"]
+        if base.get("tied_best"):
+            said = ('<p class=said>Automatic DNS was tied with it.</p>'
+                    + _say("The difference is within the 95% range or too small to notice, so a change would not be felt."))
+        else:
+            said = f'<p class="said g">{fmt_ms(d)} ms faster per lookup than Automatic DNS ({100 * d / base["score"]:.0f}%)</p>'
+        versus = f"<div class=vs>{rows}</div>{said}"
+    elif base:
+        versus = "<p class=said>This is Automatic DNS, the server this network already gives its devices.</p>"
+    elif autos:
+        versus = _say("Automatic DNS was in this test but failed the reliability checks.", "It is listed under Not ranked, and the scores are not compared with it.")
+    else:
+        versus = _say("Automatic DNS was not in this test, so these scores cannot be compared with the DNS this network uses now.", "Include it in the next test.")
+    answer = _tile(f'{radar_svg(blips)}<div class=in><div class=th>{eye}<h1>{e(best["label"])}</h1><p class=sub>The fastest server in this test. {e(when)}</p></div>'
+                   f'{ended}{versus}{_evidence(dec, best, s)}<div class=tags>{tags}</div></div>', "w8", "answer fillh")
+    # ---- four numbers
+    units = s.get("units", [])
+    tied = sum(1 for u in ranked if u.get("tied_best"))
+    sent = (s.get("test") or {}).get("queries") or sum(u.get("sent") or 0 for u in units)
+    judged = sum((u.get("correct") or 0) + (u.get("failures") or 0) for u in units if u.get("rank"))
+    good = sum(u.get("correct") or 0 for u in units if u.get("rank"))
+    udp = [u for u in units if u.get("protocol") == "udp"]
+    udp_n = sum((u.get("correct") or 0) + (u.get("failures") or 0) for u in udp)
+    resent = sum(u.get("resent_judged") if u.get("resent_judged") is not None else (u.get("resent") or 0) for u in udp)
+
+    def stat(v: float, dec_: int, unit: str, text: str, color: str) -> str:
+        return (f'<div class="tile rise lift stat" style="--c:{color}"><p class=num><span data-n="{v:.{dec_}f}" data-dec={dec_}>{v:,.{dec_}f}</span>'
+                f'<small> {e(unit)}</small></p><p class=small>{e(text)}</p></div>')
+
+    loc = s.get("local") or {}
+    stats = [stat(best["score"], 1 if best["score"] < 100 else 0, "ms", "score of the fastest server", "var(--grnv)"),
+             stat(tied, 0, f"of {len(ranked)}", "servers tied with the fastest" if tied != 1 else "server is the fastest, with no ties", "var(--accv)"),
+             stat(100 * good / judged if judged else 0, 1, "%", f"of {judged:,} judged lookups answered correctly", "var(--s3)"),
+             stat(100 * resent / udp_n, 1, "%", "of UDP lookups were sent twice", "var(--s5)") if udp_n else
+             stat(sent, 0, "", "lookups sent in this test", "var(--s7)")]
+    if udp_n:
+        stats.append(stat(sent, 0, "", f"lookups sent to {count(len(units), 'server')}", "var(--s7)"))
+    if loc.get("ping_usual_ms") is not None:
+        stats.append(stat(loc["ping_usual_ms"], 1, "ms", "usual ping to the router", "var(--s4)"))
+    if len(stats) % 2:
+        stats.append(stat(len({u.get("operator") for u in ranked}), 0, "", "DNS providers in the ranking", "var(--s2)"))
+    return f'<section class=hero id=result><div class=grid>{answer}<div class="stats w4">{"".join(stats)}</div></div></section>'
+
+
+def _ranking(s: dict[str, Any], ranked: list[dict[str, Any]], base: dict[str, Any] | None) -> str:
+    if not ranked:
+        return ""
+    ends = sorted(u["score_ci"][1] or u["score"] or 0 for u in ranked)
+    # A few servers can be ten times slower than the rest. The axis covers most servers and Automatic DNS, and
+    # longer bars run to the edge with their number beside them.
+    top = max(1.0, min(ends[-1], max(1.15 * ends[int(0.8 * (len(ends) - 1))], 1.15 * base["score"] if base else 0.0)))
+    used = [pid for pid, _ in report.PARTS if any(v > 0.05 for u in ranked for p, _, v, _ in _parts(u) if p == pid)]
+    rows = ""
+    for u in ranked:
+        lo, hi, sc = u["score_ci"][0] or u["score"], u["score_ci"][1] or u["score"], u["score"]
+        ps = [p for p in _parts(u) if p[2] > 0.05]
+        tip = f"{u['label']}: {fmt_ms(sc)} ms\n95% range {fmt_ms(lo)} to {fmt_ms(hi)} ms\n" + "\n".join(f"{n}: {fmt_ms(v)} ms" for _, n, v, _ in ps)
+        auto = f'<span class=au style="--l:{100 * base["score"] / top:.2f}%"></span>' if base else ""
+        gap = u.get("behind")
+        diff = ("fastest" if u["rank"] == 1 else "tied" if u.get("tied_best") else f"+{fmt_ms(sc - ranked[0]['score'])} ms")
+        dtip = (f"{fmt_ms(gap[0])} ms slower than the fastest\n95% range of the difference: {fmt_ms(gap[1])} to {fmt_ms(gap[2])} ms" if gap and u["rank"] > 1 else "")
+        cut = min(1.0, sc / top)
+        rows += (f'<tr class="{"tie" if u.get("tied_best") else ""}{" more" if u["rank"] > RANKS_SHOWN else ""}" data-proto="{e(u.get("protocol", ""))}"><td class=n>{u["rank"]}</td>'
+                 f'<td class=name>{e(u["label"])}{"<span class=small>Automatic DNS</span>" if u.get("baseline") and "Automatic" not in u["label"] else ""}</td>'
+                 f'<td class=b><div class="sb{" cut" if sc > top else ""}" title="{e(tip)}">{auto}<span class=st style="--w:{100 * cut:.2f}%">'
+                 + "".join(f'<i style="--k:{c};--v:{v:.2f}"></i>' for _, _, v, c in ps)
+                 + f'</span><span class=ci style="--l:{100 * min(1, lo / top):.2f}%;--r:{max(0.0, 100 * (min(1, hi / top) - min(1, lo / top))):.2f}%"></span></div></td>'
+                 f'<td class="n num">{fmt_ms(sc)}</td><td class="n d"' + (f' title="{e(dtip)}"' if dtip else "")
+                 + f'>{_tag(diff, "g") if u.get("tied_best") else e(diff)}</td></tr>')
+    protos = [p for p in PROTO if any(u.get("protocol") == p for u in ranked)]
+    pick = ('<div class=pick data-for=rank role=group aria-label="Protocol"><button type=button data-p="" class=on aria-pressed=true>All</button>'
+            + "".join(f'<button type=button data-p="{p}" aria-pressed=false>{PROTO[p]}</button>' for p in protos) + "</div>") if len(protos) > 1 else ""
+    names = dict(report.PARTS)
+    leg = "<div class=leg>" + "".join(f'<span title="{e(report.PART_HELP[p])}"><i style="--k:{PART_COLOR[p]}"></i>{e(names[p])}</span>' for p in used) + "</div>"
+    head = _head("Ranking", "Score by server",
+                 "The score is the time one everyday lookup costs on this server, in milliseconds. Lower is better.",
+                 "Each bar is split into the parts of the score, and the thin line across its end is the 95% range." + (" The dashed line marks Automatic DNS." if base else ""),
+                 "Tied means that this test cannot tell the server from the fastest, or that the difference is below 3 ms or 5%.")
+    return (f'<section id=ranking style="--c:var(--accv)">{head}' + _tile(
+        f'<div class=row>{pick}{leg}</div><table class=rank id=rank><thead><tr><th class=n>#</th><th>Server</th><th>Parts of the score</th>'
+        f'<th class=n>Score, ms</th><th class=n>Behind</th></tr></thead><tbody>{rows}</tbody></table>'
+        + (f'<button type=button class=all data-for=rank>Show all {len(ranked)} servers</button>' if len(ranked) > RANKS_SHOWN else "")) + "</section>")
+
+
+def _devices(s: dict[str, Any]) -> str:
+    cards = ""
     for d in s.get("devices", []):
         same = d.get("same_company")
-        devices += (f"<div class=device><h3>{e(d['name'])}</h3><p><b>{e(d['verdict'])}</b></p>"
-                    + "".join(f"<p class=small>{e(x)}</p>" for x in d.get("lines", []))
-                    + (f"<h4>Same DNS provider</h4><p class=small>{e(same['verdict'])}</p>" if same else "") + "</div>")
-    devices = (f'<section class=card><p class=eyebrow>Devices</p><h2>Servers for each device</h2>{devices}'
-               '<p class=small>One test can be affected by a brief slowdown, so change DNS settings only after a recommendation, '
-               'which needs 4 Standard or Thorough tests on this network: 2 at peak hours and 2 off-peak, on at least 2 different days.</p></section>') if devices else ""
-    # ---- ranking
-    top = max([(u["score_ci"][1] or u["score"] or 0) for u in ranked] + [1.0])
-    protos = [p for p in PROTO if any(u.get("protocol") == p for u in ranked)]
+        mark = {"use": ("Use", "g"), "keep": ("Keep", "g"), "change": ("Change", "w")}.get(str(d.get("action")), ("No answer", ""))
+        cards += _tile(f'<div class=row><h3>{e(d["name"])}</h3>{_tag(*mark)}</div><p><b>{e(d["verdict"])}</b></p>'
+                       + ("<details><summary>Details</summary><div class=pad><ul class=small>" + "".join(f"<li>{e(x)}</li>" for x in d.get("lines", []))
+                          + (f"<li>With one DNS provider: {e(same['verdict'])}</li>" if same else "") + "</ul></div></details>" if d.get("lines") or same else ""), "", "lift")
+    if not cards:
+        return ""
+    return ('<section id=devices style="--c:var(--s2)">' + _head(
+        "Devices", "Servers for each device", "One test can catch a brief slowdown.",
+        "Change DNS settings after a recommendation, which needs 4 Standard or Thorough tests on this network: 2 at peak hours and 2 off-peak, on at least 2 different days.")
+        + f"<div class=cards>{cards}</div></section>")
 
-    def bar(u: dict[str, Any]) -> str:
-        lo_, hi_, sc = u["score_ci"][0] or u["score"], u["score_ci"][1] or u["score"], u["score"]
-        b = f'<span class=base style="left:{100 * base["score"] / top:.2f}%"></span>' if base else ""
-        return (f'<div class="bar{" best" if u.get("tied_best") else ""}" role="img" aria-label="score {fmt_ms(sc)} ms, range {fmt_ms(lo_)} to {fmt_ms(hi_)}">{b}'
-                f'<span class=range style="left:{100 * lo_ / top:.2f}%;width:{max(0.6, 100 * (hi_ - lo_) / top):.2f}%"></span>'
-                f'<span class=mark style="left:{100 * sc / top:.2f}%"></span></div>')
 
-    rows = "".join(
-        f'<tr class="{"best" if u.get("tied_best") else ""}" data-proto="{u.get("protocol", "")}"><td class=n>{u["rank"]}</td>'
-        f'<td>{e(u["label"])}{" <span class=small>(Automatic DNS)</span>" if u.get("baseline") else ""}</td>'
-        f'<td class=b>{bar(u)}</td><td class=n>{fmt_ms(u["score"])} ms</td></tr>' for u in ranked)
-    filt = "".join(f'<button type=button data-p="{p}">{PROTO[p]}</button>' for p in protos)
-    ranking = (f'<section class=card><p class=eyebrow>Ranking</p><h2>Score by server</h2>'
-               '<p class=small>The score is the average lookup time in milliseconds, plus a cost for failed lookups and for answers '
-               'that send you to a more distant website server. Lower is better. The shaded bar is the 95% range, the vertical mark '
-               'is the score, and the thin line marks Automatic DNS. Servers in bold are tied with the fastest, because their 95% '
-               'ranges overlap or they are less than 3 ms or 5% slower, which is too small to notice.</p>'
-               f'<div class=filters><button type=button data-p="" class=on>All</button>{filt}</div>'
-               f'<table class=rank><thead><tr><th>#</th><th>Server</th><th>95% range</th><th>Score</th></tr></thead><tbody>{rows}</tbody></table></section>') if ranked else ""
-    # ---- details per address
+def _heat(rows: list[tuple[str, str, list[float | None]]], heads: list[tuple[str, str]], first: str, by_column: bool = False) -> str:
+    """A table whose cells are shaded from the fastest to the slowest, per row or per column."""
+    cols = list(zip(*[r[2] for r in rows], strict=True)) if by_column else []
+    body = ""
+    for name, tip, vals in rows:
+        cells = ""
+        for i, v in enumerate(vals):
+            if v is None:
+                cells += "<td class=h>-</td>"
+                continue
+            got = [x for x in (cols[i] if by_column else vals) if x is not None]
+            lo, hi = min(got), max(got)
+            f = ((v - lo) / (hi - lo)) ** 0.7 if hi > lo else 0.0
+            cells += f'<td class="h{" k" if f > 0.62 else ""}" style="--f:{0.05 + 0.8 * f:.2f}">{v:.0f}</td>'
+        body += f'<tr><td class=name{f" title={chr(34)}{e(tip)}{chr(34)}" if tip else ""}>{e(name)}</td>{cells}</tr>'
+    hs = "".join(f'<th style="text-align:center"{f" title={chr(34)}{e(t)}{chr(34)}" if t else ""}>{e(h)}</th>' for h, t in heads)
+    return (f'<div class=scroll style="--min:{180 + 62 * len(heads)}px"><table class="heat stick"><thead><tr><th>{e(first)}</th>{hs}</tr></thead>'
+            f"<tbody>{body}</tbody></table></div>")
+
+
+def _speed(s: dict[str, Any], ranked: list[dict[str, Any]], base: dict[str, Any] | None) -> str:
+    rows = [u for u in ranked if u.get("popular_p50") is not None][:12]
+    if base and base in ranked and base not in rows:
+        rows.append(base)
+    if not rows:
+        return ""
+    # the axis covers the slowest 10% of every server. The slowest 1% can be ten times longer and run to the edge
+    cmax = max(1.0, min(max(u.get("popular_p99") or u.get("popular_p90") or 0 for u in rows), 1.5 * max(u.get("popular_p90") or 0 for u in rows)))
+    lanes = ""
+    for u in rows:
+        p5, p9 = u["popular_p50"], u.get("popular_p90") or u["popular_p50"]
+        p99 = u.get("popular_p99") or p9
+        lanes += (f'<tr><td class=name>{e(u["label"])}</td><td class=b><div class=lane title="{e(u["label"])}&#10;Median {fmt_ms(p5)} ms&#10;Slowest 10% from {fmt_ms(p9)} ms&#10;Slowest 1% from {fmt_ms(p99)} ms">'
+                  f'<i class=q9 style="--l:{100 * p9 / cmax:.1f}%;--w:{100 * max(0, min(p99, cmax) - p9) / cmax:.1f}%"></i>'
+                  f'<i class=q5 style="--l:{100 * p5 / cmax:.1f}%;--w:{max(0.6, 100 * (p9 - p5) / cmax):.1f}%"></i><i class=q0 style="--l:{100 * p5 / cmax:.1f}%"></i></div></td>'
+                  f'<td class=n>{p5:.0f} / {p9:.0f} / {p99:.0f}</td></tr>')
+    lane_tile = _tile('<div class=th><h3>Consistency</h3>' + _say("Lookups of common domains. The dot is the median, the bar reaches the slowest 10%, and the line reaches the slowest 1%.",
+                                                                  "A short bar and line mean steady lookup times.", cls="small")
+                      + f'</div><table class=lanes><thead><tr><th>Server</th><th></th><th class=n>50% / 90% / 99%, ms</th></tr></thead><tbody>{lanes}</tbody></table>', "w6")
+    kinds = [("A", "IPv4 address of a common domain", lambda u: (u.get("by_qtype") or {}).get("A")),
+             ("AAAA", "IPv6 address of a common domain", lambda u: (u.get("by_qtype") or {}).get("AAAA")),
+             ("HTTPS", "Connection details of a common domain, which browsers ask for", lambda u: (u.get("by_qtype") or {}).get("HTTPS")),
+             ("Cached", "A domain this server answered seconds before", lambda u: u.get("cached_p50")),
+             ("Uncached", "A made-up domain no cache holds", lambda u: u.get("uncached_p50")),
+             ("8 at once", "Time until the last of 8 lookups sent together is answered, as when a page opens", lambda u: u.get("burst_p50")),
+             ("New conn.", "First lookup on a new encrypted connection, including the time to connect", lambda u: u.get("fresh_p50"))]
+    kinds = [k for k in kinds if any(k[2](u) is not None for u in rows)]
+    kind_tile = _tile('<div class=th><h3>Lookup time by kind</h3>' + _say("Medians in milliseconds. Stronger color means slower than the other servers in that column.", cls="small")
+                      + "</div>" + _heat([(u["label"], "", [k[2](u) for k in kinds]) for u in rows], [(k[0], k[1]) for k in kinds], "Server", by_column=True), "w6")
+    # ---- by protocol, and websites
+    bestper = [(p, next(u for u in ranked if u.get("protocol") == p)) for p in PROTO if any(u.get("protocol") == p for u in ranked)]
+    pmax = max([u["score"] for _, u in bestper] + [1.0])
+    prot = "".join(f'<div><span><b>{PROTO_LONG[p]}</b>, {e(u["label"])}</span><span class=num>{fmt_ms(u["score"])} ms</span><div class=track><i class=a style="--w:{100 * u["score"] / pmax:.1f}%"></i></div></div>'
+                   for p, u in bestper)
+    sites = list(dict.fromkeys(h["site"] for h in s.get("https", [])))
+    scols = ranked[:10] + ([base] if base and base not in ranked[:10] else [])
+    at = {(h["site"], h["uid"]): h["ms"] for h in s.get("https", [])}
+    prot_tile = _tile('<div class=th><h3>Fastest server for each protocol</h3>' + _say(
+        "Devices support different protocols. A router may support only unencrypted DNS, and a phone only DoT or DoH.",
+        "Encrypted DNS takes longer because it has to open connections, and it hides lookups from the internet provider.", cls="small")
+        + f'</div><div class="vs wide">{prot}</div>')
+    site_tile = _tile("<div class=th><h3>Website response at each server's answer</h3>" + _say(
+        "Milliseconds until the first byte over HTTPS from the address each server returned. Column titles are ranks.", cls="small") + "</div>"
+        + _heat([(site, "", [at.get((site, u["uid"])) for u in scols]) for site in sites],
+                [("Auto" if u.get("baseline") else f"#{u['rank']}", u["label"]) for u in scols], "Website")) if sites and scols else ""
+    return ('<section id=speed style="--c:var(--s3)">' + _head("Speed", "Lookup times by server",
+            f"The {min(12, len(rows))} fastest servers" + (" and Automatic DNS." if base else "."))
+            + f"<div class=grid>{lane_tile}{kind_tile}{prot_tile}{site_tile}</div></section>")
+
+
+def _time(s: dict[str, Any], ranked: list[dict[str, Any]], base: dict[str, Any] | None) -> str:
+    t0 = s.get("started") or 0
+    picks = ranked[:3] + ([base] if base and base not in ranked[:3] else [])
+    series = [{"name": "Automatic DNS" if u.get("baseline") else u["label"], "color": SERIES[i],
+               "points": [[p[0] - t0, p[1]] for p in u.get("timeline") or []]} for i, u in enumerate(picks)]
+    series = [x for x in series if len(x["points"]) > 1]
+    if not series:
+        return ""
+    bands = [[b[0] - t0, b[1] - t0] for b in (s.get("spike_windows") or []) + (s.get("loss_windows") or []) + (s.get("disturbed") or [])]
+    ping = s.get("ping_series") or []
+    ping_fig = line_svg([{"name": "Slowest router ping", "color": "var(--s7)", "points": [[p[0] - t0, p[2]] for p in ping]}], bands,
+                        "Router ping during the test", height=110) if len(ping) > 1 else ""
+    return ('<section id=time style="--c:var(--s7)">' + _head(
+        "Over time", "Lookup times during the test", f"Median lookup time in each {s.get('bucket_s', 10)} seconds, in milliseconds.",
+        "Shaded moments were set aside for every server alike.") + _tile(
+        line_svg(series, bands, "Median lookup time of the fastest servers during the test") + ping_fig + _say(s.get("excluded_note") or "", cls="small")) + "</section>")
+
+
+def _domains(s: dict[str, Any], ranked: list[dict[str, Any]], base: dict[str, Any] | None) -> str:
+    cols = [u for u in ranked if not u.get("baseline")][:8] + ([base] if base else [])
+    got = [r for r in s.get("per_name", []) if any(r["ms"].get(c["uid"]) is not None for c in cols)]
+    if not got or len(cols) < 2:
+        return ""
+    # the domains that differ most between these servers first: they are where the choice of server matters
+
+    def spread(r: dict[str, Any]) -> float:
+        v = [r["ms"][c["uid"]] for c in cols if r["ms"].get(c["uid"]) is not None]
+        return max(v) - min(v)
+
+    got.sort(key=lambda r: -spread(r))
+    heads = [("Auto" if c.get("baseline") else f"#{c['rank']}", c["label"]) for c in cols]
+    rows = [(r["q"], f"List: {r['set']}" if r.get("set") else "", [r["ms"].get(c["uid"]) for c in cols]) for r in got]
+    rest = (f"<details><summary>The other {count(len(rows) - DOMAINS_SHOWN, 'domain')}</summary><div class=pad>{_heat(rows[DOMAINS_SHOWN:], heads, 'Domain')}</div></details>"
+            if len(rows) > DOMAINS_SHOWN else "")
+    return ('<section id=domains style="--c:var(--cy)">' + _head(
+        "By domain", "Lookup time by domain", f"{count(len(rows), 'domain')}, in milliseconds. The domains with the largest difference between servers come first.",
+        "Stronger color means slower than the fastest server for that domain.",
+        "A single value a little above 1000 ms is usually one lost packet, because a lookup is sent again after 1 second.")
+        + _tile(_heat(rows[:DOMAINS_SHOWN], heads, "Domain") + rest) + "</section>")
+
+
+def _servers(s: dict[str, Any], units: list[dict[str, Any]]) -> str:
     answers = {a["uid"]: a for a in s.get("answers", [])}
     sites: dict[str, list[dict[str, Any]]] = {}
     for h in s.get("https", []):
         sites.setdefault(h["uid"], []).append(h)
-    det = ""
-    for u in ranked + [u for u in units if not u.get("rank")]:
-        a = answers.get(u["uid"])
-        kinds = ", ".join(f"{n} {k}" for k, n in (u.get("failure_kinds") or {}).items())
-        # the three parts add up to the score (tests from before "expected" was saved used the typical lookup)
-        avg = u.get("expected") if u.get("expected") is not None else u.get("everyday")
-        items = [("Score", f'{_ms(u.get("score"))} (95% range {_ms(u["score_ci"][0])} to {_ms(u["score_ci"][1])})' if u.get("score") is not None else (u.get("why_not") or "Not ranked")),
-                 ("Average lookup", _ms(avg)), ("Failed lookup cost", _ms(u.get("fail_cost"))),
-                 ("Distant answer cost", _ms(u.get("answer_cost") if u.get("answer_cost") is not None else u.get("answer_excess"))),
-                 ("Common domains: median, slowest 10%, slowest 1%", f'{_ms(u.get("popular_p50"))}, {_ms(u.get("popular_p90"))}, {_ms(u.get("popular_p99"))}'),
-                 ("Cached lookups", _ms(u.get("cached_p50"))), ("Uncached domains", _ms(u.get("uncached_p50"))),
-                 ("First lookup on a new connection", _ms(u.get("fresh_p50"))),
-                 ("Answered correctly", fmt_pct(u.get("success"), 1) if u.get("success") is not None else "Not measured"),
-                 ("Failed", f'{u.get("failures", 0)} of {u.get("sent", 0)}' + (f": {kinds}" if kinds else "")),
-                 ("Blocked by filtering", f'{u.get("filtered", 0)} lookups'),
-                 ("Excluded during router delays", f'{u.get("spike_set_aside", 0)} lookups'),
-                 ("Distant answers", f'{a["far"]} of {a["names"]} domains pointed to a more distant server than the nearest one found' if a else "Not checked"),
-                 ("Website response over HTTPS", ", ".join(f'{h["site"]} {h["ms"]:.0f} ms' for h in sites.get(u["uid"], [])) or "Not timed"),
-                 ("Shared cache correction", f'+{u["sibling_adjust_ms"]:.1f} ms added to lookups that another of its servers had already asked' if u.get("sibling_adjust_ms") else "None needed")]
-        det += (f'<details><summary>{e(u["label"])} <span class=small>{_ms(u.get("score")) if u.get("score") is not None else "Not ranked"}</span></summary>'
-                '<dl>' + "".join(f"<dt>{e(k)}</dt><dd>{e(v)}</dd>" for k, v in items) + "</dl></details>")
-    details = ('<section class=card><p class=eyebrow>Details</p><h2>Score parts by server</h2>'
-               '<p class=small>The score is the sum of the average lookup time, the failed lookup cost and the distant answer cost. '
-               'Times are medians unless they say otherwise.</p>' + det + '</section>') if det else ""
-    # ---- over time
-    picks = ranked[:3] + ([base] if base and base not in ranked[:3] else [])
-    series = [{"name": "Automatic DNS" if u.get("baseline") else u["label"], "color": SERIES[i],
-               "points": [[p[0] - t0, p[1]] for p in u.get("timeline") or []]} for i, u in enumerate(picks)]
-    bands = [[b[0] - t0, b[1] - t0] for b in (s.get("spike_windows") or [])] + [[d[0] - t0, d[1] - t0] for d in (s.get("disturbed") or [])]
-    timeline = ""
-    if series and len(series[0]["points"]) > 1:
-        ping = s.get("ping_series") or []
-        ping_svg = line_svg([{"name": "Router ping, slowest in each slice", "color": "var(--tx2)", "points": [[p[0] - t0, p[2]] for p in ping]}],
-                            bands, height=100) if len(ping) > 1 else ""
-        note = s.get("excluded_note") or ""
-        timeline = (f'<section class=card><p class=eyebrow>Over time</p><h2>Lookup times during the test</h2>'
-                    f'<p class=small>Median lookup time in each {s.get("bucket_s", 10)}-second interval. Shaded intervals were excluded for every server alike.</p>'
-                    f'{line_svg(series, bands)}' + (f'<h3>Router ping</h3>{ping_svg}' if ping_svg else "") + f'<p class=small>{e(note)}</p></section>')
-    # ---- consistency
-    crow = [u for u in ranked if u.get("popular_p50") is not None][:10]
-    cmax = max([(u.get("popular_p99") or u.get("popular_p90") or 0) for u in crow] + [1.0])
-    cons = "".join(
-        f'<tr><td>{e(u["label"])}</td><td class=b><div class=lane title="Median {fmt_ms(u["popular_p50"])} ms. Slowest 10% from {fmt_ms(u.get("popular_p90"))} ms, slowest 1% from {fmt_ms(u.get("popular_p99"))} ms.">'
-        f'<span class=tail style="left:{100 * (u.get("popular_p90") or 0) / cmax:.1f}%;width:{100 * max(0, (u.get("popular_p99") or u.get("popular_p90") or 0) - (u.get("popular_p90") or 0)) / cmax:.1f}%"></span>'
-        f'<span class=box style="left:{100 * u["popular_p50"] / cmax:.1f}%;width:{max(0.6, 100 * ((u.get("popular_p90") or u["popular_p50"]) - u["popular_p50"]) / cmax):.1f}%"></span>'
-        f'<span class=dot style="left:{100 * u["popular_p50"] / cmax:.1f}%"></span></div></td>'
-        f'<td class=n>{u["popular_p50"]:.0f} / {(u.get("popular_p90") or 0):.0f} / {(u.get("popular_p99") or 0):.0f} ms</td></tr>' for u in crow)
-    consistency = (f'<section class=card><p class=eyebrow>Variation</p><h2>Consistency</h2>'
-                   '<p class=small>Each row shows lookups of common domains on one server. The dot is the median lookup time, the bar '
-                   'reaches the slowest 10%, and the thin line reaches the slowest 1%. A shorter bar and line mean more consistent lookup times.</p>'
-                   f'<table>{cons}</table></section>') if crow else ""
-    # ---- by protocol and websites
-    bestper: list[tuple[str, dict[str, Any]]] = []
-    for p in PROTO:
-        top_p = next((u for u in ranked if u.get("protocol") == p), None)
-        if top_p:
-            bestper.append((p, top_p))
-    pmax = max([u["score"] for _, u in bestper] + [1.0])
-    prot = "".join(f'<tr><td><b>{PROTO_LONG[p]}</b><br><span class=small>{e(u["label"])}</span></td>'
-                   f'<td class=b><div class=track><span class="{"acc" if u.get("tied_best") else ""}" style="width:{100 * u["score"] / pmax:.1f}%"></span></div></td>'
-                   f'<td class=n>{fmt_ms(u["score"])} ms</td></tr>' for p, u in bestper)
-    site_names = list(dict.fromkeys(h["site"] for h in s.get("https", [])))
-    scols = ranked[:4]
-    st = ""
-    if site_names and scols:
-        st = ("<h3>Website response at each server's answer</h3><p class=small>Time to the first byte over HTTPS, in milliseconds, "
-              "from the website address each server returned. Column numbers are ranks.</p>"
-              "<table><thead><tr><th>Website</th>" + "".join(f'<th class=n title="{e(u["label"])}">#{u["rank"]}</th>' for u in scols) + "</tr></thead><tbody>"
-              + "".join("<tr><td>" + e(site) + "</td>" + "".join(
-                  f'<td class=n>{next((f"{h["ms"]:.0f}" for h in s.get("https", []) if h["site"] == site and h["uid"] == u["uid"]), "-")}</td>' for u in scols)
-                  + "</tr>" for site in site_names) + "</tbody></table>")
-    protocols = (f'<section class=card><p class=eyebrow>By protocol</p><h2>Fastest server for each protocol</h2>'
-                 '<p class=small>Devices support different protocols. A router may support only unencrypted DNS, and a phone only '
-                 'DNS over TLS or DNS over HTTPS. Encrypted protocols usually take a few more milliseconds, in return for privacy '
-                 'from your internet provider.</p>'
-                 f'<table>{prot}</table>{st}</section>') if bestper else ""
-    # ---- name by name
-    hcols = [u for u in ranked if not u.get("baseline")][:5] + ([base] if base else [])
-    hrows = [r for r in s.get("per_name", []) if any(r["ms"].get(c["uid"]) is not None for c in hcols)]
-    heat = ""
-    if hrows and len(hcols) > 1:
-        body = ""
-        for r in hrows[:60]:
-            vals = [r["ms"].get(c["uid"]) for c in hcols]
-            got = [v for v in vals if v is not None]
-            lo2, hi2 = min(got), max(got)
-            cells = ""
-            for c, v in zip(hcols, vals, strict=True):
-                if v is None:
-                    cells += '<td class=hm title="Not asked"></td>'
-                    continue
-                f = (v - lo2) / (hi2 - lo2) if hi2 > lo2 else 0
-                cells += (f'<td class=hm style="--f:{0.08 + 0.72 * f:.2f}" title="{e(r["q"])}, {e(c["label"])}: {v:.1f} ms">'
-                          f'<span class="{"hi" if f > 0.55 else ""}">{v:.0f}</span></td>')
-            body += f"<tr><td>{e(r['q'])}</td>{cells}</tr>"
-        heads = "".join(f'<th class=n title="{e(c["label"])}">{"Auto" if c.get("baseline") else "#" + str(c["rank"])}</th>' for c in hcols)
-        heat = (f'<section class=card><p class=eyebrow>By domain</p><h2>Lookup time by domain</h2>'
-                '<p class=small>Each cell is the median lookup time of one domain on one server, in milliseconds. Stronger color '
-                'means slower than the fastest of these servers for that domain. A domain that is slow on only one server points to a problem '
-                'with that server. '
-                'Columns are the 5 fastest servers by rank and Automatic DNS (Auto).</p>'
-                f'<table class=heat><thead><tr><th>Domain</th>{heads}</tr></thead><tbody>{body}</tbody></table>'
-                f'<p class=small>{count(len(hrows), "domain")} in this test{", the first 60 shown" if len(hrows) > 60 else ""}.</p></section>')
-    # ---- table of every address
-    tcols = [("rank", "#"), ("label", "Server"), ("protocol", "Protocol"), ("score", "Score"), ("popular_p50", "Common"),
-             ("uncached_p50", "Uncached"), ("success", "Correct"), ("failures", "Failed")]
+    rows = [u for u in units if u.get("rank")] + [u for u in units if not u.get("rank")]
+    cols: list[tuple[str, str, str]] = [
+        ("rank", "#", ""), ("label", "Server", ""), ("score", "Score", "ms"), ("popular_p50", "Common", "Median, ms"), ("popular_p90", "Slow 10%", "Common domains, ms"),
+        ("popular_p99", "Slow 1%", "Common domains, ms"), ("cached_p50", "Cached", "Median, ms"), ("uncached_p50", "Uncached", "Median, ms"),
+        ("burst_p50", "8 at once", "Median time until the last answer, ms"), ("fresh_p50", "New conn.", "Median, ms"), ("answer_excess", "Distance", "Mean extra time to connect to its answers, ms"),
+        ("success", "Correct", "Share of judged lookups"), ("resent", "Resent", "UDP lookups that needed a second send"), ("failures", "Failed", "Lookups"), ("filtered", "Blocked", "Lookups blocked by filtering"), ("sent", "Sent", "Lookups")]
+    cols = [c for c in cols if c[0] in ("rank", "label") or any(u.get(c[0]) is not None for u in rows)]
 
     def cell(u: dict[str, Any], k: str) -> str:
         v = u.get(k)
-        if v is None:
-            return ""
-        if k == "success":
-            return f"{100 * v:.1f}%"
-        if k == "protocol":
-            return PROTO.get(v, v)
-        if isinstance(v, float):
-            return f"{v:.1f}"
-        return str(v)
+        text = "" if v is None else f"{100 * v:.1f}%" if k == "success" else fmt_ms(v) if isinstance(v, float) else str(v)
+        return f'<td class="{"name" if k == "label" else "n"}" data-v="{"" if v is None else e(str(v))}">{e(text)}</td>'
 
-    trows = "".join("<tr>" + "".join(
-        f'<td class="{"" if k == "label" else "n"}" data-v="{"" if u.get(k) is None else e(str(u.get(k)))}">{e(cell(u, k))}</td>' for k, _ in tcols)
-        + "</tr>" for u in sorted(units, key=lambda u: (u.get("rank") is None, u.get("rank") or 0)))
-    table = ('<section class=card><p class=eyebrow>All numbers</p><h2>All servers</h2>'
-             '<p class=small>Times in milliseconds. Common and Uncached are median lookup times. Select a column title to sort. '
-             'The test folder also has results.csv with more columns.</p>'
-             '<table class=sortable><thead><tr>' + "".join(f'<th data-k="{k}" tabindex=0>{t}</th>' for k, t in tcols)
-             + f'</tr></thead><tbody>{trows}</tbody></table></section>')
-    # ---- notes
-    notes = ""
+    table = ('<div class=scroll style="--min:1080px"><table class="sort"><thead><tr>' + "".join(
+        f'<th data-k="{k}" class="{"" if k == "label" else "n"}"{f" title={chr(34)}{e(t)}{chr(34)}" if t else ""}>{e(n)}</th>' for k, n, t in cols)
+        + "</tr></thead><tbody>" + "".join("<tr>" + "".join(cell(u, k) for k, _, _ in cols) + "</tr>" for u in rows) + "</tbody></table></div>")
+    det = ""
+    for u in rows:
+        a = answers.get(u["uid"])
+        kinds = ", ".join(f"{n} {k}" for k, n in (u.get("failure_kinds") or {}).items())
+        ps = [p for p in _parts(u) if p[2] > 0.05] if u.get("score") is not None else []
+        bar = ("<div class=parts>" + "".join(f'<i style="--k:{c};--v:{v:.2f}" title="{e(n)}: {fmt_ms(v)} ms"></i>' for _, n, v, c in ps) + "</div><div class=leg>"
+               + "".join(f'<span><i style="--k:{c}"></i>{e(n)} {fmt_ms(v)} ms</span>' for _, n, v, c in ps) + "</div>") if ps else ""
+        ci = u.get("score_ci") or [None, None]
+        enc = u.get("protocol") not in ("udp", "tcp")
+        items = [("Score", f"{_ms(u.get('score'))} (95% range {fmt_ms(ci[0])} to {fmt_ms(ci[1])})" if u.get("score") is not None and ci[0] is not None else _ms(u.get("score"))),
+                 ("Operator", str(u.get("operator") or "")), ("Hostname", str(u.get("host") or "")), ("Filtering", {"none": "None", "security": "Security", "family": "Family", "ads": "Ads"}.get(str(u.get("filtering")), "")),
+                 ("Typical lookup", _ms(u.get("everyday"))), ("Common domains", f"{_ms(u.get('popular_p50'))}, slowest 10% {_ms(u.get('popular_p90'))}, slowest 1% {_ms(u.get('popular_p99'))}"),
+                 ("Cached lookups", _ms(u.get("cached_p50"))), ("Uncached domains", _ms(u.get("uncached_p50")) + (f", slowest 10% {_ms(u.get('uncached_p90'))}" if u.get("uncached_p90") is not None else "")),
+                 ("8 lookups at once", f"{_ms(u.get('burst_p50'))}, slowest 10% {_ms(u.get('burst_p90'))} ({count(u.get('n_bursts') or 0, 'burst')})" if u.get("burst_p50") is not None else ""),
+                 ("First lookup on a new connection", _ms(u.get("fresh_p50")) if enc else ""),
+                 ("Reconnections", f"{u.get('reconnects', 0)} of {u.get('reconnect_base', 0)} lookups" if enc else ""),
+                 ("Resent lookups", f"{u.get('resent', 0)} needed a second send" if u.get("protocol") == "udp" else ""),
+                 ("Answered correctly", fmt_pct(u.get("success"), 1) + (f" (95% range from {fmt_pct(u.get('success_lo'), 1)})" if u.get("success_lo") is not None else "") if u.get("success") is not None else "Not measured"),
+                 ("Failed", f"{u.get('failures', 0)} of {u.get('sent', 0)}" + (f": {kinds}" if kinds else "")), ("Blocked by filtering", count(u.get("filtered") or 0, "lookup")),
+                 ("Set aside", count(u.get("spike_set_aside") or 0, "lookup") + " during router delays or packet loss"),
+                 ("Distant answers", f"{a['far']} of {count(a['names'], 'domain')} pointed to a farther server than the nearest one found" if a else "Not checked"),
+                 ("Farthest answers", ", ".join(f"{w['q']} +{w['extra_ms']:.0f} ms" + (f" ({w['as_name']})" if w.get("as_name") else "") for w in a["worst"]) if a and a.get("worst") else ""),
+                 ("Networks of its answers", ", ".join(f"{n} ({c})" for n, c in u.get("as_top") or [])),
+                 ("Websites over HTTPS", ", ".join(f"{h['site']} {h['ms']:.0f} ms" for h in sites.get(u["uid"], []))),
+                 ("Shared cache correction", f"+{u['sibling_adjust_ms']:.1f} ms on domains another of its servers had already looked up" if u.get("sibling_adjust_ms") else "")]
+        side = _ms(u.get("score")) if u.get("rank") else "Not ranked"
+        why = f'<p class=warn>{e(u.get("why_not") or u.get("disabled") or "")}</p>' if not u.get("rank") and (u.get("why_not") or u.get("disabled")) else ""
+        det += f'<details><summary>{e(u["label"])}<span class=n>{side}</span></summary><div class=pad>{why}{bar}{_facts(items)}</div></details>'
+    return ('<section id=servers style="--c:var(--accv)">' + _head("All servers", "Every number by server", "Select a column title to sort.", "The test folder also has results.csv and the raw records.")
+            + '<div class=grid>' + _tile(table) + _tile(f"<div class=th><h3>Details by server</h3></div><div>{det}</div>") + "</div></section>")
+
+
+def _notes(s: dict[str, Any], units: list[dict[str, Any]]) -> str:
+    t0 = s.get("started") or 0
     bad = [u for u in units if not u.get("rank")]
-    unranked = ""
+    sc, test, dom, loc = s.get("scoring") or {}, s.get("test") or {}, s.get("domain_counts") or {}, s.get("local") or {}
+    ch = s.get("choices") or {}
+    tiles = []
     if bad:
-        floor = (s.get("scoring") or {}).get("reliability_floor") or 0.98
-        unranked = ('<section class=card><p class=eyebrow>Reliability</p>'
-                    f'<h2>Not ranked ({len(bad)})</h2><p class=small>A server is ranked only when it answered at least '
-                    f'{100 * floor:g}% of lookups correctly, had enough lookups to judge, was not stopped during the test, and did not rewrite answers for domains '
-                    'that do not exist.</p><ul class=small>' + "".join(
-                        f"<li>{e(u['label'])}: {e(u.get('why_not') or u.get('disabled') or ('Shown for reference only.' if u.get('eligible') else 'Too few correct answers to rank.'))}</li>"
-                        for u in bad) + "</ul></section>")
-    if s.get("dead_names"):
-        notes += ("<h3>Domains with no answer</h3><p class=small>" + e(", ".join(d["q"] for d in s["dead_names"]))
-                  + ". No server returned an address for these domains, so they were excluded from every score.</p>")
+        floor = sc.get("reliability_floor") or 0.98
+        tiles.append(_tile(f'<div class=th><h3>Not ranked ({len(bad)})</h3>' + _say(
+            f"A server is ranked when it answered at least {100 * floor:g}% of its lookups correctly, had enough lookups to judge, was not stopped during the test, and reported missing domains as missing.", cls="small")
+            + "</div><ul>" + "".join(f"<li><b>{e(u['label'])}.</b> {e(u.get('why_not') or u.get('disabled') or ('Shown for reference only.' if u.get('eligible') else 'Too few correct answers to rank.'))}</li>" for u in bad) + "</ul>"))
+    w = s.get("weights") or [sc.get("popular_weight"), sc.get("uncached_weight")]
+    method = [("Test", f"{s.get('profile_title') or s.get('profile') or ''} ({s.get('run_id', '')})"), ("Lookups sent", f"{test['queries']:,}" if test.get("queries") else ""),
+              ("Speed", f"{test['total_qps']:g} lookups per second in total, {test['per_unit_qps']:g} per server" if test.get("total_qps") and test.get("per_unit_qps") else ""),
+              ("Protocols", ", ".join(PROTO.get(p, p) for p in ch.get("protocols") or [])), ("Addresses", {"ipv4": "IPv4", "ipv6": "IPv6", "both": "IPv4 and IPv6"}.get(str(ch.get("family")), "")),
+              ("Domain lists", ", ".join(test.get("domain_sets") or [])), ("Common domains", f"{dom.get('tested', 0)} looked up, {dom.get('dead', 0)} not usable, {dom.get('unstable', 0)} unreliable" if dom else ""),
+              ("Lookup time in the score", f"{100 * w[0]:.0f}% common domains, {100 * w[1]:.0f}% uncached" if w and w[0] is not None and w[1] is not None else ""),
+              ("Cost of a failed lookup", f"{sc['failure_cost_ms']:g} ms" if sc.get("failure_cost_ms") else ""), ("Weight of answer distance", f"{sc['answer_weight']:g}" if sc.get("answer_weight") else ""),
+              ("Lookups on new connections", f"{100 * sc['connection_share']:.0f}% for encrypted DNS" if sc.get("connection_share") is not None else ""),
+              ("Smallest noticeable difference", f"{sc['notice_ms']:g} ms or 5%" if sc.get("notice_ms") is not None else ""),
+              ("Router ping", f"{fmt_ms(loc.get('ping_usual_ms'))} ms usual, {fmt_ms(loc.get('ping_p90_ms'))} ms slowest 10%, {loc.get('ping_lost') or 0} lost" if loc.get("ping_samples") else ""),
+              ("Other traffic", f"{loc['traffic_peak_in_mbps']:.1f} Mbps down and {loc.get('traffic_peak_out_mbps') or 0:.1f} Mbps up at most" if loc.get("traffic_peak_in_mbps") is not None else ""),
+              ("Judged by", f"Resolvent {s.get('analyzed_by', '')}"), ("Measured by", f"Resolvent {test['version']}" if test.get("version") else "")]
+    tiles.append(_tile(f"<div class=th><h3>How this test was measured</h3></div>{_facts(method)}"))
+    if s.get("excluded_note"):
+        tiles.append(_tile(f"<div class=th><h3>Moments set aside</h3></div>{_say(s['excluded_note'])}", "w6"))
     cache = [c for c in s.get("operator_cache") or [] if c.get("effect_ms") is not None]
     if cache:
-        notes += "<h3>Shared caches</h3>"
-    for c in cache:
-        notes += f'<p class=small>{e(report.cache_note(c))}</p>'
-    if s.get("excluded_note"):
-        notes += f'<h3>Excluded time</h3><p class=small>{e(s["excluded_note"])}</p>'
+        tiles.append(_tile("<div class=th><h3>Shared caches</h3></div><ul>" + "".join(f"<li>{e(report.cache_note(c))}</li>" for c in cache) + "</ul>", "w6"))
+    if s.get("dead_names"):
+        tiles.append(_tile("<div class=th><h3>Domains with no answer</h3></div>" + _say("No server returned an address for these domains, so they are in no score.")
+                           + '<div class=tags>' + "".join(_tag(d["q"], "p") for d in s["dead_names"]) + "</div>", "w6"))
+    if s.get("skipped"):
+        tiles.append(_tile("<div class=th><h3>Not tested</h3></div><ul>" + "".join(f"<li><b>{e(x.get('name', ''))} ({PROTO.get(x.get('protocol', ''), '')}).</b> {e(x.get('reason', ''))}</li>" for x in s["skipped"]) + "</ul>", "w6"))
     if s.get("events"):
-        notes += "<h3>Events during the test</h3><ul class=small>" + "".join(
-            f'<li>{max(0, round(((ev.get("t") or t0) - t0) / 60)) if t0 else ""} min: {e(ev.get("what", ""))}{". " + e(ev["detail"]) if ev.get("detail") else ""}</li>'
-            for ev in s["events"][:30]) + "</ul>"
-    notes_html = unranked + (f'<section class=card><p class=eyebrow>Notes</p><h2>Notes on this result</h2>{notes}</section>' if notes else "")
-    footer = f"Made with Resolvent {e(str(s.get('analyzed_by', '')))} by Vince Retutal."
-    return PAGE.format(title=e(f"{net}, {when} - Resolvent"), body=head + hero + devices + ranking + details + timeline
-                       + consistency + protocols + heat + table + notes_html, footer=footer,
-                       data=json.dumps({"run_id": s.get("run_id")}))
+        tiles.append(_tile(f"<details><summary>Events during the test ({len(s['events'])})</summary><div class=pad><ul class=small>" + "".join(
+            f'<li>{max(0, round(((ev.get("t") or t0) - t0) / 60)) if t0 else 0} min. {e(ev.get("what", ""))}{". " + e(ev["detail"]) if ev.get("detail") else ""}</li>' for ev in s["events"]) + "</ul></div></details>"))
+    return ('<section id=notes style="--c:var(--s4)">' + _head("Notes", "Notes on this result") + f'<div class=grid>{"".join(tiles)}</div></section>')
 
 
-CSS = """
-:root { color-scheme: light dark; --bg:#edf2f9; --card:#ffffff; --tx:#0d1626; --tx2:#3a4860; --tx3:#566479; --acc:#0a66d1;
-        --accbg:rgba(10,102,209,.10); --track:rgba(16,36,72,.08); --stroke:rgba(16,36,72,.12); --warn:#9a5b00; --warnbg:rgba(245,170,40,.17);
-        --grn:#0f7a45; --grnbg:rgba(30,170,105,.13); --hm:10,102,209;
-        --s1:#257de0; --s2:#f47230; --s3:#00b894; --s7:#6a4ce2; }
-@media (prefers-color-scheme: dark) { :root { --bg:#0b1220; --card:#16223a; --tx:#e9eff9; --tx2:#b4c1d7; --tx3:#8d9cb5; --acc:#4aa3ff;
-        --accbg:rgba(74,163,255,.14); --track:rgba(150,185,255,.10); --stroke:rgba(150,185,255,.16); --warn:#f6bd54; --warnbg:rgba(246,189,84,.14);
-        --grn:#45d99b; --grnbg:rgba(69,217,155,.12); --hm:74,163,255;
-        --s1:#338ced; --s2:#e76624; --s3:#00a888; --s7:#9887ef; } }
-body { margin:0; background:var(--bg); color:var(--tx); font:15px/1.5 "Segoe UI Variable","Segoe UI",system-ui,sans-serif; }
-main { max-width:1000px; margin:0 auto; padding:24px 16px; }
-.card { background:var(--card); border:1px solid var(--stroke); border-radius:8px; padding:16px 20px; margin:0 0 16px; position:relative; overflow:hidden; }
-h1 { font-size:24px; margin:0 0 4px; } h2 { font-size:18px; margin:0 0 8px; } h2.big { font-size:24px; } h3 { font-size:15px; margin:14px 0 4px; }
-.eyebrow { text-transform:uppercase; letter-spacing:.06em; font-size:11px; font-weight:600; color:var(--tx3); margin:0 0 4px; }
-.small { font-size:13px; color:var(--tx2); margin:2px 0; } .warn { color:var(--warn); }
-.hero { min-height:240px; } .hero .radar { position:absolute; right:12px; top:50%; width:260px; height:260px; transform:translateY(-50%); }
-.herobody { margin-right:290px; position:relative; }
-.hbar { margin:6px 0; } .hl { display:flex; justify-content:space-between; font-size:13px; color:var(--tx2); }
-.hl b { color:var(--tx); } .track { height:8px; border-radius:4px; background:var(--track); position:relative; }
-.track span { position:absolute; left:0; top:0; bottom:0; border-radius:4px; background:var(--tx3); } .track span.good { background:var(--grn); }
-.track span.acc { background:var(--acc); }
-.delta { font-weight:600; font-size:15px; margin:8px 0; } .delta.good { color:var(--grn); } .delta.warn { color:var(--warn); }
-.segs { display:flex; gap:4px; max-width:260px; } .segs i { flex:1; height:8px; border-radius:4px; border:1px solid var(--stroke); }
-.segs i.on { background:var(--grn); border-color:var(--grn); }
-.tags { display:flex; flex-wrap:wrap; gap:6px; } .tag { font-size:12px; font-weight:600; padding:3px 8px; border-radius:4px; background:var(--track); color:var(--tx2); }
-.tag.warn { background:var(--warnbg); color:var(--warn); }
-table { width:100%; border-collapse:collapse; font-size:13px; } th { text-align:left; color:var(--tx2); font-weight:600; }
-td, th { padding:4px 6px; vertical-align:middle; } td.n, th.n { text-align:right; white-space:nowrap; } td.b { width:34%; }
-tr.best td { font-weight:600; }
-.bar { position:relative; height:14px; }
-.bar::before { content:""; position:absolute; left:0; right:0; top:6px; height:2px; background:var(--track); }
-.bar .range { position:absolute; top:3px; height:8px; border-radius:4px; background:var(--track); }
-.bar.best .range { background:var(--accbg); outline:1px solid var(--acc); }
-.bar .mark { position:absolute; top:0; width:3px; height:14px; margin-left:-1px; border-radius:1px; background:var(--tx2); }
-.bar.best .mark { background:var(--acc); } .bar .base { position:absolute; top:0; width:1px; height:14px; background:var(--tx3); opacity:.6; }
-.filters { display:flex; flex-wrap:wrap; gap:4px; margin:6px 0; }
-.filters button { font:inherit; font-size:13px; font-weight:600; padding:4px 12px; border-radius:6px; border:1px solid var(--stroke); background:none; color:var(--tx); cursor:pointer; }
-.filters button.on { background:var(--accbg); border-color:var(--acc); color:var(--acc); }
-details { border-top:1px solid var(--stroke); padding:6px 0; } summary { cursor:pointer; font-size:13px; font-weight:600; }
-dl { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:6px 16px; margin:8px 0; }
-dt { font-size:11px; color:var(--tx3); } dd { margin:0 0 4px; font-size:13px; }
-.legend { display:flex; flex-wrap:wrap; gap:14px; font-size:12px; color:var(--tx2); margin:4px 0; }
-.legend i { display:inline-block; width:14px; height:3px; border-radius:2px; margin-right:6px; vertical-align:middle; }
-svg.chart { width:100%; height:auto; } svg.chart .grid { stroke:var(--stroke); } svg.chart .axis { font-size:10px; fill:var(--tx3); }
-svg.chart .band { fill:var(--warn); fill-opacity:.16; }
-.lane { position:relative; height:16px; } .lane::before { content:""; position:absolute; left:0; right:0; top:7px; height:2px; background:var(--track); }
-.lane .tail { position:absolute; top:7px; height:1px; background:var(--tx3); } .lane .box { position:absolute; top:4px; height:8px; border-radius:4px; background:var(--accbg); outline:1px solid var(--acc); }
-.lane .dot { position:absolute; top:3px; width:10px; height:10px; margin-left:-5px; border-radius:5px; background:var(--acc); }
-table.heat td.hm { text-align:center; font-size:11px; background:rgba(var(--hm),var(--f,0)); border:2px solid var(--card); border-radius:4px; }
-table.heat td.hm span.hi { color:#fff; }
-table.sortable th { cursor:pointer; user-select:none; } table.sortable tbody tr:nth-child(odd) { background:var(--track); }
-.device { margin:12px 0 0; }
-footer { color:var(--tx2); font-size:12px; text-align:center; margin:24px 0 8px; }
-@media (max-width: 680px) { .herobody { margin-right:0; } .hero .radar { opacity:.35; top:0; transform:none; right:-60px; }
-  td.b { width:26%; } main { padding:12px 8px; } }
-@media print { body { background:#fff; } .card { break-inside:auto; border-color:#ccc; } tr, .device, li, details { break-inside:avoid; }
-  h2, h3 { break-after:avoid; } thead { display:table-header-group; } .filters { display:none; }
-  .bar, .bar span, .track span, .segs i, td.hm, .lane span, svg { -webkit-print-color-adjust:exact; print-color-adjust:exact; } }
-"""
+# ---------------------------------------------------------------- the page
 
-JS = """
-(function () {
-  document.querySelectorAll('.filters').forEach(function (bar) {
-    var table = bar.nextElementSibling;
-    bar.addEventListener('click', function (ev) {
-      var b = ev.target.closest('button'); if (!b) return;
-      bar.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
-      table.querySelectorAll('tbody tr').forEach(function (r) { r.hidden = b.dataset.p && r.dataset.proto !== b.dataset.p; });
-    });
-  });
-  document.querySelectorAll('table.sortable').forEach(function (t) {
-    var asc = {};
-    t.querySelectorAll('th').forEach(function (th, i) {
-      function sort() {
-        var k = th.dataset.k; asc[k] = !asc[k];
-        var rows = Array.prototype.slice.call(t.tBodies[0].rows);
-        rows.sort(function (a, b) {
-          var x = a.cells[i].dataset.v, y = b.cells[i].dataset.v;
-          if (x === '' && y === '') return 0; if (x === '') return 1; if (y === '') return -1;
-          var nx = parseFloat(x), ny = parseFloat(y);
-          var c = isNaN(nx) || isNaN(ny) ? x.localeCompare(y) : nx - ny;
-          return asc[k] ? c : -c;
-        });
-        rows.forEach(function (r) { t.tBodies[0].appendChild(r); });
-      }
-      th.addEventListener('click', sort);
-      th.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); sort(); } });
-    });
-  });
-  window.addEventListener('beforeprint', function () { document.querySelectorAll('details').forEach(function (d) { d.open = true; }); });
-})();
-"""
+@lru_cache(maxsize=1)
+def _kit() -> tuple[str, str, str]:
+    """(style with fonts, script, logo as a data address), read once."""
+    faces = ""
+    for name, weight, file in (("Bricolage R", "500 800", "bricolage"), ("Inter R", "400", "inter-400"), ("Inter R", "600", "inter-600"), ("JetBrains R", "400", "mono-400")):
+        data = base64.b64encode((KIT / "fonts" / f"{file}.woff2").read_bytes()).decode()
+        faces += f'@font-face{{font-family:"{name}";font-weight:{weight};font-display:swap;src:url(data:font/woff2;base64,{data}) format("woff2")}}\n'
+    logo = "data:image/png;base64," + base64.b64encode((KIT / "logo.png").read_bytes()).decode()
+    return faces + (KIT / "report.css").read_text(encoding="utf-8"), (KIT / "report.js").read_text(encoding="utf-8"), logo
 
-PAGE = ("<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-        "<title>{title}</title><style>" + CSS.replace("{", "{{").replace("}", "}}") + "</style></head><body><main>{body}"
-        "<footer>{footer}</footer></main><script type=\"application/json\" id=resolvent-data>{data}</script><script>"
-        + JS.replace("{", "{{").replace("}", "}}") + "</script></body></html>\n")
+
+THEME_FIRST = ("(function(){var t=null;try{t=localStorage.getItem('resolvent-report-theme')}catch(e){}var r=document.documentElement;"
+               "r.dataset.theme=t||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');r.classList.add('go')})()")
+
+
+def html_report(summary: dict[str, Any], decision: dict[str, Any] | None = None) -> str:
+    s = summary
+    units = sorted(s.get("units", []), key=lambda u: (u.get("rank") is None, u.get("rank") or 0))
+    ranked = [u for u in units if u.get("eligible") and u.get("rank")]
+    autos = [u for u in units if u.get("baseline") or u.get("kind") == "network"]
+    # the comparison point: the fastest ranked Automatic DNS server, as in the window
+    base = min((u for u in autos if u.get("eligible") and u.get("rank") and u.get("score") is not None), key=lambda u: u["score"], default=None)
+    parts = [("result", "Result", _hero(s, ranked, base, autos, decision)), ("ranking", "Ranking", _ranking(s, ranked, base)), ("devices", "Devices", _devices(s)),
+             ("speed", "Speed", _speed(s, ranked, base)), ("time", "Over time", _time(s, ranked, base)), ("domains", "By domain", _domains(s, ranked, base)),
+             ("servers", "All servers", _servers(s, units)), ("notes", "Notes", _notes(s, units))]
+    parts = [p for p in parts if p[2]]
+    css, js, logo = _kit()
+    net = (s.get("network") or {}).get("name") or "Unknown network"
+    links = "".join(f'<a href="#{i}">{e(n)}</a>' for i, n, _ in parts)
+    bar = (f'<nav class=bar aria-label="Sections"><img src="{logo}" alt="Resolvent" width=28 height=28><div class=links>{links}</div>'
+           '<button type=button class=now popovertarget=sheet><svg class=ring viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7"/><circle cx="9" cy="9" r="7"/></svg><span id=here>Result</span></button>'
+           '<button type=button id=theme aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button></nav>'
+           f'<div class=sheet id=sheet popover>{links}</div>')
+    return ('<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+            f'<title>{e(net)}, {e(_when(s.get("started")) or str(s.get("run_id", "")))} - Resolvent</title><link rel="icon" href="{logo}">'
+            f"<script>{THEME_FIRST}</script><style>{css}</style></head><body><div class=sky></div>{bar}<main>{''.join(p[2] for p in parts)}"
+            f"<footer>Made with Resolvent {e(str(s.get('analyzed_by', '')))} by Vince Retutal.</footer></main><script>{js}</script></body></html>\n")

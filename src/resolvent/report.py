@@ -17,6 +17,17 @@ from .config import Config
 from .plan import PROTO_LABEL
 from .stats import count, fmt_ms, fmt_pct, median, percentile
 
+# The parts of the score in the order the bars draw them, and what each one is (the window and the report share these).
+PARTS = [("expected", "Lookup time"), ("fresh_cost", "New connections"), ("resent_cost", "Resent lookups"),
+         ("answer_cost", "Distant answers"), ("fail_cost", "Failed lookups")]
+PART_HELP = {
+    "expected": "Mean time of a lookup, with common and uncached domains weighted together.",
+    "fresh_cost": "Extra time of the lookups that wait for a new encrypted connection.",
+    "resent_cost": "Waiting before a lookup was sent a second time because the first got no answer.",
+    "answer_cost": "Extra time to reach the websites, because this server's answers point farther away.",
+    "fail_cost": "Waiting after lookups that failed.",
+}
+
 
 def _r(v: float | None, nd: int = 1) -> float | None:
     return None if v is None else round(v, nd)
@@ -27,7 +38,7 @@ def unit_dict(u: UnitResult) -> dict[str, Any]:
         "uid": u.uid, "label": u.label, "disabled_kind": u.disabled_kind, "resolver_id": u.resolver_id, "name": u.name, "operator": u.operator,
         "kind": u.kind, "filtering": u.filtering, "ecs": u.ecs, "protocol": u.protocol, "family": u.family,
         "ip": u.ip, "host": u.host, "eligible": u.eligible, "why_not": u.why_not, "disabled": u.disabled,
-        "rank": u.rank, "tied_best": u.tied_best, "baseline": u.baseline, "reference": u.reference,
+        "rank": u.rank, "tied_best": u.tied_best, "behind": None if u.behind is None else [_r(x) for x in u.behind], "baseline": u.baseline, "reference": u.reference,
         "score": _r(u.score), "score_ci": [_r(u.score_ci[0]), _r(u.score_ci[1])],
         "expected": _r(u.expected), "fail_cost": _r(u.fail_cost), "answer_excess": _r(u.answer_excess),
         "answer_cost": _r(u.answer_cost),
@@ -43,7 +54,7 @@ def unit_dict(u: UnitResult) -> dict[str, Any]:
         "success": _r(u.success, 4), "success_lo": _r(u.success_lo, 4), "sent": u.sent, "correct": u.correct,
         "failures": u.failures, "failure_kinds": dict(u.failure_kinds), "filtered": u.blocked,
         "wrong_nx": u.wrong_nx, "hijack": u.hijack, "excluded": u.excluded, "spike_set_aside": u.spike_set_aside,
-        "excused": u.excused, "resent": u.resent, "reconnects": u.reconnects, "reconnect_base": u.reconnect_base,
+        "excused": u.excused, "resent": u.resent, "resent_judged": u.resent_judged, "reconnects": u.reconnects, "reconnect_base": u.reconnect_base,
         "drops": u.drops, "retries": u.retries, "tc": u.tc, "http_versions": dict(u.http_versions),
         "https_ttfb": _r(u.https_ttfb), "https_sites": u.https_sites, "as_top": u.as_top,
         "backoff_pauses": u.backoff_pauses, "timeline": [[m, _r(v)] for m, v in u.timeline],
@@ -81,7 +92,7 @@ def build_summary(run_dir: Path, a: Analysis, cfg: Config | None) -> dict[str, A
         "network": dict({k: net.get(k) for k in ("id", "name", "kind", "ssid")}, provider=net.get("provider") or {}),
         "previous_on_network": meta.get("previous_on_network"), "operator_cache": a.operator_cache,
         "peak_hours": meta.get("peak_hours"), "scoring": a.scoring, "judged_with": judged_with(a.scoring, cfg), "dead_names": a.dead_names,
-        "mode": meta.get("mode", "windows"), "choices": meta.get("choices", {}),
+        "test": test_facts(meta), "mode": meta.get("mode", "windows"), "choices": meta.get("choices", {}),
         "weights": list(a.weights), "failure_cost_ms": a.failure_cost_ms, "domain_counts": a.domain_counts,
         "dead_domains": a.dead_domains, "unstable_domains": a.unstable_domains,
         "excluded_records": a.excluded_records, "local": local, "probe_counts": a.probe_counts,
@@ -104,6 +115,15 @@ def build_summary(run_dir: Path, a: Analysis, cfg: Config | None) -> dict[str, A
         c["note"] = cache_note(c)
     return out
 
+
+
+def test_facts(meta: dict[str, Any]) -> dict[str, Any]:
+    """How the test was sent: its size, its speed limits and the lists it used, for the report."""
+    res, budget = meta.get("result") or {}, meta.get("budget") or {}
+    return {"queries": res.get("queries"), "errors": res.get("errors"), "total_qps": budget.get("total_qps"),
+            "per_unit_qps": budget.get("per_unit_qps"), "timeout_s": budget.get("query_timeout_s"),
+            "udp_retry_s": budget.get("udp_retry_s"), "domain_sets": (meta.get("plan") or {}).get("domain_sets") or [],
+            "version": meta.get("version", "")}
 
 
 def answer_summary(a: Analysis) -> list[dict[str, Any]]:

@@ -119,6 +119,7 @@ class UnitResult:
     eligible: bool = False
     why_not: str = ""
     tied_best: bool = False
+    behind: tuple | None = None                    # how much slower than the fastest: (ms, 95% low, 95% high)
     rank: int | None = None
     reference: bool = False                        # kept for 1.2.0 imports (router tiers)
     baseline: bool = False                         # this network's own DNS: the line to beat
@@ -739,6 +740,7 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
         # score). A long test can make a 1 ms difference statistically certain, but nobody notices 1 ms.
         margin = notice_margin(ranked[0].score, notice_ms)
         for u in ranked:
+            u.behind = rules.difference(u, ranked[0])
             u.tied_best = u is ranked[0] or rules.tied(u, ranked[0], margin)
 
     # ---- router internals
