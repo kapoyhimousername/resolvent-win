@@ -20,7 +20,7 @@ These rules describe the look and behavior of the window and the report. They co
 | Ember (`ember`) | The recommended server, from the logo's arrow |
 | Green (`grn`) | Faster than Automatic DNS |
 | Amber (`amb`), red (`red`) | A warning, a failure |
-| `s1` to `s8` | Chart series in this fixed order, checked for color vision deficiency. Automatic DNS is always gray |
+| `s1` to `s8` | Chart series in this fixed order, checked for color vision deficiency. Automatic DNS is gray in bars and in the comparison of tests |
 
 - Contrast by APCA against the real card color, light and dark: Lc 75 for body text, 60 for small interface text, 45 for large text.
 - Color never carries a meaning alone. A shape, a sign or a word goes with it.

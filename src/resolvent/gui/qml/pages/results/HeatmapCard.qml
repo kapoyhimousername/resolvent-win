@@ -56,7 +56,7 @@ Card {
                 delegate: Rectangle {
                     required property var modelData
                     readonly property var v: r.modelData.ms[modelData.uid]
-                    readonly property real f: v == null || r.hi <= r.lo ? 0 : (v - r.lo) / (r.hi - r.lo)
+                    readonly property real f: v == null ? 0 : (v - r.lo) / Math.max(r.hi - r.lo, r.lo, 10)   // full color from twice the fastest time
                     width: hm.cellW; height: Math.ceil(20 * theme.text); radius: 3
                     color: v == null ? "transparent" : Qt.rgba(hm.acc.r, hm.acc.g, hm.acc.b, 0.08 + 0.72 * f)
                     border.color: v == null ? theme.c.stroke : "transparent"
@@ -64,7 +64,7 @@ Card {
                     ToolTip.visible: ch.hovered; ToolTip.delay: 200
                     ToolTip.text: r.modelData.q + "\n" + modelData.label + ": " + (v == null ? "Not asked" : v.toFixed(1) + " ms, " + (v - r.lo).toFixed(1) + " ms slower than the fastest server")
                     Text { anchors.centerIn: parent; text: v == null ? "" : v.toFixed(0)
-                           color: f > 0.55 ? theme.c.accTx : theme.c.tx; font.pixelSize: Math.round(10 * theme.text) }
+                           color: f > 0.8 ? theme.c.accTx : theme.c.tx; font.pixelSize: Math.round(10 * theme.text) }
                 }
             }
         }

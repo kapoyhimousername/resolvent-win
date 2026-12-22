@@ -306,7 +306,8 @@ def _devices(s: dict[str, Any]) -> str:
 
 
 def _heat(rows: list[tuple[str, str, list[float | None]]], heads: list[tuple[str, str]], first: str, by_column: bool = False) -> str:
-    """A table whose cells are shaded from the fastest to the slowest, per row or per column."""
+    """A table whose cells are shaded from the fastest to the slowest, per row or per column. Full color needs
+    at least 10 ms and twice the fastest time, so a small difference keeps a pale color."""
     cols = list(zip(*[r[2] for r in rows], strict=True)) if by_column else []
     body = ""
     for name, tip, vals in rows:
@@ -317,8 +318,8 @@ def _heat(rows: list[tuple[str, str, list[float | None]]], heads: list[tuple[str
                 continue
             got = [x for x in (cols[i] if by_column else vals) if x is not None]
             lo, hi = min(got), max(got)
-            f = ((v - lo) / (hi - lo)) ** 0.7 if hi > lo else 0.0
-            cells += f'<td class="h{" k" if f > 0.62 else ""}" style="--f:{0.05 + 0.8 * f:.2f}">{v:.0f}</td>'
+            f = ((v - lo) / max(hi - lo, lo, 10.0)) ** 0.7
+            cells += f'<td class="h{" k" if f > 0.8 else ""}" style="--f:{0.05 + 0.8 * f:.2f}">{v:.0f}</td>'
         body += f'<tr><td class=name{f" title={chr(34)}{e(tip)}{chr(34)}" if tip else ""}>{e(name)}</td>{cells}</tr>'
     hs = "".join(f'<th style="text-align:center"{f" title={chr(34)}{e(t)}{chr(34)}" if t else ""}>{e(h)}</th>' for h, t in heads)
     return (f'<div class=scroll style="--min:{180 + 62 * len(heads)}px"><table class="heat stick"><thead><tr><th>{e(first)}</th>{hs}</tr></thead>'
@@ -371,7 +372,7 @@ def _speed(s: dict[str, Any], ranked: list[dict[str, Any]], base: dict[str, Any]
         + _heat([(site, "", [at.get((site, u["uid"])) for u in scols]) for site in sites],
                 [("Auto" if u.get("baseline") else f"#{u['rank']}", u["label"]) for u in scols], "Website")) if sites and scols else ""
     return ('<section id=speed style="--c:var(--s3)">' + _head("Speed", "Lookup times by server",
-            f"The {min(12, len(rows))} fastest servers" + (" and Automatic DNS." if base else "."))
+            ("The fastest server" if len(rows) == 1 else f"The {min(12, len(rows))} fastest servers") + (" and Automatic DNS." if base and base in rows[12:] else "."))
             + f"<div class=grid>{lane_tile}{kind_tile}{prot_tile}{site_tile}</div></section>")
 
 
@@ -385,7 +386,7 @@ def _time(s: dict[str, Any], ranked: list[dict[str, Any]], base: dict[str, Any] 
         return ""
     bands = [[b[0] - t0, b[1] - t0] for b in (s.get("spike_windows") or []) + (s.get("loss_windows") or []) + (s.get("disturbed") or [])]
     ping = s.get("ping_series") or []
-    ping_fig = line_svg([{"name": "Slowest router ping", "color": "var(--s7)", "points": [[p[0] - t0, p[2]] for p in ping]}], bands,
+    ping_fig = line_svg([{"name": "Slowest router ping", "color": "var(--tx3)", "points": [[p[0] - t0, p[2]] for p in ping]}], bands,
                         "Router ping during the test", height=110) if len(ping) > 1 else ""
     return ('<section id=time style="--c:var(--s7)">' + _head(
         "Over time", "Lookup times during the test", f"Median lookup time in each {s.get('bucket_s', 10)} seconds, in milliseconds.",
