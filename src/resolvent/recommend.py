@@ -38,12 +38,14 @@ class DeviceRec:
     # steer you to the same content servers, so streaming and downloads behave the same whichever answers,
     # but an outage at that company takes all of them down at once.
     same_company: dict[str, Any] | None = None
+    # the servers this device can use that were tied with the fastest of them in this test
+    tied: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {"device_id": self.device_id, "name": self.name, "verdict": self.verdict, "selection": self.selection,
                 "picks": [p.uid for p in self.picks], "lines": self.lines,
                 "current": [[spec, u.uid if u else None] for spec, u in self.current], "race": self.race,
-                "action": self.action,
+                "action": self.action, "tied": self.tied,
                 "same_company": self.same_company}
 
 
@@ -66,15 +68,14 @@ def _spec_label(spec: str) -> str:
 
 
 def _clearly_better(a: UnitResult, b: UnitResult, notice_ms: float = 0.0) -> bool:
-    """a is faster than b beyond both uncertainty ranges, and by enough to notice in use (analyze.notice_margin
-    of b's score): a change of servers for a difference nobody would feel is not worth making."""
+    """a is faster than b beyond the uncertainty of their difference, and by enough to notice in use
+    (analyze.notice_margin of b's score): a change of servers for a difference nobody would feel is not worth
+    making."""
     from resolvent.analyze import notice_margin
+    from resolvent.scoring import difference
 
-    if a.score is None or b.score is None:
-        return False
-    a_hi = a.score_ci[1] if a.score_ci[1] is not None else a.score
-    b_lo = b.score_ci[0] if b.score_ci[0] is not None else b.score
-    return a_hi < b_lo and b.score - a.score >= notice_margin(b.score, notice_ms)
+    d = difference(b, a)
+    return d is not None and b.score is not None and d[1] > 0 and d[0] >= notice_margin(b.score, notice_ms)
 
 
 def _pick(cands: list[UnitResult], slots: int, min_ops: int) -> list[UnitResult]:
@@ -155,6 +156,11 @@ def for_devices(a: Analysis, devices: list[Device]) -> list[DeviceRec]:
                 rec.verdict = "No server this device can use was reliable enough in this test."
             out.append(rec)
             continue
+        from resolvent.analyze import notice_margin
+        from resolvent.scoring import tied
+
+        margin = notice_margin(cands[0].score or 0.0, float(a.scoring.get("notice_ms", 3.0)))
+        rec.tied = [u.uid for u in cands if u is cands[0] or tied(u, cands[0], margin)]
         sel = d["selection"]
         rec.selection = sel
         if sel == "race":

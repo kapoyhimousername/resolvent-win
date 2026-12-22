@@ -8,7 +8,8 @@ from resolvent.pacing import Backoff, Bucket, Interval
 from resolvent.plan import Task, Unit
 from resolvent.race import Race, clearly_better
 from resolvent.runner import Runner, UnitState
-from resolvent.stats import bootstrap_ci, median, percentile, wilson, wmean
+from resolvent.scoring import _clip
+from resolvent.stats import bootstrap_ci, mean, median, percentile, wilson
 
 
 def test_one_dead_name_does_not_pause_a_unit_and_three_real_errors_do():
@@ -77,7 +78,7 @@ async def test_a_dropped_connection_is_retried_once_and_marked_as_a_reconnect():
         def event(self, *a, **k):
             pass
 
-    for n in ("_execute", "_excused", "_early_verdict", "_bounded", "_close", "_hard_limit"):
+    for n in ("_execute", "_excused", "_early_verdict", "_bounded", "_close", "_reset", "_hard_limit"):
         setattr(R, n, getattr(Runner, n))
     u = Unit("x@127.0.0.1/doh", "x", "X", "OpX", "public", "none", None, "doh", "127.0.0.1", 443, "x", "/", False)
     tr = _Drop()
@@ -94,7 +95,7 @@ def test_statistics_helpers():
     assert median([3.0, 1.0, 2.0]) == 2.0 and median([]) is None
     assert percentile([1.0, 2.0, 3.0, 4.0], 50) == 2.5
     xs = [10.0] * 99 + [5000.0]
-    assert wmean(xs) < 70     # one stray multi-second sample does not dominate
+    assert mean(_clip(xs)) < 70     # one stray multi-second sample does not dominate
     lo, hi = wilson(98, 100)
     assert lo is not None and hi is not None and lo < 0.98 < hi
     lo, hi = bootstrap_ci(lambda a: median(a), [[10.0, 11.0, 12.0, 13.0, 50.0]])

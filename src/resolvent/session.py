@@ -146,7 +146,7 @@ async def prepare(cfg: Config, profile: str, choices: plan.Choices, net: Network
     peak = (net.peak_hours if net else cfg.settings.get("peak_hours", [19, 23]))
     hour = datetime.fromtimestamp(now).hour
     meta = {
-        "format": 2, "version": __version__, "created": now, "profile": profile,
+        "format": 2, "method": plan.METHOD, "version": __version__, "created": now, "profile": profile,
         "profile_title": prof.title, "choices": dataclasses.asdict(choices),
         "time_of_day": "peak" if peak[0] <= hour < peak[1] else "off-peak", "peak_hours": list(peak),
         "network": net.to_dict() if net else None, "snapshot": snap.to_dict(), "safety": safety or {},

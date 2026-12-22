@@ -356,7 +356,8 @@ class Engine:
                       "reliability_floor": round(float(a["reliability_floor"]), 4),
                       "failure_cost_ms": round(float(a["failure_cost_ms"]), 1), "min_samples": int(a["min_samples"]),
                       "notice_ms": round(float(a.get("notice_ms", 3.0)), 1),
-                      "answer_weight": round(float(a.get("answer_weight", 3.0)), 2)}
+                      "answer_weight": round(float(a.get("answer_weight", 3.0)), 2),
+                      "connection_share": round(float(a.get("connection_share", 0.2)), 2)}
             base = defaults["resolvent.toml"]["analysis"]
             over = {k: v for k, v in values.items() if v != base.get(k)}
             main.setdefault("analysis", {}).update(over)

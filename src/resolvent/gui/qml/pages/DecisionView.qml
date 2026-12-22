@@ -117,7 +117,7 @@ Item { visible: dv.networks !== null && dv.networks.length === 0; Layout.fillWid
                        text: "Internet provider: " + nc.modelData.providers.join(", ") + ". Tests count for one network even when the internet provider moves the line to another of its network numbers." }
                 Para { small: true; visible: Object.keys(nc.modelData.not_counted).length > 0
                        text: "Not counted toward a recommendation: " + Object.keys(nc.modelData.not_counted).map(function (k) { var n = nc.modelData.not_counted[k]
-                             return n + " " + ({custom: "Custom", length: "Quick or Overnight", imported: "imported", stopped: "stopped"})[k] + (n === 1 ? " test" : " tests") }).join(", ") + ". These tests can still be compared." }
+                             return n + " " + ({custom: "Custom", length: "Quick or Overnight", imported: "imported", stopped: "stopped", method: "pre-2.1.0"})[k] + (n === 1 ? " test" : " tests") }).join(", ") + ". These tests can still be compared." }
                 // The tie grid: each resolver against each counted test, oldest first. Filled: tied with the best.
                 Text { visible: nc.modelData.grid.length > 0; text: "Results by test"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold
                        Layout.fillWidth: true; Layout.topMargin: 6 }

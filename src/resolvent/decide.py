@@ -23,6 +23,7 @@ from typing import Any
 
 from . import __version__, analyze, paths, report
 from .config import Config
+from .plan import METHOD
 from .stats import count
 
 DECIDING_PROFILES = ("standard", "thorough")
@@ -255,13 +256,9 @@ def _device_decisions(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
         won, deltas, labels = 0, [], {}
         for s, d in pairs:
             units = {u["uid"]: u for u in s.get("units", [])}
-            # Won: the first pick was tied with the fastest server this device could use in this test (their
-            # 95% ranges overlap, the network decision's rule), and every other pick could be ranked.
-            mine = units.get(primary) or {}
-            top = units.get((d.get("picks") or [""])[0]) or {}
-            lo, hi = (mine.get("score_ci") or [None, None])[0], (top.get("score_ci") or [None, None])[1]
-            if mine.get("eligible") and lo is not None and hi is not None and lo <= hi \
-                    and all((units.get(x) or {}).get("eligible") for x in best):
+            # Won: the first pick was tied with the fastest server this device could use in this test (the network
+            # decision's rule), and every other pick could be ranked.
+            if primary in (d.get("tied") or []) and all((units.get(x) or {}).get("eligible") for x in best):
                 won += 1
             for uid in set(best) | set(current):
                 if uid in units:
@@ -303,7 +300,8 @@ def _device_decisions(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 NO_COUNTED_NOTE = ("No tests on this network count toward a recommendation yet. A recommendation needs 4 Standard or "
-                   "Thorough tests: 2 at peak hours and 2 off-peak, on at least 2 different days.")
+                   "Thorough tests: 2 at peak hours and 2 off-peak, on at least 2 different days. Tests from before "
+                   "version 2.1.0 do not count, because they were measured differently.")
 
 
 def evidence(dec: dict[str, Any] | None, uid: str) -> dict[str, Any]:
@@ -335,9 +333,10 @@ def evidence(dec: dict[str, Any] | None, uid: str) -> dict[str, Any]:
 
 
 def not_counted_why(s: dict[str, Any]) -> str:
-    """Why a test does not count toward a recommendation ("imported", "stopped", "custom", "length"), or ""
-    when it counts. The Compare picker uses the same rule."""
-    return ("imported" if s.get("imported") else "stopped" if s.get("stop_reason")
+    """Why a test does not count toward a recommendation ("imported", "method", "stopped", "custom", "length"),
+    or "" when it counts. "method": measured the way of an earlier version, so its scores cannot be added up with
+    newer ones. The Compare picker uses the same rule."""
+    return ("imported" if s.get("imported") else "method" if s.get("method", 1) != METHOD else "stopped" if s.get("stop_reason")
             else "custom" if s.get("profile") == "custom"
             else "length" if s.get("profile") not in DECIDING_PROFILES else "")
 

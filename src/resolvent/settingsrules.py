@@ -5,8 +5,7 @@ so the window can show them next to the field and keep Save off until the list i
 same checks again before it writes anything.
 
 Speed limits: lower as far as you like (down to a floor that still lets a test finish), but higher only a
-little: at most 20% above the limits Vince approved for this household (10 lookups per second in total,
-2 per resolver), so a test can never load a resolver or the network much more than agreed.
+little: at most 20% above the approved limits (20 lookups per second in total on average, 2 per resolver), so a test can never load a resolver or the network much more than agreed.
 """
 from __future__ import annotations
 
@@ -44,6 +43,7 @@ ANALYSIS_RANGES = {
     "min_samples": (10, 100, "Minimum lookups to rank"),
     "notice_ms": (0.0, 20.0, "Smallest noticeable difference"),
     "answer_weight": (1.0, 5.0, "Weight of answer distance"),
+    "connection_share": (0.0, 1.0, "Share of lookups on new connections"),
 }
 
 # How much each number setting matters, shown beside it in Settings: whether to change it ("leave": best left

@@ -203,17 +203,17 @@ def test_settings_pages_save_what_is_allowed_and_refuse_the_rest(tmp_path, monke
     try:
         st = engine.call("settings_get")
         home = st["limits"]["household"]
-        assert home["ranges"]["total_qps"]["max"] == 12.0 and home["ranges"]["per_unit_qps"]["max"] == 2.4
+        assert home["ranges"]["total_qps"]["max"] == 24.0 and home["ranges"]["per_unit_qps"]["max"] == 2.4
         assert st["limits"]["mobile"]["ranges"]["total_qps"]["max"] == 6.0
         low = dict(home["values"], total_qps=0.5, per_unit_qps=0.1)
         st = engine.call("limits_save", budget="household", values=low)
         assert st["limits"]["household"]["values"]["total_qps"] == 0.5 and st["limits"]["household"]["changed"]
-        for bad in (dict(low, total_qps=12.5), dict(low, total_qps=0.4), dict(low, per_unit_qps=0.6)):
+        for bad in (dict(low, total_qps=24.5), dict(low, total_qps=0.4), dict(low, per_unit_qps=0.6)):
             with pytest.raises(RuntimeError):
                 engine.call("limits_save", budget="household", values=bad)
         assert engine.call("settings_get")["limits"]["household"]["values"]["total_qps"] == 0.5
         st = engine.call("limits_save", budget="household", reset=True)
-        assert st["limits"]["household"]["values"]["total_qps"] == 10.0 and not st["limits"]["household"]["changed"]
+        assert st["limits"]["household"]["values"]["total_qps"] == 20.0 and not st["limits"]["household"]["changed"]
 
         custom = dict(st["custom_template"], sample_names=40, repeats=10, uncached=6, rounds=3, round_interval_min=30)
         st = engine.call("custom_save", profile=custom)

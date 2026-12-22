@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 
 from resolvent import decide, settingsrules
+from resolvent.plan import METHOD
 
 DAY = 86400.0
 
@@ -15,13 +16,13 @@ def _unit(uid, score, tied=False, eligible=True, kind="public"):
 
 def _run(i, peak, devices, units=None):
     units = units or [_unit("a", 10, tied=True), _unit("b", 12), _unit("c", 30), _unit("net", 20, kind="network")]
-    return {"run_id": f"r{i}", "network": {"id": "home", "name": "Home"}, "profile": "standard",
+    return {"run_id": f"r{i}", "network": {"id": "home", "name": "Home"}, "profile": "standard", "method": METHOD,
             "time_of_day": "peak" if peak else "off-peak", "started": 1_790_000_000 + i * DAY,
             "units": units, "devices": devices}
 
 
 def _dev(picks, action, current=None):
-    return {"device_id": "pc", "name": "PC", "picks": picks, "action": action, "verdict": "",
+    return {"tied": picks[:1], "device_id": "pc", "name": "PC", "picks": picks, "action": action, "verdict": "",
             "current": [["x", c] for c in (current or [])]}
 
 
@@ -219,7 +220,7 @@ def test_review_current_servers_not_in_the_test_give_no_keep_answer():
     u.__dict__.update(uid="cf@1.1.1.1/udp", resolver_id="cf", ip="1.1.1.1", protocol="udp", kind="public", filtering="none",
                       operator="Cloudflare", label="Cloudflare 1.1.1.1 (UDP)", host="", score=10.0, score_ci=(9.0, 11.0),
                       everyday=10.0, tied_best=True, eligible=True, popular=[10.0] * 20)
-    a = NS(ranked=[u], units=[u])
+    a = NS(ranked=[u], units=[u], scoring={})
     dev = NS(id="pc", name="PC", protocols=["udp"], slots=1, min_operators=1, current=["q@9.9.9.9/udp"],
              filtering=["none"], selection="failover")
     rec = recommend.for_devices(a, [dev])[0]
@@ -248,13 +249,13 @@ def test_methodology_noticeable_difference_and_automatic_dns_verdict():
     from resolvent.recommend import _clearly_better
     # 3 ms, or 5% of the score when that is more
     assert notice_margin(20.0, 3.0) == 3.0 and abs(notice_margin(120.0, 3.0) - 6.0) < 1e-9
-    a = NS(score=20.0, score_ci=(19.5, 20.5))
-    b = NS(score=22.0, score_ci=(21.5, 22.5))           # 2 ms slower, beyond both 95% ranges
+    a = NS(score=20.0, draws=[19.5 + i / 100 for i in range(100)])
+    b = NS(score=22.0, draws=[21.5 + i / 100 for i in range(100)])      # 2 ms slower in every draw
     assert not _clearly_better(a, b, 3.0) and _clearly_better(a, b, 0.0)
     # Automatic DNS tied with the fastest in every test: no change, and the reason is speed makes none
     def s(i, peak):
         return {"run_id": f"r{i}", "started": 1_700_000_000 + i * 90_000, "time_of_day": "peak" if peak else "off-peak",
-                "profile": "standard", "network": {"id": "n1", "name": "Home"},
+                "profile": "standard", "method": METHOD, "network": {"id": "n1", "name": "Home"},
                 "units": [{"uid": "auto", "label": "Automatic DNS", "kind": "network", "eligible": True, "tied_best": True, "score": 20.0},
                           {"uid": "cf", "label": "Cloudflare", "kind": "public", "eligible": True, "tied_best": True, "score": 19.0}]}
     dec = decide.decision([s(i, i % 2 == 0) for i in range(4)])

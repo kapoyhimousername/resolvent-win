@@ -11,6 +11,12 @@ Changes from 1.2.0:
   same names do not exist. A zone with a wildcard record then cannot get a resolver flagged.
 - Answers that a filtering resolver blocks are counted as "filtered", apart from failures.
 - "This network's DNS" is ranked with the rest and marked as the baseline.
+
+Changes from 2.0.0:
+- The score and its uncertainty come from scoring.py: servers are compared name by name, the wait before a
+  resent UDP lookup counts in full, and encrypted servers carry part of the cost of new connections.
+- Packet loss that hits several providers within two seconds is the local network's, so lookups from those
+  moments are set aside for every resolver alike, as with router delays.
 """
 
 from __future__ import annotations
@@ -21,8 +27,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from . import scoring as rules
 from .plan import unit_label
-from .stats import bootstrap_ci, count, mean, median, percentile, wilson, wmean
+from .stats import bootstrap_ci, count, mean, median, percentile, wilson
 
 ERRORS_AS_FAILURE = {"timeout", "refused", "unreachable", "tls", "eof", "bad-response", "error", "connect",
                      "servfail", "formerr", "notimp"}
@@ -72,25 +79,34 @@ class UnitResult:
     retries: int = 0                               # dropped connection retried once on a new connection (1.2.0+)
     excused: int = 0
     resent: int = 0                                # UDP lookups that needed the second send after 1 s
-    spike_set_aside: int = 0                       # queries left out because the local network spiked
+    resent_judged: int = 0                         # the same, among the correct lookups that count in the score
+    spike_set_aside: int = 0                       # queries left out because the local network spiked or lost packets
     tc: int = 0
     failure_kinds: Counter = field(default_factory=Counter)
     popular: list[float] = field(default_factory=list)
     popular_after: list[bool] = field(default_factory=list)   # per popular sample: another address of the
     #   same operator had asked the same name earlier in this test (its cache may have been warmed for it)
+    popular_keys: list[str] = field(default_factory=list)       # per popular sample: its name and query type
+    popular_resent: list[bool] = field(default_factory=list)    # per popular sample: needed the second UDP send
+    uncached_zones: list[str] = field(default_factory=list)     # per uncached sample: its zone
+    uncached_resent: list[bool] = field(default_factory=list)
     sibling_adjust_ms: float | None = None         # added to those samples when the operator shares one cache
     cached: list[float] = field(default_factory=list)
     uncached: list[float] = field(default_factory=list)
     fresh: list[float] = field(default_factory=list)
     connect_ms: list[float] = field(default_factory=list)
+    bursts: list[float] = field(default_factory=list)   # per burst: ms from its first send to its last answer
     http_versions: Counter = field(default_factory=Counter)
     success: float | None = None
     success_lo: float | None = None
     everyday: float | None = None
-    everyday_ci: tuple = (None, None)
-    expected: float | None = None                  # mean wait per everyday lookup (tail clipped at p99)
+    expected: float | None = None                  # mean time per everyday lookup (tail clipped at p99)
     expected_ci: tuple = (None, None)
     fail_cost: float = 0.0                         # failure share x failure_cost_ms
+    resent_cost: float = 0.0                       # share of lookups that needed a second send x the wait before it
+    fresh_extra: float | None = None               # extra time of a lookup on a new encrypted connection
+    fresh_cost: float = 0.0                        # fresh_extra x connection_share, the part it adds to the score
+    draws: list[float] = field(default_factory=list)   # the score in each bootstrap draw (see scoring.py)
     answer_excess: float | None = None             # MEAN extra connect time of its answers vs the best answer
     answer_cost: float = 0.0                       # answer_excess x answer_weight, the part it adds to the score
     answer_far: float | None = None                # share of names whose answer is more than 5 ms worse than the best
@@ -206,6 +222,37 @@ def local_conditions(probes: list[dict], an: dict, result: dict) -> dict:
             "traffic_median_in_mbps": (median([x["in_bps"] for x in traffic]) or 0) / 1e6}
 
 
+LOSS_SPAN_S = 2.0
+LOSS_PROVIDERS = 4
+LOSS_SHARE = 1 / 3
+
+
+def shared_loss(raw: list[dict], provider: dict[str, str]) -> list[tuple[float, float]]:
+    """Moments when UDP lookups to at least 4 DNS providers went unanswered within 2 seconds, and at least a
+    third of the UDP lookups of those seconds did. Providers do not fail together by chance, so the packets
+    were lost on the way out of this network. Each window reaches half a second past both ends."""
+    udp = sorted(((r["t"], bool(r.get("resent")) or r.get("outcome") == "timeout", provider[r["unit"]]) for r in raw
+                  if r["unit"].endswith("/udp") and provider.get(r["unit"]) and r["kind"] in ("popular", "repeat", "uncached")),
+                 key=lambda x: x[0])
+    merged: list[tuple[float, float]] = []
+    for i, (t, lost, _) in enumerate(udp):
+        if not lost:
+            continue
+        near = []
+        for x in udp[i:]:
+            if x[0] > t + LOSS_SPAN_S:
+                break
+            near.append(x)
+        gone = [p for _, bad, p in near if bad]
+        if len(set(gone)) >= LOSS_PROVIDERS and len(gone) >= LOSS_SHARE * len(near):
+            a, b = t - 0.5, t + LOSS_SPAN_S + 0.5
+            if merged and a <= merged[-1][1]:
+                merged[-1] = (merged[-1][0], b)
+            else:
+                merged.append((a, b))
+    return merged
+
+
 def _ping_series(probes: list[dict], bucket: int) -> list[tuple[int, float | None, float | None, int]]:
     """The router ping per timeline bucket: median, slowest, and lost pings, for the timeline chart."""
     by: dict[int, list[float | None]] = defaultdict(list)
@@ -224,7 +271,7 @@ def _ping_series(probes: list[dict], bucket: int) -> list[tuple[int, float | Non
 LOCAL_KINDS = ("router", "network")
 
 SCORING_KEYS = ("popular_weight", "uncached_weight", "reliability_floor", "failure_cost_ms", "min_samples",
-                "notice_ms", "answer_weight")
+                "notice_ms", "answer_weight", "connection_share")
 NOTICE_PCT = 0.05          # with notice_ms: a difference below 5% of the fastest score is not noticeable either
 
 
@@ -269,6 +316,7 @@ def scoring_of(analysis: dict[str, Any]) -> dict[str, Any]:
     out.setdefault("failure_cost_ms", 1000.0)
     out.setdefault("notice_ms", 3.0)
     out.setdefault("answer_weight", 3.0)
+    out.setdefault("connection_share", 0.2)
     return out
 
 
@@ -286,6 +334,8 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
     fail_ms = float(an.get("failure_cost_ms", 1000.0))
     notice_ms = float(an.get("notice_ms", 3.0))
     answer_w = float(an.get("answer_weight", 3.0))
+    connection_share = float(an.get("connection_share", 0.2))
+    retry_ms = float((meta.get("budget") or {}).get("udp_retry_s", 1.0)) * 1000.0
     floor, min_samples = an["reliability_floor"], an["min_samples"]
     disturbed = [tuple(d) for d in meta.get("result", {}).get("disturbed", [])]
     status = meta.get("result", {}).get("unit_status", {})
@@ -313,6 +363,16 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
 
     local = local_conditions(probes, an, meta.get("result", {}))
     spikes = local["spike_windows"] if not local["unstable"] else []
+
+    res0 = meta.get("result", {})
+    loss = shared_loss(raw, {u.uid: (u.operator or u.resolver_id).strip().lower() for u in units.values()})
+    length = max(1.0, (res0.get("finished") or 0) - (res0.get("started") or 0))
+    local["loss_bursts"] = len(loss)
+    local["loss_share"] = sum(b - a for a, b in loss) / length
+    # like router delays: when they cover much of the test, they are what this network is like, not an exception
+    local["loss_excluded"] = local["loss_share"] <= 0.30
+    local["loss_windows"] = loss if local["loss_excluded"] else []
+    spikes = spikes + local["loss_windows"]
 
     def in_spike(t: float, ms: float | None) -> bool:
         end = t + (ms or 0) / 1000.0
@@ -397,6 +457,8 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
     race_after: dict[str, list[str]] = defaultdict(list)
     race_unc: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
     http_ip: dict[tuple[str, str], str] = {}
+    burst_ends: dict[tuple[str, int, int], list[tuple[float, float]]] = defaultdict(list)
+    burst_size: Counter = Counter((r["unit"], r.get("round", 0), r["burst"]) for r in raw if r.get("burst"))
     for r in raw:
         u = units.get(r["unit"])
         if u is None:
@@ -449,6 +511,7 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
                 verdict = "fail"
         if verdict == "correct":
             u.correct += 1
+            u.resent_judged += 1 if r.get("resent") else 0
         elif verdict == "blocked":
             u.blocked += 1
         elif verdict == "wrong":
@@ -485,6 +548,8 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
         if kind == "popular":
             by_qt[u.uid][qt].append(ms)
             u.popular.append(ms)
+            u.popular_keys.append(f"{r['q']}|{qt}")
+            u.popular_resent.append(bool(r.get("resent")))
             ok_ = op_key(u)
             after = bool(ok_) and first_asker.get((ok_, r["q"], qt), u.uid) != u.uid
             u.popular_after.append(after)
@@ -495,6 +560,8 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
                                       (per_domain_ms[r["q"]][u.uid], len(per_domain_ms[r["q"]][u.uid]) - 1)]
                 if u.uid not in race_pop[r["q"]]:
                     race_after[u.uid].append(r["q"])
+            if r.get("burst"):
+                burst_ends[u.uid, r.get("round", 0), r["burst"]].append((r["t"], r["t"] + ms / 1000.0))
             race_pop[r["q"]].setdefault(u.uid, ms)
             if r.get("ans") and qt in ("A", "AAAA") and (r["q"], u.uid) not in first_ip:
                 first_ip[(r["q"], u.uid)] = r["ans"][0]
@@ -502,12 +569,20 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
             u.cached.append(ms)
         elif kind == "uncached":
             u.uncached.append(ms)
+            u.uncached_zones.append(r.get("zone") or "")
+            u.uncached_resent.append(bool(r.get("resent")))
             race_unc[r.get("zone") or ""][u.uid].append(ms)
         by_min[u.uid][int(r["t"] // bucket) * bucket].append(ms)
         by_round[u.uid][r.get("round", 0)][kind].append(ms)
         if after:
             bm, br = by_min[u.uid][int(r["t"] // bucket) * bucket], by_round[u.uid][r.get("round", 0)][kind]
             after_refs[u.uid] += [(bm, len(bm) - 1), (br, len(br) - 1)]
+
+    # A page is ready only when its last lookup is: how long a burst took from its first send to its last
+    # answer. Only bursts whose lookups were all answered and timed count.
+    for key_, ends in sorted(burst_ends.items()):
+        if len(ends) == burst_size[key_]:
+            units[key_[0]].bursts.append((max(e for _, e in ends) - min(t for t, _ in ends)) * 1000.0)
 
     # ---- probes
     connect: dict[str, list[float]] = defaultdict(list)
@@ -606,10 +681,8 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
         if pm is not None:
             if um is not None:
                 u.everyday = wp * pm + wu * um
-                u.everyday_ci = bootstrap_ci(lambda a, b: wp * median(a) + wu * median(b), [u.popular, u.uncached])
             else:
                 u.everyday = pm
-                u.everyday_ci = bootstrap_ci(lambda a: median(a), [u.popular])
         ex = unit_excess.get(u.uid, [])
         if len(ex) >= 5:
             # Mean, not median: the median hid the one name in seven that pointed ~28 ms farther away.
@@ -621,27 +694,6 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
         if hs:
             u.https_ttfb = median(hs)
             u.https_sites = len(hs)
-        pe, ue = wmean(u.popular), wmean(u.uncached)
-        if pe is not None:
-            if ue is not None:
-                u.expected = wp * pe + wu * ue
-                u.expected_ci = bootstrap_ci(lambda a, b: wp * wmean(a) + wu * wmean(b), [u.popular, u.uncached])
-            else:
-                u.expected = pe
-                u.expected_ci = bootstrap_ci(lambda a: wmean(a), [u.popular])
-        if n:
-            u.fail_cost = (u.failures / n) * fail_ms
-        if u.expected is not None:
-            # Score = what one everyday lookup costs a device that uses only this server: the mean wait
-            # (tail included), plus the retry wait of failed lookups, plus how much farther its answers
-            # point than the best answer any resolver gave. A farther answer is paid on every round trip to
-            # that server, and a page fetch needs at least 3 (TCP, TLS, the request), so it counts
-            # answer_weight times; the lookup itself is paid once.
-            u.answer_cost = (u.answer_excess or 0.0) * answer_w
-            add = u.answer_cost + u.fail_cost
-            u.score = u.expected + add
-            lo, hi = u.expected_ci
-            u.score_ci = (None if lo is None else lo + add, None if hi is None else hi + add)
         u.as_top = as_counts.get(u.uid, Counter()).most_common(3)
         u.by_qtype = {t: median(v) for t, v in by_qt.get(u.uid, {}).items() if v}
         u.timeline = sorted((m, median(v)) for m, v in by_min.get(u.uid, {}).items())
@@ -649,6 +701,12 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
             p_, c_ = median(kinds.get("popular", [])), median(kinds.get("uncached", []))
             if p_ is not None:
                 u.rounds.append((rnd, wp * p_ + wu * c_ if c_ is not None else p_))
+    rules.judge(list(units.values()), wp=wp, wu=wu, fail_ms=fail_ms, retry_ms=retry_ms, answer_w=answer_w,
+                connection_share=connection_share,
+                excess={q: {uid: v - min(m.values()) for uid, v in m.items()} for q, m in per_dom.items() if len(m) >= 2})
+
+    for u in units.values():
+        n = u.correct + u.failures
         # eligibility
         # A server the test stopped (unreachable, not offered, failing, rate-limited or certain to miss the
         # reliability floor) is not ranked: the test already judged it unfit, and its lookups usually stop
@@ -676,14 +734,12 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
     for i, u in enumerate(ranked, 1):
         u.rank = i
     if ranked:
-        best_hi = ranked[0].score_ci[1] if ranked[0].score_ci[1] is not None else ranked[0].score
-        # Tied with the fastest: the 95% ranges overlap (the test cannot tell them apart), or the difference
-        # is too small to notice in use (below notice_ms, or below 5% of the fastest score). A long test can
-        # make a 1 ms difference statistically certain, but nobody waits 1 ms less in a browser.
+        # Tied with the fastest: the test cannot tell them apart (the 95% range of their difference includes
+        # zero), or the difference is too small to notice in use (below notice_ms, or below 5% of the fastest
+        # score). A long test can make a 1 ms difference statistically certain, but nobody notices 1 ms.
         margin = notice_margin(ranked[0].score, notice_ms)
         for u in ranked:
-            lo = u.score_ci[0] if u.score_ci[0] is not None else u.score
-            u.tied_best = lo <= best_hi or u.score - ranked[0].score < margin
+            u.tied_best = u is ranked[0] or rules.tied(u, ranked[0], margin)
 
     # ---- router internals
     router = {}

@@ -197,3 +197,48 @@ async def test_a_transport_call_that_never_ends_cannot_hang_a_test():
     stuck = SimpleNamespace(transport=SimpleNamespace(close=forever))
     await asyncio.wait_for(close(stuck), 5.0)      # returns after 3 s instead of never
     assert asyncio.get_running_loop().time() - t0 < 10
+
+
+@pytest.mark.parametrize("protocol", ["udp", "tcp", "dot", "doh", "doh3", "doq"])
+async def test_eight_lookups_at_once_are_answered_and_timed_each_on_its_own(fake_resolver, protocol):
+    ep = await fake_resolver(Behavior(delay_ms=60.0))
+    t = transports.make(protocol, HOST, port_of(ep, protocol), SNI, "/dns-query", 3.0)
+    try:
+        await t.open()
+        await t.query("warm." + OK_ZONE)
+        assert t.parallel
+        rs = await asyncio.gather(*(t.query(f"n{i}." + OK_ZONE) for i in range(8)))
+        assert all(r.ok for r in rs), [(r.error, r.detail) for r in rs]
+        assert protocol == "tcp" or not any(r.reconnected for r in rs)
+        # one after the other would take 480 ms for the last one
+        assert max(r.elapsed_ms for r in rs) < 240
+    finally:
+        await t.close()
+
+
+@pytest.mark.parametrize("protocol", ["dot", "doh", "doh3", "doq"])
+async def test_lookups_sent_together_after_a_closed_connection_share_one_new_connection(fake_resolver, protocol):
+    ep = await fake_resolver()
+    t = transports.make(protocol, HOST, port_of(ep, protocol), SNI, "/dns-query", 3.0)
+    try:
+        await t.open()
+        await t.query("a." + OK_ZONE)
+        await t.close()
+        rs = await asyncio.gather(*(t.query(f"n{i}." + OK_ZONE) for i in range(8)))
+        assert all(r.ok for r in rs), [(r.error, r.detail) for r in rs]
+        assert any(r.reconnected for r in rs)       # their time includes the new connection, so they are marked
+        assert (await t.query("b." + OK_ZONE)).reconnected is False
+    finally:
+        await t.close()
+
+
+async def test_a_dot_server_that_answers_in_turn_shows_its_waiting_time(fake_resolver):
+    ep = await fake_resolver(Behavior(delay_ms=30.0, in_order=True))
+    t = transports.make("dot", HOST, ep.dot, SNI, "", 3.0)
+    try:
+        await t.open()
+        rs = await asyncio.gather(*(t.query(f"n{i}." + OK_ZONE) for i in range(8)))
+        assert all(r.ok for r in rs)
+        assert max(r.elapsed_ms for r in rs) > 200
+    finally:
+        await t.close()

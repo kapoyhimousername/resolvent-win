@@ -177,7 +177,7 @@ ColumnLayout {
             columns: sec.twoCols ? 2 : 1
             columnSpacing: 20; rowSpacing: 12
             Repeater {
-                model: sec.st ? ["notice_ms", "popular_weight", "answer_weight", "reliability_floor", "failure_cost_ms", "min_samples"] : []
+                model: sec.st ? ["notice_ms", "popular_weight", "answer_weight", "connection_share", "reliability_floor", "failure_cost_ms", "min_samples"] : []
                 delegate: NumField {
                     id: sf
                     required property var modelData

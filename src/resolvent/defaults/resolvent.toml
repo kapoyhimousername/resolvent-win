@@ -25,12 +25,14 @@ notice_ms = 3.0                   # a difference below this (or below 5% of the 
                                   # such servers are tied with the fastest, and no change is suggested for it
 answer_weight = 3.0               # an answer that points to a farther server costs its extra connect time this
                                   # many times: a page fetch from it takes at least 3 round trips (TCP, TLS, HTTP)
+connection_share = 0.2            # share of lookups that wait for a new encrypted connection first (idle
+                                  # connections close after 10 to 60 seconds, see docs/MANUAL.md)
 spike_factor = 3.0                # a gateway ping this many times its usual value is a local spike
 spike_min_ms = 30.0               # and at least this many milliseconds above usual
 lag_limit_ms = 50.0               # the app itself was this late: queries around it are set aside
 
 [budget.household]
-total_qps = 10.0
+total_qps = 20.0
 per_unit_qps = 2.0
 per_unit_inflight = 1
 per_zone_uncached_qps = 1.0
@@ -66,8 +68,8 @@ title = "Quick"
 description = "Early results in a few minutes. Too short to count toward a recommendation."
 sample_names = 70
 repeats = 16
-uncached = 8
-fresh_connections = 2
+uncached = 9
+fresh_connections = 4
 rounds = 1
 round_interval_min = 0.0
 answer_quality = true
@@ -79,8 +81,8 @@ title = "Standard"
 description = "The test for most uses. A recommendation needs 4: 2 at peak hours and 2 off-peak, on 2 different days."
 sample_names = 0
 repeats = 50
-uncached = 24
-fresh_connections = 4
+uncached = 27
+fresh_connections = 12
 rounds = 1
 round_interval_min = 0.0
 answer_quality = true
@@ -92,8 +94,8 @@ title = "Thorough"
 description = "More lookups per server, and every address of each resolver over UDP, DoT and DoH. Use it when Standard tests are close."
 sample_names = 0
 repeats = 60
-uncached = 30
-fresh_connections = 6
+uncached = 36
+fresh_connections = 12
 rounds = 1
 round_interval_min = 0.0
 answer_quality = true

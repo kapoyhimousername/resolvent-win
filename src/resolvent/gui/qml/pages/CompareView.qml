@@ -21,7 +21,7 @@ ScrollView {
     }
     // why a test does not count toward a recommendation (decide.not_counted_why)
     function whyText(r) {
-        return ({imported: "imported from 1.2.0", stopped: "stopped test", custom: "Custom test"})[r.why]
+        return ({imported: "imported from 1.2.0", stopped: "stopped test", custom: "Custom test", method: "measured before 2.1.0"})[r.why]
                || (r.profile_title || r.profile) + " test"
     }
     // Used by the layout check: pick the first n tests.

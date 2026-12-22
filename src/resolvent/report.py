@@ -32,11 +32,13 @@ def unit_dict(u: UnitResult) -> dict[str, Any]:
         "expected": _r(u.expected), "fail_cost": _r(u.fail_cost), "answer_excess": _r(u.answer_excess),
         "answer_cost": _r(u.answer_cost),
         "answer_far": _r(u.answer_far, 3), "answer_domains": u.answer_domains,
-        "everyday": _r(u.everyday), "everyday_ci": [_r(u.everyday_ci[0]), _r(u.everyday_ci[1])],
+        "resent_cost": _r(u.resent_cost), "fresh_cost": _r(u.fresh_cost), "fresh_extra": _r(u.fresh_extra),
+        "everyday": _r(u.everyday),
         "popular_p50": _r(u.p("popular", 50)), "popular_p90": _r(u.p("popular", 90)),
         "popular_p99": _r(u.p("popular", 99)), "cached_p50": _r(median(u.cached)),
         "uncached_p50": _r(median(u.uncached)), "uncached_p90": _r(percentile(u.uncached, 90)),
         "fresh_p50": _r(median(u.fresh)), "connect_p50": _r(median(u.connect_ms)),
+        "burst_p50": _r(median(u.bursts)), "burst_p90": _r(percentile(u.bursts, 90)), "n_bursts": len(u.bursts),
         "by_qtype": {k: _r(v) for k, v in u.by_qtype.items()},
         "success": _r(u.success, 4), "success_lo": _r(u.success_lo, 4), "sent": u.sent, "correct": u.correct,
         "failures": u.failures, "failure_kinds": dict(u.failure_kinds), "filtered": u.blocked,
@@ -51,7 +53,7 @@ def unit_dict(u: UnitResult) -> dict[str, Any]:
 
 
 # Raised when the summary's wording or fields change, so saved tests are written again on opening.
-SUMMARY_FORMAT = 5
+SUMMARY_FORMAT = 6
 
 
 def judged_with(scoring: dict[str, Any], cfg: Config | None) -> str:
@@ -69,10 +71,10 @@ def build_summary(run_dir: Path, a: Analysis, cfg: Config | None) -> dict[str, A
     meta = a.meta
     res = meta.get("result", {})
     devices = recommend.for_devices(a, cfg.devices) if cfg else []
-    local = {k: v for k, v in a.local.items() if k != "spike_windows"}
+    local = {k: v for k, v in a.local.items() if k not in ("spike_windows", "loss_windows")}
     net = meta.get("network") or {}
     out = {
-        "analyzed_by": __version__, "format": meta.get("format", 1), "run_id": run_dir.name,
+        "analyzed_by": __version__, "format": meta.get("format", 1), "method": meta.get("method", 1), "run_id": run_dir.name,
         "started": res.get("started"), "finished": res.get("finished"), "stop_reason": {"stopped by you": "you stopped it"}.get(res.get("stop_reason", ""), res.get("stop_reason", "")),
         "profile": meta.get("profile"), "profile_title": meta.get("profile_title", meta.get("profile")),
         "time_of_day": time_of_day(res.get("started"), res.get("finished"), meta.get("peak_hours")) or meta.get("time_of_day", ""),
@@ -91,6 +93,7 @@ def build_summary(run_dir: Path, a: Analysis, cfg: Config | None) -> dict[str, A
         "bucket_s": a.bucket_s, "ping_series": [[b, _r(m), _r(x), lost] for b, m, x, lost in a.ping_series],
         # only windows that were excluded: an unstable link excludes nothing, so nothing is shaded
         "spike_windows": [] if a.local.get("unstable") else [[round(x, 1), round(y, 1)] for x, y in a.local.get("spike_windows", [])],
+        "loss_windows": [[round(x, 1), round(y, 1)] for x, y in a.local.get("loss_windows", [])],
         "disturbed": [[round(x, 1), round(y, 1), why] for x, y, why in res.get("disturbed", [])],
         "per_name": per_name(a),
         "https": [{"site": h, "uid": uid, "ip": ip, "ms": _r(ms), "status": st} for h, uid, ip, ms, st in a.http_rows],
