@@ -130,7 +130,7 @@ footer{text-align:center;color:var(--tx3);font-size:var(--t2);margin-top:var(--g
   .stats{grid-template-columns:repeat(2,minmax(0,1fr))} .answer .in{padding-right:0} .radar{width:190px;height:190px;right:-54px;top:0;margin:-30px 0 0;opacity:.55} .answer h1{padding-right:96px}
   figure{overflow-x:auto;margin:0 -12px;padding:0 12px} .chart{min-width:760px} .chart text{font-size:18px}
   .bar{height:52px} .links a,.bar button,.pick button{height:44px} .sheet{inset:70px 0 auto 0}
-  .rank thead{display:none} .rank tr{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:0 8px;padding:8px 0;border-top:1px solid var(--hair)} .rank tr[hidden]{display:none} .rank td{border:0;padding:0} .rank .n:first-child{width:auto;text-align:left} .rank .b{grid-column:2;width:auto;order:5;padding-top:5px} .rank .d{order:6;align-self:center;font-size:var(--t1)}
+  .rank thead{display:none} .rank tr{display:grid;grid-template-columns:26px minmax(0,1fr) 70px;gap:0 8px;padding:8px 0;border-top:1px solid var(--hair)} .rank tr[hidden]{display:none} .rank td{border:0;padding:0} .rank .n:first-child{width:auto;text-align:left} .rank .b{grid-column:2;width:auto;order:5;padding-top:5px} .rank .d{order:6;align-self:center;font-size:var(--t1)}
   .lanes thead{display:none} .lanes tr{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:7px 0;border-top:1px solid var(--hair)} .lanes td{border:0;padding:0} .lanes .b{grid-column:1/-1;width:auto;order:5;padding-top:4px}}
 
 @page{size:A4 landscape;margin:10mm}
