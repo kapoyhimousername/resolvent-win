@@ -27,7 +27,7 @@ Card {
     visible: rows.length > 0 && cols.length > 1
     Heading { eyebrow: "By domain"; title: "Lookup time by domain"
               helpTitle: "How do I read this grid?"
-              helpBody: "Each cell is the median lookup time of one domain on one server, in milliseconds. Stronger color means slower than the fastest of these servers for that domain. A domain that is slow on only one server points to a problem with that server. The columns are the 5 fastest servers and Automatic DNS (Auto)." }
+              helpBody: "Each cell is the median lookup time of one domain on one server, in milliseconds. Stronger color means slower than the fastest server for that domain. A single value a little above 1000 ms is usually one lost packet. The columns are the 5 fastest servers and Automatic DNS (Auto)." }
     Row {
         Layout.fillWidth: true
         spacing: 2

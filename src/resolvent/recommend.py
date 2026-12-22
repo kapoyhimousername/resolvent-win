@@ -177,11 +177,11 @@ def for_devices(a: Analysis, devices: list[Device]) -> list[DeviceRec]:
             measured = [(spec, cu) for spec, cu in cur if cu is not None]
             for spec, cu in cur:
                 if cu is None:
-                    changes.append(f"{_spec_label(spec)} was not in this test, so there is no result for it.")
+                    changes.append(f"{_spec_label(spec)} was not in this test. There is no result for it.")
             if not measured:
                 # none of them was tested: no keep or change answer, only what the device could use
                 rec.action = "none"
-                rec.verdict = ("The servers this device uses now were not in this test, so there is no keep or change "
+                rec.verdict = ("The servers this device uses now were not in this test. There is no keep or change "
                                "answer. Select their resolvers and protocols on the Test page to get one.")
                 rec.lines = changes + _lines(picks)
                 out.append(rec)
@@ -205,7 +205,7 @@ def for_devices(a: Analysis, devices: list[Device]) -> list[DeviceRec]:
                     b = better[0]
                     proposed.append(b)
                     changes.append(f"Replace {cu.label} ({fmt_ms(cu.score)} ms) with {b.label} ({fmt_ms(b.score)} ms). "
-                                   "It was faster by more than the 95% range of both, and by enough to notice.")
+                                   "It was faster beyond the 95% range of the difference and by enough to notice.")
                 else:
                     keep.append(cu.label)
                     kept.append(cu)
@@ -225,13 +225,13 @@ def for_devices(a: Analysis, devices: list[Device]) -> list[DeviceRec]:
             rec.verdict = "Use " + " and ".join(p.label for p in picks) + "."
             rec.lines += _lines(picks)
             if len({p.operator for p in picks}) < d.get("min_operators", 1):
-                rec.lines.append("Only one DNS provider had reliable servers this device can use, so there is no backup "
+                rec.lines.append("Only one DNS provider had reliable servers this device can use. There is no backup "
                                  "from a second DNS provider.")
             same = _same_company(cands, d["slots"])
             if d["slots"] >= 2 and same and [p.uid for p in same] != [p.uid for p in picks]:
                 lines = _lines(same)
                 if len(same) < 2:
-                    lines.append(f"Only one {same[0].operator} server was reliable in this test, so this choice has no "
+                    lines.append(f"Only one {same[0].operator} server was reliable in this test. This choice has no "
                                  "second server.")
                 rec.same_company = {"company": same[0].operator, "verdict": "Use " + " and ".join(p.label for p in same) + ".",
                                     "picks": [p.uid for p in same], "lines": lines}
@@ -245,11 +245,11 @@ def headline(a: Analysis) -> list[str]:
         return ["No server was reliable enough to rank in this test. The reasons are listed under Not ranked."]
     best = a.ranked[0]
     tied = [u for u in a.ranked if u.tied_best and u is not best]
-    lines.append(f"The fastest server is {best.label}, with a score of {fmt_ms(best.score)} ms per lookup.")
+    lines.append(f"The fastest server is {best.label}. Its score is {fmt_ms(best.score)} ms per lookup.")
     if tied:
         shown = [u.label for u in tied[:5]] + ([f"{len(tied) - 5} more"] if len(tied) > 5 else [])
         names = shown[0] if len(shown) == 1 else ", ".join(shown[:-1]) + (", and " if len(shown) > 2 else " and ") + shown[-1]
-        lines.append(f"{names} {'was' if len(tied) == 1 else 'were'} tied with it, because the difference is "
+        lines.append(f"{names} {'was' if len(tied) == 1 else 'were'} tied with it. The difference is "
                      "within the 95% range or too small to notice.")
     bad = [u for u in a.units if not u.eligible and u.why_not and u.disabled_kind != "not-offered"]
     if bad:
@@ -375,7 +375,7 @@ def _race_device(a: Analysis, d: dict, cands: list[UnitResult], rec: DeviceRec) 
                                    f"(95% range {_sgn(dd.lo)} to {_sgn(dd.hi)} ms).")
         current = [x for x in current if x != m] + [c]
     info["proposed"] = current
-    rec.lines += [f"{x} was not in this test, so there is no result for it." for x in missing]
+    rec.lines += [f"{x} was not in this test. There is no result for it." for x in missing]
     # The servers to use after this test: the proposed set when something changes, the current set otherwise.
     rec.picks = [by[u] for u in current]
     if info["changes"]:
@@ -392,7 +392,7 @@ def _race_device(a: Analysis, d: dict, cands: list[UnitResult], rec: DeviceRec) 
             rec.lines.append(f"Closest alternative: replace {lab(b['out'])} with {lab(b['in'])}. Lookups would take "
                              f"{_sgn(b['diff'])} ms (95% range {_sgn(b['lo'])} to {_sgn(b['hi'])} ms), which is within "
                              "the margin of error or too small to notice.")
-    rec.lines.append("This device asks all its servers at the same time and uses the first answer, so the servers "
+    rec.lines.append("This device asks all its servers at the same time and uses the first answer. The servers "
                      "are judged together. " + DECIDE_NOTE)
     rec.race = info
 

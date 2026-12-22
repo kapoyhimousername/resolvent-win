@@ -13,6 +13,11 @@ Item {
     property var runs: []
     property string selected: ""
     property var summary: null
+    // The cards below the ranking are filled in steps right after a test opens, so the top of the page appears at
+    // once and no step holds the window for long.
+    property int stage: 0
+    onSummaryChanged: { if (!summary) stage = 0; else if (motion.on) { stage = 0; steps.restart() } else stage = 4 }
+    Timer { id: steps; interval: 40; repeat: true; onTriggered: { pg.stage++; if (pg.stage >= 4) stop() } }
     property string error: ""
     property string view: "tests"        // tests, compare, decide
     property string importNote: ""
@@ -60,7 +65,7 @@ Item {
     // keeps its height for the results.
     component ImportBtn: Btn {
         text: "Import 1.2.0 results"; glyph: "\uE8B5"
-        tip: "Copies tests from Resolvent 1.2.0 for Linux and analyzes them with the current rules. The original files are not changed. Imported tests do not count toward a recommendation."
+        tip: "Copies tests from Resolvent 1.2.0 for Linux and analyzes them with the current rules. The original files stay as they are. Imported tests do not count toward a recommendation."
         onClicked: importDialog.open()
     }
     function runName(r) { return r.network && r.network.name ? r.network.name : "Imported from 1.2.0" }
@@ -116,7 +121,7 @@ Item {
         id: importDialog
         title: "Choose the Resolvent 1.2.0 results folder"
         onAccepted: {
-            pg.importNote = "Importing tests… Each test is analyzed again with the current rules, which takes a few seconds per test."
+            pg.importNote = "Importing tests… Each test takes a few seconds."
             pg.app.call("import", {path: backend.localPath(selectedFolder)}, function (ok, d) {
                 if (!ok) { pg.importNote = "Could not import the tests. " + d; return }
                 pg.importNote = "Imported " + d.imported.length + (d.imported.length === 1 ? " test" : " tests")
@@ -137,7 +142,7 @@ Item {
                 current: pg.view
                 items: [{id: "tests", name: "One test", tip: "Every result of the selected test"},
                         {id: "compare", name: "Compare", tip: "Scores of 2 or more tests side by side"},
-                        {id: "decide", name: "Decide", tip: "Recommendation for each network, based on its counted tests"}]
+                        {id: "decide", name: "Decide", tip: "Shows the recommendation for each network"}]
                 onPicked: function (id) { pg.view = id }
             }
         }
@@ -161,7 +166,7 @@ Item {
             Layout.fillHeight: true
             Heading { eyebrow: "Results"; title: "Tests (" + pg.runs.length + ")"
                       helpTitle: "Where are tests saved?"
-                      helpBody: "Each test is saved in its own folder in Documents\\Resolvent\\runs. Tests imported from Resolvent 1.2.0 are marked, and do not count toward a recommendation." }
+                      helpBody: "Each test has its own folder in Documents\\Resolvent\\runs. Tests imported from Resolvent 1.2.0 are marked. They do not count toward a recommendation." }
             ListView {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -188,7 +193,7 @@ Item {
                     Layout.fillWidth: true
                     Heading { eyebrow: "Results"; title: "Tests (" + pg.runs.length + ")"
                               helpTitle: "Where are tests saved?"
-                      helpBody: "Each test is saved in its own folder in Documents\\Resolvent\\runs. Tests imported from Resolvent 1.2.0 are marked, and do not count toward a recommendation." }
+                      helpBody: "Each test has its own folder in Documents\\Resolvent\\runs. Tests imported from Resolvent 1.2.0 are marked. They do not count toward a recommendation." }
                     Para { visible: !!pg.current; text: pg.current ? pg.runName(pg.current) + ", " + pg.runWhen(pg.current) : "" }
                     BtnRow { Btn { text: "Choose another test"; glyph: "\uEA37"; onClicked: picker.open() }
                              ImportBtn {} }
@@ -213,7 +218,7 @@ Item { visible: pg.runs.length === 0 && pg.error === ""; Layout.fillWidth: true;
                     revealKey: pg.revealKey; order: 1
                     Heading { eyebrow: "Summary"; title: "Main results"
                               helpTitle: "How is the score calculated?"
-                              helpBody: "The score is the average lookup time in milliseconds, plus a cost for failed lookups and for answers that send you to a more distant website server. Lower is better. Servers are tied with the fastest when their 95% ranges overlap (this test cannot tell them apart) or when they are less than 3 ms or 5% slower (too small to notice in use)." }
+                              helpBody: "The score is the time one everyday lookup costs on a server, in milliseconds. Lower is better. It adds up lookup time, waits for resent and failed lookups, new connections, and the distance of the answers. Two servers are tied when this test cannot tell them apart or when they differ by less than 3 ms or 5%." }
                     Repeater { model: pg.summary ? pg.summary.headline : []
                                delegate: Para { required property var modelData; text: modelData } }
                 }
@@ -230,13 +235,13 @@ Item { visible: pg.runs.length === 0 && pg.error === ""; Layout.fillWidth: true;
                     answers: pg.summary ? (pg.summary.answers || []) : []
                     https: pg.summary ? (pg.summary.https || []) : []
                 }
-                TimelineCard { s: pg.summary; ranked: pg.ranked; revealKey: pg.revealKey; order: 4 }
-                ConsistencyCard { ranked: pg.ranked; revealKey: pg.revealKey; order: 5 }
-                ProtocolsCard { s: pg.summary; ranked: pg.ranked; revealKey: pg.revealKey; order: 6 }
-                HeatmapCard { s: pg.summary; ranked: pg.ranked }
+                TimelineCard { s: pg.stage > 0 ? pg.summary : null; ranked: pg.stage > 0 ? pg.ranked : []; revealKey: pg.stage > 1 ? pg.revealKey : undefined; order: 1 }
+                ConsistencyCard { ranked: pg.stage > 0 ? pg.ranked : []; revealKey: pg.stage > 1 ? pg.revealKey : undefined; order: 2 }
+                ProtocolsCard { s: pg.stage > 1 ? pg.summary : null; ranked: pg.stage > 1 ? pg.ranked : []; revealKey: pg.stage > 2 ? pg.revealKey : undefined; order: 1 }
+                HeatmapCard { s: pg.stage > 2 ? pg.summary : null; ranked: pg.stage > 2 ? pg.ranked : [] }
                 TableCard { visible: !!pg.summary; units: pg.summary ? pg.summary.units : [] }
-                NotesCard { s: pg.summary; part: "unranked" }
-                NotesCard { s: pg.summary; part: "notes" }
+                NotesCard { s: pg.stage > 3 ? pg.summary : null; part: "unranked" }
+                NotesCard { s: pg.stage > 3 ? pg.summary : null; part: "notes" }
                 Item { Layout.preferredHeight: 8 }
             }
         }

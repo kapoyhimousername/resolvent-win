@@ -11,7 +11,7 @@ Card {
     visible: !!s && s.devices.length > 0
     Heading { eyebrow: "Devices"; title: "Servers for each device"
               helpTitle: "Should I change my DNS settings after one test?"
-              helpBody: "Not yet. One test can be affected by a brief slowdown, so make a change only after a recommendation, which needs 4 Standard or Thorough tests on this network: 2 at peak hours and 2 off-peak, on at least 2 different days.\n\nEach device gets only servers it can use: the protocols it supports, how many servers it takes, and the filtering allowed. Devices and their current servers are set in Settings > Devices." }
+              helpBody: "No. One test can catch a brief slowdown. Wait for a recommendation, which needs 4 Standard or Thorough tests on this network: 2 at peak hours and 2 off-peak, on at least 2 different days.\n\nEach device gets only servers it can use. Its protocols, number of servers and filtering are set in Settings > Devices." }
     Repeater {
         model: dvc.s ? dvc.s.devices : []
         delegate: ColumnLayout {
@@ -26,8 +26,8 @@ Card {
             Seg {
                 visible: !!dev.modelData.same_company
                 current: dev.choice
-                items: [{id: "different", name: "Different DNS providers", tip: "Servers from 2 DNS providers, so an outage at one provider does not stop DNS on the device"},
-                        {id: "same", name: "Same DNS provider", tip: "All servers from one DNS provider. Website answers stay consistent, but an outage at that provider stops all of them."}]
+                items: [{id: "different", name: "Different DNS providers", tip: "Servers from 2 DNS providers. DNS keeps working when one provider has an outage."},
+                        {id: "same", name: "Same DNS provider", tip: "All servers from one DNS provider. Their answers stay consistent. An outage at that provider stops all of them."}]
                 onPicked: function (id) { dev.choice = id }
             }
             Para { text: dev.shown.verdict }

@@ -198,7 +198,7 @@ class Engine:
     async def cmd_resolver_hide(self, msg: dict[str, Any]) -> Any:
         rid, hide = msg["id"], bool(msg.get("hidden", True))
         if rid == "network-default" and hide:
-            raise ValueError("Automatic DNS is the comparison point in every test, so it cannot be hidden.")
+            raise ValueError("Automatic DNS cannot be hidden. Every test compares the other servers with it.")
         user = self._user()
         rs = user.setdefault("resolvers.toml", {})
         hidden = [h for h in rs.get("hidden", []) if h != rid] + ([rid] if hide else [])
@@ -447,7 +447,7 @@ class Engine:
                             "current": list(d.get("current") or []), "filtering": list(d["filtering"]),
                             "selection": d.get("selection", "failover")})
             if not out:
-                raise ValueError("Keep at least 1 device, so results can recommend servers for it.")
+                raise ValueError("Keep at least 1 device. Results recommend servers for it.")
             main["device"] = out
         if not main:
             user.pop("resolvent.toml")
@@ -523,7 +523,7 @@ class Engine:
         prepared = await session.prepare(cfg, profile, choices, self.network, self.snapshot,
                                          safety=msg.get("safety"))
         if not prepared.plan.units:
-            raise ValueError("Nothing can be tested, because every selected resolver and protocol was skipped. The Test page lists the reasons.")
+            raise ValueError("Nothing can be tested. Every selected resolver and protocol was skipped. The Test page lists the reasons.")
         self.session = session.Session(cfg, prepared, emit=lambda ev: self.send({"event": "run", "data": ev}))
         self.run_task = self.loop.create_task(self._run_session())
         return {"run_dir": str(self.session.outdir), "estimate": prepared.plan.estimate,

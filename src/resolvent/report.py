@@ -24,7 +24,7 @@ PART_HELP = {
     "expected": "Mean time of a lookup, with common and uncached domains weighted together.",
     "fresh_cost": "Extra time of the lookups that wait for a new encrypted connection.",
     "resent_cost": "Waiting before a lookup was sent a second time because the first got no answer.",
-    "answer_cost": "Extra time to reach the websites, because this server's answers point farther away.",
+    "answer_cost": "Extra time to reach the websites when this server's answers point farther away.",
     "fail_cost": "Waiting after lookups that failed.",
 }
 
@@ -188,10 +188,10 @@ def cache_note(c: dict[str, Any]) -> str:
     found = (f"{op}: lookups of a domain that another {op} server had already looked up were "
              f"{abs(eff):.1f} ms {'faster' if eff >= 0 else 'slower'}.")
     if c.get("adjusted"):
-        return found + " That difference was added back to those lookups, so every DNS provider is timed without a shared cache."
+        return found + " That difference was added back to those lookups. Every DNS provider is then timed without a shared cache."
     if lo is not None and lo > 0:
         return found + " The difference is real but 1 ms or less, too small to correct."
-    return found + " This is within the margin of error, so no correction was made."
+    return found + " This is within the margin of error. No correction was made."
 
 
 def excluded_note(s: dict[str, Any]) -> str:
@@ -200,19 +200,26 @@ def excluded_note(s: dict[str, Any]) -> str:
     loc = s.get("local") or {}
     out = []
     if loc.get("ping_available") is False:
-        out.append("The router did not answer ping, so router delays could not be measured or excluded.")
+        out.append("The router did not answer ping. Router delays could not be measured or excluded.")
     elif loc.get("ping_samples"):
         usual = f"Router ping was usually {fmt_ms(loc.get('ping_usual_ms'))} ms."
         # one slowdown spans several pings a second apart, so count the merged windows (kept at the top level of
         # the summary, not under "local"), or the pings in older summaries
         n = len(s.get("spike_windows") or []) or int(loc.get("spikes", 0) or 0)
         if loc.get("unstable"):
-            out.append(f"{usual} Router delays covered {fmt_pct(loc.get('spike_share'), 0)} of the test, too much to "
-                       "exclude, so the results include them.")
+            out.append(f"{usual} Router delays covered {fmt_pct(loc.get('spike_share'), 0)} of the test. That is too much "
+                       "to exclude. The results include them.")
         elif n:
             out.append(f"{usual} {n} router {'delay was' if n == 1 else 'delays were'} excluded for every server alike.")
         else:
             out.append(f"{usual} No router delays were found.")
+    bursts = int(loc.get("loss_bursts") or 0)
+    if bursts and loc.get("loss_excluded", True):
+        out.append(f"{count(bursts, 'moment')} of packet loss that hit at least 4 DNS providers at once {'was' if bursts == 1 else 'were'} "
+                   "excluded for every server alike.")
+    elif bursts:
+        out.append(f"Packet loss that hit several DNS providers at once covered {fmt_pct(loc.get('loss_share'), 0)} of the test. "
+                   "That is too much to exclude. The results include it.")
     dist = [str(d[2]) for d in s.get("disturbed") or []]
     pauses = [d for d in dist if "paused" in d]
     network = [d for d in dist if "failed at once" in d]
@@ -261,9 +268,9 @@ def text_summary(summary: dict[str, Any]) -> str:
         lines += ["", "Not ranked:"] + [f"  {u['label']}: {u['why_not'] or 'Too few correct answers to rank.'}" for u in bad]
     for d in summary["devices"]:
         lines += ["", f"{d['name']}: {d['verdict']}"] + [f"  {x}" for x in d["lines"]]
-    lines += ["", "Score: the average lookup time in milliseconds, plus a cost for failed lookups and for answers that "
-              "send you to a more distant website server. Lower is better. Median: the typical lookup time. "
-              "'=' marks servers tied with the fastest, because the difference is within the 95% range or too small to notice.", "",
+    lines += ["", "Score: the time one everyday lookup costs on a server, in milliseconds. Lower is better. It adds up lookup time, "
+              "new connections, resent and failed lookups, and the distance of the answers. Median: the typical lookup time. "
+              "'=' marks servers tied with the fastest. The test cannot tell them apart, or the difference is too small to notice.", "",
               footer(summary)]
     return "\n".join(lines) + "\n"
 

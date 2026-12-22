@@ -241,7 +241,7 @@ class MainWindow:
         if under is None:
             winfx.set_caption_color(w, None)
             return
-        tint, a = QColor(theme.c["canvas"]), float(theme.micaOverlay)
+        tint, a = QColor(theme.c.value("canvas")), float(theme.micaOverlay)
         mix = [round(t * a + u * (1 - a)) for t, u in ((tint.red(), under.red()), (tint.green(), under.green()),
                                                         (tint.blue(), under.blue()))]
         winfx.set_caption_color(w, (mix[0], mix[1], mix[2]))

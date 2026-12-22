@@ -134,7 +134,7 @@ async def prepare(cfg: Config, profile: str, choices: plan.Choices, net: Network
         for u in pl.units:
             if u.protocol in ("udp", "tcp") and u.kind != "network":
                 dropped.append(plan.Skipped(u.resolver_id, u.name, u.protocol,
-                                            "This network answers all unencrypted DNS itself, so this server cannot be measured over it."))
+                                            "This network answers all unencrypted DNS itself. This server cannot be measured over it."))
             else:
                 keep.append(u)
         pl.units = keep

@@ -26,9 +26,9 @@ PROTO_LONG = {"udp": "Unencrypted DNS (UDP)", "tcp": "Unencrypted DNS (TCP)", "d
               "doh3": "DNS over HTTP/3 (DoH3)", "doq": "DNS over QUIC (DoQ)"}
 SERIES = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s7)"]
 PART_COLOR = {"expected": "var(--s1)", "fresh_cost": "var(--s3)", "resent_cost": "var(--s5)", "answer_cost": "var(--s4)", "fail_cost": "var(--s7)"}
-CUSTOM_NOTE = ("Custom tests can be compared with other tests but do not count toward a recommendation, because "
-               "their length can change from test to test.")
-OLD_NOTE = ("This test was measured the way of an earlier version. It can be compared with other tests, but it does not "
+CUSTOM_NOTE = ("Custom tests can be compared with other tests. They do not count toward a recommendation because "
+               "their length can change.")
+OLD_NOTE = ("This test was measured by an earlier version in a different way. It can be compared with other tests. It does not "
             "count toward a recommendation.")
 DOMAINS_SHOWN = 40
 RANKS_SHOWN = 25
@@ -186,10 +186,10 @@ def _hero(s: dict[str, Any], ranked: list[dict[str, Any]], base: dict[str, Any] 
     title = str(s.get("profile_title") or s.get("profile") or "")
     tags = _tag(f"{title} test" + (f", {tod}" if tod else ""))
     if prov.get("label"):
-        tags += _tag(prov.get("shown") or prov["label"], "", "Internet provider during this test. A provider can use several network numbers (ASNs), so the number can change while the network stays the same.")
+        tags += _tag(prov.get("shown") or prov["label"], "", "Internet provider during this test. A provider can have several network numbers (ASNs). The number can change while the network stays the same.")
     if prev.get("warm"):
         tags += _tag("Router cache may be warm", "w", f"This test started {round(prev.get('gap_minutes') or 0)} min after the previous test on this network. "
-                     "The router may still hold answers from it, which makes Automatic DNS look faster than usual.")
+                     "The router may still hold answers from it. Automatic DNS then looks faster than usual.")
     ended = (f'<p class=warn>The test ended early because {e(s["stop_reason"])}. The results cover what was measured until then, '
              "and the test does not count toward a recommendation.</p>") if s.get("stop_reason") else ""
     eye = f'<p class=eye>{e(net)}</p>'
@@ -208,7 +208,7 @@ def _hero(s: dict[str, Any], ranked: list[dict[str, Any]], base: dict[str, Any] 
         d = base["score"] - best["score"]
         if base.get("tied_best"):
             said = ('<p class=said>Automatic DNS was tied with it.</p>'
-                    + _say("The difference is within the 95% range or too small to notice, so a change would not be felt."))
+                    + _say("A change of servers would make no noticeable difference."))
         else:
             said = f'<p class="said g">{fmt_ms(d)} ms faster per lookup than Automatic DNS ({100 * d / base["score"]:.0f}%)</p>'
         versus = f"<div class=vs>{rows}</div>{said}"
@@ -217,7 +217,7 @@ def _hero(s: dict[str, Any], ranked: list[dict[str, Any]], base: dict[str, Any] 
     elif autos:
         versus = _say("Automatic DNS was in this test but failed the reliability checks.", "It is listed under Not ranked, and the scores are not compared with it.")
     else:
-        versus = _say("Automatic DNS was not in this test, so these scores cannot be compared with the DNS this network uses now.", "Include it in the next test.")
+        versus = _say("Automatic DNS was not in this test.", "Include it in the next test to compare these scores with the DNS this network uses now.")
     answer = _tile(f'{radar_svg(blips)}<div class=in><div class=th>{eye}<h1>{e(best["label"])}</h1><p class=sub>The fastest server in this test. {e(when)}</p></div>'
                    f'{ended}{versus}{_evidence(dec, best, s)}<div class=tags>{tags}</div></div>', "w8", "answer fillh")
     # ---- four numbers
@@ -346,7 +346,7 @@ def _speed(s: dict[str, Any], ranked: list[dict[str, Any]], base: dict[str, Any]
                       + f'</div><table class=lanes><thead><tr><th>Server</th><th></th><th class=n>50% / 90% / 99%, ms</th></tr></thead><tbody>{lanes}</tbody></table>', "w6")
     kinds = [("A", "IPv4 address of a common domain", lambda u: (u.get("by_qtype") or {}).get("A")),
              ("AAAA", "IPv6 address of a common domain", lambda u: (u.get("by_qtype") or {}).get("AAAA")),
-             ("HTTPS", "Connection details of a common domain, which browsers ask for", lambda u: (u.get("by_qtype") or {}).get("HTTPS")),
+             ("HTTPS", "Connection details of a common domain. Browsers ask for them.", lambda u: (u.get("by_qtype") or {}).get("HTTPS")),
              ("Cached", "A domain this server answered seconds before", lambda u: u.get("cached_p50")),
              ("Uncached", "A made-up domain no cache holds", lambda u: u.get("uncached_p50")),
              ("8 at once", "Time until the last of 8 lookups sent together is answered, as when a page opens", lambda u: u.get("burst_p50")),
@@ -363,8 +363,8 @@ def _speed(s: dict[str, Any], ranked: list[dict[str, Any]], base: dict[str, Any]
     scols = ranked[:10] + ([base] if base and base not in ranked[:10] else [])
     at = {(h["site"], h["uid"]): h["ms"] for h in s.get("https", [])}
     prot_tile = _tile('<div class=th><h3>Fastest server for each protocol</h3>' + _say(
-        "Devices support different protocols. A router may support only unencrypted DNS, and a phone only DoT or DoH.",
-        "Encrypted DNS takes longer because it has to open connections, and it hides lookups from the internet provider.", cls="small")
+        "Devices support different protocols. Many routers support only unencrypted DNS. Phones support DoT or DoH.",
+        "Encrypted DNS takes longer because it has to open connections. It hides lookups from the internet provider.", cls="small")
         + f'</div><div class="vs wide">{prot}</div>')
     site_tile = _tile("<div class=th><h3>Website response at each server's answer</h3>" + _say(
         "Milliseconds until the first byte over HTTPS from the address each server returned. Column titles are ranks.", cls="small") + "</div>"
@@ -412,7 +412,7 @@ def _domains(s: dict[str, Any], ranked: list[dict[str, Any]], base: dict[str, An
     return ('<section id=domains style="--c:var(--cy)">' + _head(
         "By domain", "Lookup time by domain", f"{count(len(rows), 'domain')}, in milliseconds. The domains with the largest difference between servers come first.",
         "Stronger color means slower than the fastest server for that domain.",
-        "A single value a little above 1000 ms is usually one lost packet, because a lookup is sent again after 1 second.")
+        "A single value a little above 1000 ms is usually one lost packet. A lookup is sent again after 1 second.")
         + _tile(_heat(rows[:DOMAINS_SHOWN], heads, "Domain") + rest) + "</section>")
 
 
@@ -499,7 +499,7 @@ def _notes(s: dict[str, Any], units: list[dict[str, Any]]) -> str:
     if cache:
         tiles.append(_tile("<div class=th><h3>Shared caches</h3></div><ul>" + "".join(f"<li>{e(report.cache_note(c))}</li>" for c in cache) + "</ul>", "w6"))
     if s.get("dead_names"):
-        tiles.append(_tile("<div class=th><h3>Domains with no answer</h3></div>" + _say("No server returned an address for these domains, so they are in no score.")
+        tiles.append(_tile("<div class=th><h3>Domains with no answer</h3></div>" + _say("No server returned an address for these domains. They are in no score.")
                            + '<div class=tags>' + "".join(_tag(d["q"], "p") for d in s["dead_names"]) + "</div>", "w6"))
     if s.get("skipped"):
         tiles.append(_tile("<div class=th><h3>Not tested</h3></div><ul>" + "".join(f"<li><b>{e(x.get('name', ''))} ({PROTO.get(x.get('protocol', ''), '')}).</b> {e(x.get('reason', ''))}</li>" for x in s["skipped"]) + "</ul>", "w6"))

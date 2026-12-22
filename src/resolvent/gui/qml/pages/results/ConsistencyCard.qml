@@ -15,7 +15,7 @@ Card {
     visible: rows.length > 0
     Heading { eyebrow: "Variation"; title: "Consistency"
               helpTitle: "How do I read this chart?"
-              helpBody: "Each row shows lookups of common domains on one server. The dot is the median lookup time, the bar reaches the slowest 10%, and the thin line reaches the slowest 1%. A shorter bar and line mean more consistent lookup times." }
+              helpBody: "Each row shows lookups of common domains on one server. The dot is the median. The bar reaches the slowest 10%. The thin line reaches the slowest 1%. A short bar and line mean steady lookup times." }
     Repeater {
         model: cc.rows
         delegate: GridLayout {

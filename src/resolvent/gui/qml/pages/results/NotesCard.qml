@@ -16,14 +16,14 @@ Card {
     Heading { eyebrow: nc.part === "unranked" ? "Reliability" : "Notes"
               title: nc.part === "unranked" ? "Not ranked (" + nc.notRanked.length + ")" : "Notes on this result"
               helpTitle: nc.part === "unranked" ? "Why are some servers not ranked?" : ""
-              helpBody: nc.part === "unranked" ? "A server is ranked only when it answered at least " + (nc.s && nc.s.scoring && nc.s.scoring.reliability_floor ? +(100 * nc.s.scoring.reliability_floor).toFixed(1) : 98) + "% of lookups correctly, had enough lookups to judge, was not stopped during the test, and did not rewrite answers for domains that do not exist. The limits are set in Settings > Limits and scoring. Each line below gives the reason." : "" }
+              helpBody: nc.part === "unranked" ? "A server is ranked only when it answered at least " + (nc.s && nc.s.scoring && nc.s.scoring.reliability_floor ? +(100 * nc.s.scoring.reliability_floor).toFixed(1) : 98) + "% of its lookups correctly and had enough lookups to judge. It must also finish the test and report missing domains as missing. The limits are in Settings > Limits and scoring." : "" }
     Repeater { model: nc.part === "unranked" ? nc.notRanked : []
                delegate: Para { required property var modelData; small: true
                                 text: modelData.label + ": " + (modelData.why_not || modelData.disabled || (modelData.eligible ? "Shown for reference only." : "Too few correct answers to rank.")) } }
     Text { visible: nc.part === "notes" && !!nc.s && (nc.s.dead_names || []).length > 0; text: "Domains with no answer"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text)
            font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
     Para { visible: nc.part === "notes" && !!nc.s && (nc.s.dead_names || []).length > 0; small: true
-           text: nc.s ? (nc.s.dead_names || []).map(function (d) { return d.q }).join(", ") + ". No server returned an address for these domains, so they were excluded from every score. Settings > Domains marks them so you can remove them." : "" }
+           text: nc.s ? (nc.s.dead_names || []).map(function (d) { return d.q }).join(", ") + ". No server returned an address for these domains. They are in no score. Settings > Domains marks them." : "" }
     Text { visible: nc.part === "notes" && nc.cache.length > 0; text: "Shared caches"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
     Repeater { model: nc.part === "notes" ? nc.cache : []
                delegate: Para { required property var modelData; small: true

@@ -33,7 +33,7 @@ Card {
     readonly property var ev: tally && tally.evidence ? tally.evidence
                               : {tied: 0, runs: 0, total: 4, recommended: false, note: hc.dec ? notCounted : noCounted}
     readonly property string notCounted: "This server was not in any test on this network that counts toward a recommendation."
-    readonly property string noCounted: "No tests on this network count toward a recommendation yet. A recommendation needs 4 Standard or Thorough tests: 2 at peak hours and 2 off-peak, on at least 2 different days."
+    readonly property string noCounted: "No tests on this network count toward a recommendation yet. A recommendation needs 4 Standard or Thorough tests: 2 at peak hours and 2 off-peak, on at least 2 different days. Tests from before version 2.1.0 do not count, because they were measured differently."
     // A stable bearing for each server (from its id), so a server sits at the same place in every test.
     function bearing(uid) {
         var h = 2166136261
@@ -119,10 +119,10 @@ Card {
             }
         }
         Para { visible: hc.baseTied; small: true
-               text: "Automatic DNS was tied with the fastest in this test. The difference is within the 95% range or too small to notice, so a change would not be felt." }
+               text: "Automatic DNS was tied with the fastest in this test. A change of servers would make no noticeable difference." }
         Para { visible: !!hc.best && !hc.base; small: true
-               text: hc.baseUnranked ? "Automatic DNS was in this test but failed the reliability checks, so it is listed under Not ranked and the scores are not compared with it."
-                                     : "Automatic DNS was not in this test, so these scores cannot be compared with the DNS this network uses now. Include it in the next test." }
+               text: hc.baseUnranked ? "Automatic DNS failed the reliability checks in this test. It is listed under Not ranked. The scores are not compared with it."
+                                     : "Automatic DNS was not in this test. Include it in the next test to compare these scores with the DNS this network uses now." }
     }
     // evidence: in how many of the counted tests on this network this server was tied with the fastest
     RowLayout {
@@ -146,24 +146,24 @@ Card {
         }
     }
     Para { visible: !!hc.s && hc.s.profile === "custom"; small: true; Layout.rightMargin: hc.narrow ? 0 : radar.width + 20
-           text: "Custom tests can be compared with other tests but do not count toward a recommendation, because their length can change from test to test." }
+           text: "Custom tests can be compared with other tests. They do not count toward a recommendation because their length can change." }
     Flow {
         Layout.fillWidth: true; spacing: 6
         Layout.rightMargin: hc.narrow ? 0 : radar.width + 20
         Tag { visible: !!hc.s && !!hc.s.previous_on_network && hc.s.previous_on_network.warm; tone: "warn"; glyph: "\uE7BA"
               text: "Router cache may be warm"
-              tip: hc.s && hc.s.previous_on_network && hc.s.previous_on_network.gap_minutes != null ? "This test started " + Math.round(hc.s.previous_on_network.gap_minutes) + " min after the previous test on this network. The router may still hold answers from it, which makes Automatic DNS look faster than usual." : "" }
+              tip: hc.s && hc.s.previous_on_network && hc.s.previous_on_network.gap_minutes != null ? "This test started " + Math.round(hc.s.previous_on_network.gap_minutes) + " min after the previous test on this network. The router may still hold answers from it. Automatic DNS then looks faster than usual." : "" }
         Tag { visible: !!hc.s && !!hc.s.network && !!hc.s.network.provider && !!hc.s.network.provider.label; tone: "mute"
               text: hc.s && hc.s.network && hc.s.network.provider ? (hc.s.network.provider.shown || hc.s.network.provider.label) : ""
-              tip: "Internet provider during this test. One internet provider can use several network numbers (ASNs), so the number can change while the network stays the same." }
+              tip: "Internet provider during this test. A provider can have several network numbers (ASNs). The number can change while the network stays the same." }
         Tag { visible: !!hc.s; tone: "mute"; text: hc.s ? (hc.s.profile_title || hc.s.profile) + " test" + (hc.s.time_of_day ? ", " + hc.s.time_of_day : "") : ""
               tip: hc.s && hc.s.peak_hours ? "Peak hours on this network: " + theme.hours(hc.s.peak_hours) + ". Most of the test ran " + (hc.s.time_of_day === "peak" ? "inside" : "outside") + " them." : "" }
     }
     BtnRow {
         Layout.rightMargin: hc.narrow ? 0 : radar.width + 20
-        Btn { text: "Open report"; glyph: "\uE8A5"; tip: "One page with every result, for printing or sharing (report.html)"
+        Btn { text: "Open report"; glyph: "\uE8A5"; tip: "Opens the report in your browser. It is one page with every result (report.html)."
               onClicked: backend.openFolder(hc.current.path + "/report.html") }
-        Btn { text: "Open test folder"; glyph: "\uE838"; tip: "Results as CSV and text, the analysis, and every lookup sent"
+        Btn { text: "Open test folder"; glyph: "\uE838"; tip: "Opens the folder with the results as CSV and text and every lookup sent"
               onClicked: backend.openFolder(hc.current.path) }
     }
 }

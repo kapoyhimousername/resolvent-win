@@ -105,31 +105,46 @@ Item {
             GradientStop { position: Math.min(1, gs.s.glowPx / Math.max(1, gs.height)); color: "transparent" }
         }
     }
-    Shape {                                    // the wash and the rim, antialiased at any scaling
+    Loader {                                   // feature cards: a radial tint under the motif (top right)
+        anchors.fill: parent
+        active: gs.level === 3
+        sourceComponent: Shape {
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeWidth: -1
+                fillGradient: RadialGradient {
+                    centerX: gs.width * 0.82; centerY: gs.height * 0.30; focalX: centerX; focalY: centerY
+                    centerRadius: Math.max(gs.width, gs.height) * 0.7
+                    GradientStop { position: 0; color: gs.s.wash }
+                    GradientStop { position: 1; color: "transparent" }
+                }
+                PathRectangle { x: 0; y: 0; width: gs.width; height: gs.height; radius: gs.r
+                                topLeftRadius: gs.rBig; bottomRightRadius: gs.rBig }
+            }
+        }
+    }
+    Loader {                                   // the pointer's highlight on the face, only while it shows
+        anchors.fill: parent
+        active: gs.lightAmt > 0
+        sourceComponent: Shape {
+            preferredRendererType: Shape.CurveRenderer
+            opacity: gs.lightAmt
+            ShapePath {
+                strokeWidth: -1
+                fillGradient: RadialGradient {
+                    centerX: gs.light.x; centerY: gs.light.y; focalX: centerX; focalY: centerY
+                    centerRadius: Math.max(140, Math.min(gs.width, gs.height) * 0.9)
+                    GradientStop { position: 0; color: Qt.rgba(1, 1, 1, theme.dark ? 0.075 : 0.45) }
+                    GradientStop { position: 1; color: "transparent" }
+                }
+                PathRectangle { x: 0; y: 0; width: gs.width; height: gs.height; radius: gs.r
+                                topLeftRadius: gs.rBig; bottomRightRadius: gs.rBig }
+            }
+        }
+    }
+    Shape {                                    // the rim, antialiased at any scaling
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
-        ShapePath {                            // feature cards: a radial tint under the motif (top right)
-            strokeWidth: -1
-            fillGradient: RadialGradient {
-                centerX: gs.width * 0.82; centerY: gs.height * 0.30; focalX: centerX; focalY: centerY
-                centerRadius: Math.max(gs.width, gs.height) * 0.7
-                GradientStop { position: 0; color: gs.level === 3 ? gs.s.wash : "transparent" }
-                GradientStop { position: 1; color: "transparent" }
-            }
-            PathRectangle { x: 0; y: 0; width: gs.width; height: gs.height; radius: gs.r
-                            topLeftRadius: gs.rBig; bottomRightRadius: gs.rBig }
-        }
-        ShapePath {                            // the pointer's highlight on the face
-            strokeWidth: -1
-            fillGradient: RadialGradient {
-                centerX: gs.light.x; centerY: gs.light.y; focalX: centerX; focalY: centerY
-                centerRadius: Math.max(140, Math.min(gs.width, gs.height) * 0.9)
-                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, (theme.dark ? 0.075 : 0.45) * gs.lightAmt) }
-                GradientStop { position: 1; color: "transparent" }
-            }
-            PathRectangle { x: 0; y: 0; width: gs.width; height: gs.height; radius: gs.r
-                            topLeftRadius: gs.rBig; bottomRightRadius: gs.rBig }
-        }
         ShapePath {                            // the rim: lit where the edge faces the light, shaded opposite
             fillColor: "transparent"
             strokeWidth: gs.px * (gs.dpr >= 1.75 ? 2 : 1)

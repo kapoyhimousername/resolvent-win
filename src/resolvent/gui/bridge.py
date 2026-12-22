@@ -36,6 +36,15 @@ SETTINGS_PAGES = {
 }
 
 
+def as_json(data: Any) -> str:
+    """A reply as JSON text. QML parses it into its own objects, which it then reads several times faster than
+    Python ones: a large test opens in half the time. Written on the reader's thread, not the window's."""
+    try:
+        return json.dumps(data, allow_nan=False, default=str)
+    except ValueError:      # NaN and infinity are not JSON: they become null
+        return json.dumps(json.loads(json.dumps(data, default=str), parse_constant=lambda _c: None))
+
+
 def plain(v: Any) -> Any:
     """QML hands over JavaScript values as QJSValue. Turn them into plain dicts and lists for JSON."""
     if hasattr(v, "toVariant"):
@@ -74,7 +83,7 @@ def save_ui(changes: dict[str, Any]) -> None:
 
 
 class Backend(QObject):
-    replied = Signal(int, bool, "QVariant")  # type: ignore[arg-type]  # id, ok, data or the reason it failed
+    replied = Signal(int, bool, str)        # id, ok, and the data or the reason it failed, as JSON text (as_json)
     runEvent = Signal("QVariant")  # type: ignore[arg-type]
     networkEvent = Signal("QVariant")  # type: ignore[arg-type]
     engineFailed = Signal(str)
@@ -126,7 +135,7 @@ class Backend(QObject):
                 self.networkEvent.emit(msg.get("data"))
             elif "id" in msg:
                 self.replied.emit(int(msg["id"]), bool(msg.get("ok")),
-                                  msg.get("data") if msg.get("ok") else msg.get("detail", ""))
+                                  as_json(msg.get("data") if msg.get("ok") else msg.get("detail", "")))
 
     @Slot(str, "QVariant", result=int)
     def call(self, cmd: str, params: Any = None) -> int:
@@ -139,13 +148,13 @@ class Backend(QObject):
         if isinstance(params, dict):
             msg.update(params)
         if not (self.engine and self.engine.conn):
-            self.replied.emit(mid, False, "The test engine is not running.")
+            self.replied.emit(mid, False, as_json("The test engine is not running."))
             return mid
         try:
             with self._lock:
                 send(self.engine.conn, msg)
         except OSError as e:
-            self.replied.emit(mid, False, f"The test engine stopped: {e}")
+            self.replied.emit(mid, False, as_json(f"The test engine stopped: {e}"))
         return mid
 
     def stop(self) -> None:

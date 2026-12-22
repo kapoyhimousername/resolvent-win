@@ -168,7 +168,7 @@ def _stamp(text: str) -> Line:
                     return line
             _, host, port, err = _host_port(hostport) if hostport else ("", "", None, "")
             if err or not host:
-                line.error = err or "This stamp has no hostname, which encrypted DNS needs."
+                line.error = err or "This stamp has no hostname. Encrypted DNS needs one."
                 return line
             # The stamp format's default port for DoH, DoT and DoQ is 443.
             line.protocols = [{0x02: "doh", 0x03: "dot", 0x04: "doq"}[kind]]
@@ -294,7 +294,7 @@ def parse_pins(text: str, hosts: list[str] | None = None) -> list[dict[str, Any]
             else:
                 row["host"], row["ips"] = host, list(dict.fromkeys(_ip(x) for x in rest))
                 if hosts is not None and host not in used:
-                    row["note"] = "No encrypted server in the list above uses this hostname, so these addresses are not used."
+                    row["note"] = "No encrypted server in the list above uses this hostname. These addresses are not used."
         out.append(row)
     seen: set[str] = set()
     for row in out:

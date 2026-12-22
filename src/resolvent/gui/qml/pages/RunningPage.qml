@@ -56,7 +56,7 @@ ScrollView {
         if (prog.phase === "probes") return "Lookups finished. Timing connections to the website addresses each server returned…"
         if (prog.phase === "owners") return "Identifying the networks of the returned addresses… " + prog.owners_done + " of " + prog.owners_total + "."
         // the counts are in the Lookups tile, so this line says what the test is doing
-        return "Sending lookups to every server in a shuffled order" + (prog.rounds > 1 ? ", round " + prog.round + " of " + prog.rounds : "") + "."
+        return "Sending lookups to every server in random order" + (prog.rounds > 1 ? ", round " + prog.round + " of " + prog.rounds : "") + "."
     }
     function clock(sec) { sec = Math.max(0, Math.round(sec)); var m = Math.floor(sec / 60), x = sec % 60
                           return m + ":" + (x < 10 ? "0" : "") + x }
@@ -79,7 +79,7 @@ ScrollView {
                 title: pg.state === "finished" ? "Test finished" : pg.state === "failed" ? "Test stopped by an error"
                        : (pg.app && pg.app.detected ? pg.app.detected.network.name : "")
                 helpTitle: "How does Resolvent keep the test fair?"
-                helpBody: "It asks the servers in a shuffled order at an even pace, so no server gets a quieter moment than another. It also pings the router every second, and lookups sent while the router was slow are excluded for every server alike."
+                helpBody: "Every server gets the same domains in a random order at the same pace. Half of the domains are looked up 8 at a time, as when a page opens. Resolvent also pings the router every second. Lookups from moments when the router was slow or many servers lost packets are set aside for every server."
             }
             Para { visible: pg.state === "running" || pg.state === "stopping"; text: pg.phaseText() }
             // The gauge: time so far against the expected length on a radar dial, with the four numbers that
@@ -139,11 +139,11 @@ ScrollView {
                                     s: "of lookups so far", tone: pg.prog && pg.prog.errors === 0 && pg.prog.queries > 0 ? "good" : ""}},
                             {k: "Excluded time", v: pg.prog ? Math.round(pg.prog.set_aside_s || 0) + " s" : "0 s",
                              s: pg.prog && pg.prog.ping_ms != null ? "Router ping " + Math.round(pg.prog.ping_ms) + " ms" : "No router ping",
-                             tone: "", tip: "Time when the PC paused or most servers failed at once. Lookups from that time are not counted for any server. Router delays are excluded too, when the test is analyzed.",
+                             tone: "", tip: "Time when the PC paused or most servers failed at once. Lookups from that time count for no server. Router delays are set aside later when the test is analyzed.",
                              back: {k: "Counted time", v: pg.prog && pg.prog.elapsed_s > 0 ? Math.max(0, Math.round(100 * (1 - (pg.prog.set_aside_s || 0) / pg.prog.elapsed_s))) + "%" : "-",
                                     s: "of the test so far", tone: ""}},
                             {k: "Pace", v: pg.prog ? pg.prog.rate.toFixed(1) + " per second" : "", s: pg.prog ? pg.prog.units_live + (pg.prog.units_live === 1 ? " server in the test" : " servers in the test") : "",
-                             tone: "", tip: "Lookups per second, kept under the limits in Settings > Limits and scoring",
+                             tone: "", tip: "Lookups per second. The limits are in Settings > Limits and scoring.",
                              back: {k: "Fastest so far", v: pg.fastest ? pg.fastest.median_ms.toFixed(1) + " ms" : "-",
                                     s: pg.fastest ? pg.fastest.label : "Median lookup time", tone: ""}}]
                         // inset live tiles on the feature card: each flips now and then to a related number
@@ -178,7 +178,7 @@ ScrollView {
             Connections { target: pg; function onStateChanged() { if (pg.state === "finished") doneEcho.play() } }
             Para { visible: pg.detail !== ""; text: pg.state === "failed" ? pg.detail : "The test ended early because " + (pg.detail === "stopped by you" ? "you stopped it" : pg.detail) + ". The results cover what was measured until then." }
             BtnRow {
-                Btn { visible: pg.state === "running"; text: "Stop test"; glyph: "\uE711"; tip: "Ends the test now. Results cover what was measured until then, and a stopped test does not count toward a recommendation."
+                Btn { visible: pg.state === "running"; text: "Stop test"; glyph: "\uE711"; tip: "Ends the test now. The results cover what was measured until then. A stopped test does not count toward a recommendation."
                       onClicked: { pg.state = "stopping"; pg.app.call("stop", {}) } }
                 Btn { visible: pg.state === "finished"; text: "View results"; glyph: "\uE9D9"; accent: true
                       onClicked: pg.app.page = "results" }
@@ -193,7 +193,7 @@ ScrollView {
             Layout.fillWidth: true
             Heading { eyebrow: "Live"; title: "Median lookup time so far"
                       helpTitle: "Is this the final ranking?"
-                      helpBody: "No. This is the median lookup time of each server so far, on connections that were already open. The final score also counts failed lookups, the slowest lookups, and how distant each answer is." }
+                      helpBody: "No. This is the median lookup time of each server so far. The final score also counts slow, resent and failed lookups, new connections, and the distance of the answers." }
             Repeater {
                 model: pg.board
                 // On a narrow window the name gets a line of its own above the bar, so it is not cut short.
@@ -222,7 +222,7 @@ ScrollView {
             Layout.fillWidth: true
             Heading { eyebrow: "Log"; title: "Test events"
                       helpTitle: "What do these events mean?"
-                      helpBody: "Pauses, blocked protocols and slow moments, newest first. A server with too many errors within 30 seconds is paused for 60 seconds, which usually means its DNS provider limits how many lookups it answers. Every event is also saved in the test folder." }
+                      helpBody: "The list shows pauses, blocked protocols and slow moments. The newest is first. A server with too many errors within 30 seconds is paused for 60 seconds. Its DNS provider may limit how many lookups it answers." }
             Repeater {
                 model: pg.events.slice(-10).reverse()
                 delegate: Para { required property var modelData; small: true; text: modelData }

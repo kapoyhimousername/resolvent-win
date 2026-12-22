@@ -42,7 +42,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Heading { eyebrow: "Websites"; title: "Websites timed over HTTPS"
                   helpTitle: "Why time websites?"
-                  helpBody: "A server can answer lookups quickly but send you to a distant website server, which makes every page from that website slower. After the lookups, Standard and Thorough tests connect to each website at the address each server returned and time the first byte over HTTPS. Each entry is the address of one file, so every test times the same download." }
+                  helpBody: "A DNS server can answer quickly and still point to a distant website server. Pages from that website then load slowly. Standard and Thorough tests connect to each website at the address each server returned and time the first byte over HTTPS. Each entry is the address of one file." }
         Para { small: true; text: sec.http.length + " of up to 40 websites" }
         Repeater {
             model: sec.http
@@ -75,7 +75,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Heading { eyebrow: "Uncached lookups"; title: "Zones for uncached lookups"
                   helpTitle: "What are uncached lookups?"
-                  helpBody: "Lookups that no cache can answer. A test asks for a random, made-up name under each of these domains, so the server must ask the domain's own name servers. Use domains whose name servers answer quickly and reliably.\n\nChoose what a missing name returns: No such name (NXDOMAIN) for most domains, or No records (NODATA) for domains that answer every name." }
+                  helpBody: "A test looks up random, made-up names under each of these domains. No cache holds them. The server has to ask the domain's own name servers. Use domains whose name servers answer quickly.\n\nMost domains return No such name (NXDOMAIN) for a missing name. Choose No records (NODATA) for domains that answer every name." }
         Repeater {
             model: sec.zones
             delegate: ColumnLayout {
@@ -92,11 +92,11 @@ ColumnLayout {
                     Field { Layout.fillWidth: true; text: zr.modelData.zone; placeholderText: "wikipedia.org"
                             bad: sec.problemFor("uncached_zone." + zr.index) !== ""; Accessible.name: "Zone " + (zr.index + 1)
                             onTextEdited: sec.setZone(zr.index, "zone", text.trim()) }
-                    Field { Layout.fillWidth: true; text: zr.modelData.operator || ""; placeholderText: "Who runs it, for example Wikimedia"
+                    Field { Layout.fillWidth: true; text: zr.modelData.operator || ""; placeholderText: "The organization that runs it. For example: Wikimedia"
                             Accessible.name: "Name server operator of zone " + (zr.index + 1)
                             onTextEdited: sec.setZone(zr.index, "operator", text) }
-                    Seg { items: [{id: "nxdomain", name: "No such name", tip: "A made-up name returns NXDOMAIN, as on most domains"},
-                                  {id: "nodata", name: "No records", tip: "A made-up name returns NODATA, as on domains that answer every name"}]
+                    Seg { items: [{id: "nxdomain", name: "No such name", tip: "A made-up name returns NXDOMAIN. Most domains do this."},
+                                  {id: "nodata", name: "No records", tip: "A made-up name returns NODATA. Domains that answer every name do this."}]
                           current: zr.modelData.expect; onPicked: function (id) { sec.setZone(zr.index, "expect", id) } }
                     Btn { text: "Remove"; enabled: sec.zones.length > 1; tip: sec.zones.length > 1 ? "" : "At least 1 zone is needed"
                           onClicked: { var a = sec.zones.slice(); a.splice(zr.index, 1); sec.zones = a; sec.dirty = true } }

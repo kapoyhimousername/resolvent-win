@@ -8,10 +8,12 @@ CSS rgba() values from the mockup are written here as #AARRGGBB.
 from __future__ import annotations
 
 import os
+import re
 from typing import Any
 
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 from PySide6.QtGui import QGuiApplication
+from PySide6.QtQml import QQmlPropertyMap
 
 
 def _rgba(r: int, g: int, b: int, a: float) -> str:
@@ -21,7 +23,8 @@ def _rgba(r: int, g: int, b: int, a: float) -> str:
 # The "Echo Field" palette (design brief 2.2). Roles keep one meaning everywhere: acc (signal blue) is what
 # you can act on or what is selected, cy (echo cyan) is live data, ember is the pick (the recommended server,
 # from the logo's arrow), grn is faster than Automatic DNS, amb a warning, red a failure. Text colors were
-# checked for WCAG contrast against the composited card surfaces.
+# checked against the composited card surfaces for APCA contrast: body text at Lc 75 or more, small interface
+# text at Lc 60 or more, in light and dark.
 LIGHT: dict[str, str] = {
     "canvas": "#d8e1ee", "win": "#eef3fa", "sheet": _rgba(238, 243, 250, .80),
     "card": _rgba(255, 255, 255, .74), "card2": _rgba(255, 255, 255, .52), "solid": "#ffffff",
@@ -44,12 +47,12 @@ DARK: dict[str, str] = {
     "canvas": "#05080f", "win": "#0a1120", "sheet": _rgba(10, 17, 32, .86),
     "card": _rgba(24, 36, 62, .62), "card2": _rgba(36, 51, 82, .45), "solid": "#152038",
     "well": _rgba(3, 8, 18, .40), "stroke": _rgba(150, 185, 255, .11), "stroke2": _rgba(150, 185, 255, .22),
-    "tx": "#ecf2fb", "tx2": "#b6c3d9", "tx3": "#8f9eb8", "tx3Hi": "#a3b1c8",
-    "acc": "#5aaeff", "acc2": "#4fc3ff", "accVivid": "#4aa3ff", "accTx": "#04101f", "accBg": _rgba(90, 174, 255, .16),
+    "tx": "#ecf2fb", "tx2": "#c5d0e3", "tx3": "#a9b6ce", "tx3Hi": "#b6c2d8",
+    "acc": "#74bbff", "acc2": "#4fc3ff", "accVivid": "#4aa3ff", "accTx": "#04101f", "accBg": _rgba(90, 174, 255, .16),
     "cy": "#4fd8f3", "cyVivid": "#2fd0ee", "cyBg": _rgba(79, 216, 243, .14),
-    "ember": "#ff9a52", "emberVivid": "#ff8a3d", "emberBg": _rgba(255, 154, 82, .16),
+    "ember": "#ffa766", "emberVivid": "#ff8a3d", "emberBg": _rgba(255, 154, 82, .16),
     "amb": "#f7c15a", "ambBg": _rgba(247, 193, 90, .16), "grn": "#4ade9f", "grnVivid": "#4ade9f",
-    "grnBg": _rgba(74, 222, 159, .14), "red": "#ff8077", "redBg": _rgba(255, 128, 119, .16),
+    "grnBg": _rgba(74, 222, 159, .14), "red": "#ff9790", "redBg": _rgba(255, 128, 119, .16),
     "redLine": _rgba(255, 128, 119, .45),
     "track": _rgba(150, 185, 255, .10), "ring": _rgba(79, 216, 243, .12), "glow": _rgba(79, 216, 243, .28),
     "glowAcc": _rgba(90, 174, 255, .35), "glowGrn": _rgba(74, 222, 159, .30), "glowEmber": _rgba(255, 154, 82, .30),
@@ -93,6 +96,16 @@ SURFACE_DARK: dict[str, dict[str, Any]] = {
 MODES = ("auto", "light", "dark")
 
 
+_SENTENCE_END = re.compile(r"(?<=[a-z0-9)%\"][.?!]) (?=[A-Z0-9%])")
+
+
+def sentence_lines(text: str) -> str:
+    """One sentence per line, so a tip or a note of several sentences can be scanned. Short texts stay as they are."""
+    if len(text) < 80:
+        return text
+    return "\n".join(_SENTENCE_END.sub("\n", part) for part in text.split("\n"))
+
+
 class Theme(QObject):
     changed = Signal()
 
@@ -101,8 +114,23 @@ class Theme(QObject):
         self._mode = mode if mode in MODES else "auto"
         self._mica = False
         self._text = text_scale()
+        # Colors and surfaces sit in property maps, which QML reads without calling Python. Thousands of bindings
+        # use them, and with a Python property each read copied the whole palette. A theme change then updates
+        # only the values that differ.
+        self._c, self._surface = QQmlPropertyMap(), QQmlPropertyMap()
+        self._c.setParent(self)
+        self._surface.setParent(self)
+        self._fill()
+        self.changed.connect(self._fill)
         hints = QGuiApplication.styleHints()
         hints.colorSchemeChanged.connect(lambda *_: self.changed.emit())
+
+    def _fill(self) -> None:
+        dark = self._get_dark()
+        for target, values in ((self._c, DARK if dark else LIGHT), (self._surface, SURFACE_DARK if dark else SURFACE_LIGHT)):
+            for k, v in values.items():
+                if target.value(k) != v:
+                    target.insert(k, dict(v) if isinstance(v, dict) else v)
 
     def _system_dark(self) -> bool:
         return QGuiApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark
@@ -110,14 +138,14 @@ class Theme(QObject):
     def _get_dark(self) -> bool:
         return self._mode == "dark" or (self._mode == "auto" and self._system_dark())
 
-    def _get_c(self) -> dict[str, Any]:
-        return dict(DARK if self._get_dark() else LIGHT)
+    def _get_c(self) -> QObject:
+        return self._c
 
     def _get_text(self) -> float:
         return self._text
 
-    def _get_surface(self) -> dict[str, Any]:
-        return {k: dict(v) for k, v in (SURFACE_DARK if self._get_dark() else SURFACE_LIGHT).items()}
+    def _get_surface(self) -> QObject:
+        return self._surface
 
     def reload_text(self) -> None:
         """Read the Windows text size again (it was changed in Settings while the window was open)."""
@@ -162,6 +190,11 @@ class Theme(QObject):
         Nouns that do not just add "s" are not passed here."""
         return f"{n} {noun if n == 1 else noun + 's'}"
 
+    @Slot(str, result=str)
+    def lines(self, text: str) -> str:
+        """sentence_lines for the window's tips and notes."""
+        return sentence_lines(text)
+
     @Slot(str)
     def setMode(self, mode: str) -> None:  # noqa: N802  (QML naming)
         if mode in MODES and mode != self._mode:
@@ -169,12 +202,12 @@ class Theme(QObject):
             self.changed.emit()
 
     dark = Property(bool, _get_dark, notify=changed)
-    c = Property("QVariantMap", _get_c, notify=changed)  # type: ignore[arg-type]  # PySide accepts Qt type names
+    c = Property(QObject, _get_c, constant=True)
     mode = Property(str, _get_mode, notify=changed)
     mica = Property(bool, _get_mica, notify=changed)
     micaOverlay = Property(float, _get_mica_overlay, notify=changed)  # noqa: N815  (QML naming)
     text = Property(float, _get_text, notify=changed)   # Windows "Text size" (Accessibility), 1.0 to 2.25
-    surface = Property("QVariantMap", _get_surface, notify=changed)  # type: ignore[arg-type]  # glass by elevation
+    surface = Property(QObject, _get_surface, constant=True)            # glass by elevation
 
 
 

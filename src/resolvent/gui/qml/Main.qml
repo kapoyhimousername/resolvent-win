@@ -65,7 +65,7 @@ Window {
         target: backend
         function onReplied(id, ok, data) {
             var cb = win.pending[id]
-            if (cb) { delete win.pending[id]; cb(ok, data) }
+            if (cb) { delete win.pending[id]; cb(ok, JSON.parse(data)) }
         }
         function onReadyChanged() {
             if (backend.ready) {

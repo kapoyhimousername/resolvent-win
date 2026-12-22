@@ -49,6 +49,11 @@ def is_imported(run: Path) -> bool:
 def load_summary(run: Path, cfg: Config | None = None) -> dict[str, Any]:
     """The run's summary.json, rebuilt first when an older version of Resolvent wrote it, or when the scoring
     settings or the device list changed since it was judged (then it is judged by the current ones)."""
+    with paths.lock_for(run / "judge"):     # the test list and the decision can ask for one test at the same moment
+        return _load_summary(run, cfg)
+
+
+def _load_summary(run: Path, cfg: Config | None) -> dict[str, Any]:
     s = run / "summary.json"
     stale, rejudge = True, False
     scoring = analyze.scoring_of(cfg.analysis) if cfg else None
@@ -244,7 +249,7 @@ def _device_decisions(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
             if d.get("picks") and (not entered or act == "change"):
                 counts[tuple(d["picks"])] += 1
         if not counts and not current:
-            verdict = ("The servers this device uses now were not in these tests, so there is no keep or change "
+            verdict = ("The servers this device uses now were not in these tests. There is no keep or change "
                        "answer yet." if entered else
                        "No server this device can use was reliable enough to rank in these tests.")
             out.append({"device_id": did, "name": names[did], "picks": [], "labels": [], "won": 0, "runs": n,
@@ -287,7 +292,7 @@ def _device_decisions(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 + f" tied with the fastest in {won} of {count(n, 'test')}."
         else:
             outcome = "keep"
-            verdict = ("No server was tied with the fastest in 3 of every 4 tests, so none is recommended. Enter "
+            verdict = ("No server was tied with the fastest in 3 of every 4 tests. None is recommended. Enter "
                        "the servers this device uses now in Settings > Devices to get a keep or change answer.")
         out.append({"device_id": did, "name": names[did], "picks": list(best), "labels": [labels.get(u, u) for u in best],
                     "won": won, "runs": n, "need": need, "changes": changes, "deltas": deltas,
@@ -417,8 +422,8 @@ def decision(summaries: list[dict[str, Any]]) -> list[dict[str, Any]]:
             # The DNS the router hands out keeps up with the fastest: a change would not be felt. Speed is
             # then no reason to change, and the user can decide on other grounds.
             verdict = ("Automatic DNS, the DNS your router gives devices, was tied with the fastest in at least 3 of "
-                       "every 4 tests, so a change would make no noticeable difference in speed. Change only for "
-                       "another reason, such as filtering or encrypted DNS.")
+                       "every 4 tests. A change would make no noticeable difference in speed. Filtering or encrypted DNS "
+                       "can still be a reason to change.")
         elif picks:
             names = [p["label"] for p in picks[:3]]
             listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + (", and " if len(names) > 2 else " and ") + names[-1]
@@ -426,7 +431,7 @@ def decision(summaries: list[dict[str, Any]]) -> list[dict[str, Any]]:
                        f"{'is' if len(names) == 1 else 'are'} {listed}. "
                        + ("It was" if len(names) == 1 else "Each was") + " tied with the fastest in at least 3 of every 4 tests.")
         else:
-            verdict = ("No server was tied with the fastest in 3 of every 4 tests, so no change is recommended. Keep "
+            verdict = ("No server was tied with the fastest in 3 of every 4 tests. No change is recommended. Keep "
                        "the DNS servers you use now.")
         runs_sorted = sorted(runs, key=lambda s: s.get("started") or 0)
         top = [t["uid"] for t in sorted(tally.values(), key=lambda t: (-t["tied"], 1e9 if t["mean_score"] is None else t["mean_score"]))[:12]]

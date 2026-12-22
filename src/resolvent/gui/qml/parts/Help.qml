@@ -59,7 +59,13 @@ AbstractButton {
         contentItem: Column {
             spacing: 6
             Text { width: tipPop.availableWidth; text: h.title; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold; wrapMode: Text.Wrap }
-            Text { width: tipPop.availableWidth; text: h.body; color: theme.c.tx2; font.pixelSize: Math.round(13 * theme.text); lineHeight: 1.4; wrapMode: Text.Wrap }
+            // one sentence per line, with a little air between them
+            Repeater {
+                model: tipPop.visible ? theme.lines(h.body).split("\n").filter(function (t) { return t !== "" }) : []
+                delegate: Text { required property string modelData
+                                 width: tipPop.availableWidth; text: modelData; color: theme.c.tx2; font.pixelSize: Math.round(13 * theme.text)
+                                 lineHeight: 1.35; wrapMode: Text.Wrap }
+            }
         }
     }
 }

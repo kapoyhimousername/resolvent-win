@@ -1,6 +1,6 @@
 // Resolvent's tooltip: the Basic tooltip on a rounded overlay surface with a soft shadow. It pops in from
 // 94% with a slight overshoot and fades out faster. Lines wrap at about 320 px (at 100% text size), about
-// 50 to 60 characters, a comfortable reading length. Every other control comes from the Basic style (see
+// 50 to 60 characters, a comfortable reading length. Each sentence starts on its own line. Every other control comes from the Basic style (see
 // qmldir).
 import QtQuick
 import QtQuick.Effects
@@ -27,11 +27,11 @@ T.ToolTip {
         NumberAnimation { property: "opacity"; from: 1; to: 0; duration: typeof motion !== "undefined" ? motion.tap : 0 }
     }
     contentItem: Text {
-        text: control.text
+        text: typeof theme !== "undefined" ? theme.lines(control.text) : control.text
         font: control.font
         wrapMode: Text.Wrap
         color: control.palette.toolTipText
-        lineHeight: 1.15
+        lineHeight: 1.25
     }
     background: Item {
         RectangularShadow {
