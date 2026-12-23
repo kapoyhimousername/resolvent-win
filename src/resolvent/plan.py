@@ -12,6 +12,14 @@ from urllib.parse import urlsplit
 
 from .config import ENCRYPTED, Config, Profile
 
+# How tests are measured. Raised when results of an older version cannot be added to newer ones: Decide counts
+# only tests with the current number (1: up to 2.0.0. 2: the same uncached zones for every server, lookups in
+# bursts, 20 lookups a second).
+METHOD = 2
+BURST_SIZE = 8         # lookups sent at the same moment to one server, as when a page opens
+BURST_SHARE = 0.5      # share of the common names that are looked up in bursts, the rest one at a time
+BURST_MAX = 10         # bursts per server and round at most
+
 PROTO_LABEL = {"udp": "UDP", "tcp": "TCP", "dot": "DoT", "doh": "DoH", "doh3": "DoH3", "doq": "DoQ"}
 
 
@@ -67,6 +75,7 @@ class Task:
     zone: str = ""
     rdtype: str = "A"
     not_before: float = 0.0
+    burst: int = 0       # lookups with the same number go out together (0: on its own)
 
 
 @dataclass
@@ -239,7 +248,6 @@ def build(cfg: Config, prof: Profile, choices: Choices, *, network_dns: list[str
     rounds: list[dict[str, list[Task]]] = []
     round_names: list[list[tuple[str, str, str]]] = []
     repeat_names: list[set[str]] = []
-    counter = 0
     for rnd in range(prof.rounds):
         rr = random.Random(seed + rnd * 7919)
         names = [(n, s, rr.choices(types, weights)[0]) for n, s in _sample_names(cfg, sets, prof.sample_names, rr)]
@@ -247,22 +255,28 @@ def build(cfg: Config, prof: Profile, choices: Choices, *, network_dns: list[str
         rep = {n for n, _, _ in rng.sample(names, min(prof.repeats, len(names)))}
         repeat_names.append(rep)
         per_unit: dict[str, list[Task]] = {}
+        # which names go out together: the same groups for every server, so servers stay comparable
+        order = rr.sample(names, len(names))
+        bursts = min(BURST_MAX, int(len(names) * BURST_SHARE) // BURST_SIZE)
+        together = [order[b * BURST_SIZE:(b + 1) * BURST_SIZE] for b in range(bursts)]
         for ui, u in enumerate(units):
-            tasks = [Task("popular", n, set_id=s, rdtype=t) for n, s, t in names]
+            tasks = [Task("popular", n, set_id=s, rdtype=t) for n, s, t in order[bursts * BURST_SIZE:]]
             for k in range(prof.uncached):
                 if not zones:
                     break
-                z = zones[(counter + k) % len(zones)]
+                # the same zones for every server: some zones answer slowly for everyone
+                z = zones[(rnd * prof.uncached + k) % len(zones)]
                 tasks.append(Task("uncached", f"{tag}-{pysecrets.token_hex(4)}.{z.zone}", zone=z.zone))
-            counter += prof.uncached
             if u.encrypted:
                 for _ in range(prof.fresh_connections):
                     tasks.append(Task("fresh", rng.choice(names)[0] if names else "example.com"))
             if rnd == 0:
                 for h in http_hosts:
                     tasks.append(Task("http-dns", h, rdtype=http_type))
-            random.Random(seed ^ (ui * 104729 + rnd)).shuffle(tasks)
-            per_unit[u.uid] = tasks
+            groups = [[t] for t in tasks] + [[Task("popular", n, set_id=s, rdtype=t, burst=b + 1) for n, s, t in g]
+                                             for b, g in enumerate(together)]
+            random.Random(seed ^ (ui * 104729 + rnd)).shuffle(groups)
+            per_unit[u.uid] = [t for g in groups for t in g]
         rounds.append(per_unit)
 
     steered = {sid for sid in sets if cfg.domain_sets[sid].steered}

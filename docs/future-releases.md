@@ -1,12 +1,12 @@
 # Planned for future releases
 
-Things Vince asked to keep for a later release of Resolvent. None of them is in 2.0.0. Each entry says what was asked, what 2.0.0 does today, and what has to be settled before the work starts.
+Things Vince asked to keep for a later release of Resolvent. None of them is in 2.1.0. Each entry says what was asked, what the current release does, and what has to be settled before the work starts.
 
 ## 1. Testing on the Converge and Flint 2 network
 
 **Asked for:** Resolvent for Windows should also test the Converge and Flint 2 network in a later release.
 
-**In 2.0.0:** that network is recognized by the Flint 2's hardware (MAC) address, or by its address together with Converge as the provider, and testing is turned off there (requirement R01 and R33). Resolvent 1.2.0 on Linux tests it with its own `converge-flint2` profile.
+**In 2.1.0:** that network is recognized by the Flint 2's hardware (MAC) address, or by its address together with Converge as the provider, and testing is turned off there (requirement R01 and R33). Resolvent 1.2.0 on Linux tests it with its own `converge-flint2` profile.
 
 **What testing it properly needs (from Resolvent 1.2.0):**
 
@@ -35,18 +35,33 @@ When the user chooses Linux, the installer offers two choices:
 - **One file cannot run on both systems.** A Windows installer (.exe) does not run on Linux, and a Linux script does not run on Windows. The usual answers are one download that holds both, with a small starter for each system, or a website or release page with one download per system. The choice above (password or "I don't know") then belongs to the Linux starter, because it runs on the ThinkBook.
 - **The password check must not leak the password.** The PLDT Deco also answers at 192.168.254.1. The installer must check the router's SSH host key against a known key before it sends the password (Resolvent 1.2.0 already works this way). Otherwise, on the Deco network, the Flint 2's root password would be sent to the Deco.
 - **The password itself is never stored in the installer or the repository.** The installer only uses it once, to decide which version to install. Where Resolvent keeps it afterwards is the same question as in section 1.
-- **The repository is public.** The Flint 2 version's code shows details of the home network (addresses, ports, the router's design). A choice to make: keep that version in a private repository or a private release, or accept that it is public. The password prompt hides the option in the installer, not in the published code.
+- **The repository is public.** The Flint 2 version's code shows details of the home network (addresses, ports, the router's design). A choice to make: keep that version in a private repository or a private release, or accept that it is public. The password prompt hides the option in the installer. The published code still shows it.
 
-## 3. Taskbar icon on the first start from the installer
+## 3. Domain and resolver lists from the internet
 
-- **What was asked (10 December 2026):** when Resolvent is started from the installer's last page ("Start Resolvent"), its taskbar button shows a blank, generic icon. Every later start, from the Start menu, the desktop or the exe, shows the Resolvent icon. Left for a later release, because only that first start is affected.
-- **What 2.0.0 does:** the process sets its AppUserModelID before the first window, the Start menu and desktop shortcuts carry the same ID, and the window itself carries the ID, the relaunch icon (the exe's first icon) and the relaunch name (`winshell.set_window_identity`, checked by the Windows UI test). The blank icon still appears on that first start, so the window's own values are not what Windows reads at that moment.
-- **What is needed:** find what the taskbar reads for a process started by the installer. Ideas to test, none verified yet:
-  - Start Resolvent through its new Start menu shortcut instead of the exe (Inno Setup `[Run]` with the shortcut and the `shellexec` flag), so Windows links the window to the shortcut it just created.
-  - Tell the shell about the new shortcut before starting the app (`SHChangeNotify`, or Inno Setup's `ChangesAssociations`).
-  - Check whether the installer's process (and the access token it passes on) changes how the taskbar finds the icon, for example by starting the app with Inno Setup's `runasoriginaluser` flag.
-- **To settle first:** a way to reproduce it on a Windows runner, so a fix can be checked without a manual install.
+**Asked for (10 December 2026):** Resolvent could load lists of domains (the most visited websites, for example) and lists of public resolvers from the internet instead of only its built-in lists.
+
+**In 2.1.0:** the lists are built in and can be edited in Settings > Domains and Settings > Resolvers. Nothing is downloaded.
+
+**What it needs:**
+
+- Sources with a license that allows this use and a format that stays stable. Candidates to check: the Tranco list for domains, and the public resolver lists of the dnscrypt-proxy project and AdGuard.
+- A fixed copy per test. A list that changes between tests makes them impossible to compare, so each test has to save the version it used, and a recommendation may only add up tests with the same list.
+- A check of what is downloaded: size, valid names, and no execution of anything in it.
+- A clear switch, off by default. Resolvent makes no request of its own today, and the manual's privacy section says so.
+
+**To settle first:** whether a world list helps at all. The built-in lists were chosen for the websites, apps and games of this household and the Philippines. A list of the most visited websites in the world describes other people's lookups.
+
+## 4. Saving a report as a PDF
+
+**Asked for (23 December 2026):** a PDF copy of `report.html`, A4 landscape.
+
+**In 2.1.0:** the report has a print style (A4 landscape, every details section open, no floating bar). The browser's **Print > Save as PDF** makes the file. A Thorough test with 85 servers prints about 80 pages.
+
+**What it needs:** a page layout of its own with one idea per page and a choice of how much to include, and a way to make the file without a browser. Qt can do this with QtWebEngine, which adds about 150 MB to the installer. Starting Microsoft Edge without a window (`msedge --headless --print-to-pdf`) needs nothing extra and has to be tested on the user's PCs.
+
+**To settle first:** how much of a long test belongs in the PDF.
 
 ## How this file is kept
 
-When a later request is moved here, it gets its own numbered section with the same four parts: what was asked, what the current release does, what is needed, and what has to be settled first. When a release delivers an entry, the entry moves to that release's notes in `docs/MANUAL.md`.
+When a later request is moved here, it gets its own numbered section with the same four parts: what was asked, what the current release does, what is needed, and what has to be settled first. When a release delivers an entry, the entry moves to `CHANGELOG.md` and to that release's notes in `docs/MANUAL.md`.

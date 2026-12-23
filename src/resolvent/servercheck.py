@@ -38,7 +38,7 @@ async def check(cfg: Config, text: str, family: str = "ipv4") -> dict[str, Any]:
         notes += bnotes
         ips = found.get(hosts[0], [])
         if not ips:
-            notes.append(f"Could not look up {hosts[0]}, so no lookup could be sent to it.")
+            notes.append(f"Could not look up {hosts[0]}. No lookup could be sent to it.")
     host = hosts[0] if hosts else ""
     if family == "ipv6":
         ordered = [ip for ip in ips if ":" in ip] or ips
@@ -62,7 +62,7 @@ async def check(cfg: Config, text: str, family: str = "ipv4") -> dict[str, Any]:
             # this PC, so it cannot be tested.
             rcode = r.parsed.rcode if r.ok and r.parsed else ""
             ok = bool(r.ok) and rcode in ("NOERROR", "NXDOMAIN")
-            detail = "" if ok else (f"The server answered {rcode}, so it does not resolve lookups for this PC." if rcode
+            detail = "" if ok else (f"The server answered {rcode}. It does not resolve lookups for this PC." if rcode
                                     else " ".join(x for x in (_sentence(transports.describe_error(r.error)) if r.error else "",
                                                               _sentence(r.detail)) if x) or "No answer.")
             ms = r.elapsed_ms if ok else None

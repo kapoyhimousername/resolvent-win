@@ -59,7 +59,7 @@ ColumnLayout {
             Repeater {
                 model: ["udp", "tcp", "dot", "doh", "doh3", "doq"]
                 delegate: CheckChip { required property var modelData; title: sec.protoNames[modelData]
-                                      on: !!sec.d && sec.d.protocols.indexOf(modelData) >= 0; tip: ({udp: "Unencrypted DNS over UDP, supported by every device", tcp: "Unencrypted DNS over TCP", dot: "DNS over TLS, called Private DNS on Android", doh: "DNS over HTTPS, as in Windows 11, browsers and iOS profiles", doh3: "DNS over HTTPS on HTTP/3", doq: "DNS over QUIC, supported by some apps and routers"})[modelData] || ""
+                                      on: !!sec.d && sec.d.protocols.indexOf(modelData) >= 0; tip: ({udp: "Unencrypted DNS over UDP. Every device supports it.", tcp: "Unencrypted DNS over TCP", dot: "DNS over TLS. Android calls it Private DNS.", doh: "DNS over HTTPS. Windows 11, browsers and iOS profiles use it.", doh3: "DNS over HTTPS on HTTP/3", doq: "DNS over QUIC. Some apps and routers support it."})[modelData] || ""
                                       onFlip: sec.toggle("protocols", modelData) }
             }
         }
@@ -76,8 +76,8 @@ ColumnLayout {
                        error: sec.problemFor(sec.editing, "min_operators"); onChanged: function (v) { sec.set("min_operators", v) } }
         }
         Text { text: "Server use"; color: theme.c.tx; font.weight: Font.DemiBold; font.pixelSize: Math.round(13 * theme.text); Layout.fillWidth: true }
-        Seg { items: [{id: "failover", name: "One at a time", tip: "Asks the first server, and the next only when it fails, as Windows and most phones do"},
-                      {id: "race", name: "All at once", tip: "Asks every server and uses the first answer, as AdGuard Home and some routers can"}]
+        Seg { items: [{id: "failover", name: "One at a time", tip: "Asks the first server and moves to the next one when it fails. Windows and most phones do this."},
+                      {id: "race", name: "All at once", tip: "Asks every server and uses the first answer. AdGuard Home and some routers can do this."}]
               current: sec.d ? (sec.d.selection || "failover") : "failover"; onPicked: function (id) { sec.set("selection", id) } }
         Text { text: "Allowed filtering"; color: theme.c.tx; font.weight: Font.DemiBold; font.pixelSize: Math.round(13 * theme.text); Layout.fillWidth: true }
         Flow {
@@ -113,17 +113,17 @@ ColumnLayout {
                 displayText: currentIndex < 0 ? "Pick a server it uses" : currentText
             }
             Btn { text: "Add"; enabled: pick.currentIndex >= 0 && !!sec.d && (sec.d.current || []).length < sec.d.slots
-                  tip: "Adds the selected server as one this device uses now"
+                  tip: "Adds the selected server to the ones this device uses now"
                   onClicked: { sec.toggle("current", pick.model[pick.currentIndex].spec); pick.currentIndex = -1 } }
         }
         Para { visible: sec.problemFor(sec.editing, "current") !== ""; small: true; color: theme.c.red; text: sec.problemFor(sec.editing, "current") }
-        Para { small: true; text: "Only servers in the resolver list can be selected. To add a server that is not listed, add it in Settings > Resolvers first. With current servers given, a recommendation says whether to keep or change them." }
+        Para { small: true; text: "The list holds the servers from Settings > Resolvers. Add a missing server there first. With current servers entered, a recommendation says whether to keep or change them." }
     }
     Card {
         Layout.fillWidth: true
         Heading { eyebrow: "Devices"; title: "Devices"
                   helpTitle: "Why add devices?"
-                  helpBody: "Results recommend DNS servers for each device listed here, chosen from the servers that device can use: its protocols, its number of DNS servers, and how many different DNS providers it needs. Enter the servers a device uses now, and a recommendation says whether to keep them when nothing is clearly faster." }
+                  helpBody: "Results recommend DNS servers for each device listed here. Each device gets only servers it can use. If you enter the servers a device uses now, a recommendation says whether to keep or change them." }
         Repeater {
             model: sec.devices
             delegate: ColumnLayout {

@@ -35,6 +35,7 @@ class Behavior:
     rate_limit_qps: int | None = None   # queries per second before the limit applies
     rate_limit_action: str = "refused"     # "refused" or "drop"
     rewrite_missing_to: str | None = None   # answer missing names with this IPv4 address
+    in_order: bool = False             # DNS over TLS answers one question after the other
     truncate_udp: bool = False         # set the TC bit on UDP answers, forcing a TCP retry
     ttl: int = 300
     seed: int = 1

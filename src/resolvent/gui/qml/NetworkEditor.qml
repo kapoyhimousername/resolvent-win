@@ -64,7 +64,7 @@ Popup {
                 spacing: 12
                 Heading { eyebrow: "Network"; title: "Edit network"
                           helpTitle: "What do these settings change?"
-                          helpBody: "The name labels this network in results and comparisons. Mobile data tests send fewer lookups per second and show the data they use. Peak hours decide which tests count as peak tests for a recommendation." }
+                          helpBody: "The name appears in results and comparisons. Tests on mobile data send fewer lookups per second and show the data they use. Peak hours decide which tests count as peak tests." }
                 Text { text: "Name"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold }
                 TextField {
                     id: nameField
@@ -84,12 +84,12 @@ Popup {
                     Layout.fillWidth: true
                     spacing: 8
                     CheckChip { title: "Home or office"; sub: "Standard lookup speed"; tip: "A home, office or other wired or Wi-Fi network"; on: ed.kind === "home"; onFlip: ed.kind = "home" }
-                    CheckChip { title: "Mobile data"; sub: "Lower lookup speed, data use shown"; tip: "A phone hotspot, USB tethering or a built-in mobile modem, usually with a data limit"; on: ed.kind === "mobile"; onFlip: ed.kind = "mobile" }
+                    CheckChip { title: "Mobile data"; sub: "Slower tests that show their data use"; tip: "A phone hotspot, USB tethering or a built-in mobile modem. These connections often have a data limit."; on: ed.kind === "mobile"; onFlip: ed.kind = "mobile" }
                 }
                 Text { text: "Peak hours: " + ed.hour(ed.peakFrom) + " to " + ed.hour(ed.peakTo)
                        color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold
                        Layout.fillWidth: true; wrapMode: Text.Wrap }
-                Para { small: true; text: "The hours when this network's internet provider is busiest. Evenings are typical for home internet. A test that runs mostly inside these hours counts as a peak test." }
+                Para { small: true; text: "The hours when the internet provider is busiest. For home internet this is usually the evening. A test that runs mostly inside these hours counts as a peak test." }
                 GridLayout {
                     Layout.fillWidth: true
                     // Two pairs side by side only when both fit: label, -, hour, +.

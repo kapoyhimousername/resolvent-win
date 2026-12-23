@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from resolvent import __version__, analyze, paths, report
-from resolvent.plan import unit_label
+from resolvent.plan import METHOD, unit_label
 
 RESOLVERS = [  # id, name, kind, ip, filtering, speed factor, how far its answers point (ms of extra distance)
     ("network-default", "Automatic DNS", "network", "94.140.14.49", "none", 1.00, 0),
@@ -144,7 +144,7 @@ def write(count: int = 6) -> list[str]:
         if prev_finished is not None and prev_finished < t0:
             gap = round((t0 - prev_finished) / 60.0, 1)
             previous = {"run_id": made[-1], "finished": prev_finished, "gap_minutes": gap, "warm": gap < 360}
-        meta = {"format": 2, "version": __version__, "sample": True, "profile": profile,
+        meta = {"format": 2, "method": METHOD, "version": __version__, "sample": True, "profile": profile,
                 "profile_title": {"standard": "Standard", "quick": "Quick", "custom": "Custom"}[profile],
                 "choices": {"protocols": ["udp", "doh", "doh3", "dot"], "family": "ipv4", "budget": "household"},
                 "time_of_day": "peak" if peak else "off-peak", "network": NETWORK, "mode": "windows",

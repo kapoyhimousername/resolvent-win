@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 from resolvent import decide, report
 
@@ -64,11 +65,18 @@ def test_compare_names_the_network_provider_and_warm_tests(tmp_path, monkeypatch
 def test_the_report_has_every_view_and_reads_old_summaries(tmp_path, monkeypatch):
     made, sums = _samples(tmp_path, monkeypatch)
     page = report.html_report(sums[3], report.network_decision(sums[3]))
-    for words in ("Fastest server", "counts the tests saved when this report was written", "Score by server", "Score parts by server",
-                  "Lookup times during the test", "Consistency", "Fastest server for each protocol",
-                  "Lookup time by domain", "All servers", "Notes on this result"):
+    for words in ("The fastest server in this test", "This counts the tests saved when this report was written", "Score by server",
+                  "Servers for each device", "Lookup times by server", "Consistency", "Lookup time by kind", "Fastest server for each protocol",
+                  "Lookup times during the test", "Lookup time by domain", "Every number by server", "Details by server",
+                  "How this test was measured", "Notes on this result"):
         assert words in page, words
-    assert "<script src" not in page and "http://" not in page.split("<style>")[0]     # nothing loaded from outside
+    # every server, every domain and every website is in the page itself, whatever a script would do with it
+    from html import escape
+    for u in sums[3]["units"]:
+        assert page.count(escape(u["label"])) >= 2, u["label"]
+    for r in sums[3]["per_name"]:
+        assert f">{escape(r['q'])}<" in page
+    assert not re.search(r"(src|href)=[\"']?https?:", page) and "url(http" not in page     # nothing loaded from outside
     # a summary from an older version (or imported from 1.2.0) lacks the new fields: the page still builds
     old = {k: sums[0][k] for k in ("analyzed_by", "run_id", "started", "profile", "profile_title", "time_of_day",
                                    "network", "headline", "devices", "local", "events")}

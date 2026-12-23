@@ -82,7 +82,7 @@ async def run_test(profile: str, resolvers: str, protocols: str, family: str, bu
             say(f"DNS: Windows uses {', '.join(snap.dns) or 'none'} (typed in by you)"
                 + (f". This network hands out {', '.join(ad.dns_dhcp)}, and that is what is tested as "
                    "\"This network's DNS\"." if ad.dns_dhcp else
-                   ". The servers this network hands out could not be read, so the ones Windows uses are tested."))
+                   ". The servers this network hands out could not be read. The ones Windows uses are tested."))
         else:
             say(f"DNS: {', '.join(snap.network_dns) or 'none'} (from this network)")
         if net.locked:

@@ -37,12 +37,12 @@ ScrollView {
             Layout.fillWidth: true
             Heading { eyebrow: "Decide"; title: dv.networks !== null && dv.networks.length === 0 ? "No tests count toward a recommendation yet" : "Recommendations by network"
                       helpTitle: "When does Resolvent recommend a change?"
-                      helpBody: "After 4 Standard or Thorough tests on the same network: 2 at peak hours (" + dv.peakText + " unless the network has its own peak hours) and 2 off-peak, on at least 2 different days. One test can be affected by a brief slowdown, so a single test is never enough.\n\nA recommended server must be tied with the fastest in at least 3 of every 4 tests and be ranked in all of them. Quick, Overnight, Custom, stopped and imported tests can be compared but are not counted." }
+                      helpBody: "After 4 Standard or Thorough tests on the same network: 2 at peak hours (" + dv.peakText + " unless the network has its own peak hours) and 2 off-peak, on at least 2 different days. A single test can catch a brief slowdown.\n\nA recommended server was tied with the fastest in at least 3 of every 4 tests and ranked in all of them. Quick, Overnight, Custom, stopped and imported tests are not counted. Tests from before version 2.1.0 are not counted either." }
             Para { visible: dv.error !== ""; text: dv.error; color: theme.c.red }
 Item { visible: dv.networks !== null && dv.networks.length === 0; Layout.fillWidth: true; Layout.preferredHeight: 96
                    DecoField { anchors.fill: parent; fade: Math.max(width * 0.35, 80); clipRadius: 8 } }
             Para { visible: dv.networks !== null && dv.networks.length === 0
-                   text: "A recommendation needs 4 Standard or Thorough tests on a network, 2 at peak hours and 2 off-peak, on at least 2 different days. Quick tests show early results but are not counted." }
+                   text: "A recommendation needs 4 Standard or Thorough tests on a network: 2 at peak hours and 2 off-peak, on at least 2 different days. Quick tests are not counted. Tests from before version 2.1.0 are not counted, because they were measured differently." }
             BtnRow { visible: dv.networks !== null && dv.networks.length === 0 && !!dv.app
                      Btn { text: "Go to Test page"; accent: true; glyph: "\uEC4A"; onClicked: dv.app.page = "test" } }
         }
@@ -58,7 +58,7 @@ Item { visible: dv.networks !== null && dv.networks.length === 0; Layout.fillWid
                 order: index
                 Heading { level: nc.level; eyebrow: "Network"; title: nc.modelData.network
                           helpTitle: "What do the counts mean?"
-                          helpBody: "Each tile counts the completed Standard and Thorough tests on this network. The bars below show, for each server, in how many of those tests it was tied with the fastest." }
+                          helpBody: "Each tile counts the completed Standard and Thorough tests on this network. Each bar below shows in how many of them a server was tied with the fastest." }
                 // Three progress tiles: tests at peak, tests off-peak, days, each with a ring that fills toward 2.
                 GridLayout {
                     Layout.fillWidth: true
@@ -112,17 +112,17 @@ Item { visible: dv.networks !== null && dv.networks.length === 0; Layout.fillWid
                     delegate: DecisionCard { required property var modelData; d: modelData; ready: nc.modelData.ready }
                 }
                 Para { small: true; visible: nc.modelData.warm_runs.length > 0
-                       text: nc.modelData.warm_runs.length + (nc.modelData.warm_runs.length === 1 ? " test" : " tests") + " started within 6 hours of the previous test on this network. The router cache may still have held answers, so Automatic DNS may look faster in them than usual. These tests still count." }
+                       text: nc.modelData.warm_runs.length + (nc.modelData.warm_runs.length === 1 ? " test" : " tests") + " started within 6 hours of the previous test on this network. The router may still have held answers from it. Automatic DNS can look faster than usual in these tests. They still count." }
                 Para { small: true; visible: nc.modelData.providers.length > 0
-                       text: "Internet provider: " + nc.modelData.providers.join(", ") + ". Tests count for one network even when the internet provider moves the line to another of its network numbers." }
+                       text: "Internet provider: " + nc.modelData.providers.join(", ") + ". Tests stay on one network when the internet provider changes its network number." }
                 Para { small: true; visible: Object.keys(nc.modelData.not_counted).length > 0
                        text: "Not counted toward a recommendation: " + Object.keys(nc.modelData.not_counted).map(function (k) { var n = nc.modelData.not_counted[k]
-                             return n + " " + ({custom: "Custom", length: "Quick or Overnight", imported: "imported", stopped: "stopped"})[k] + (n === 1 ? " test" : " tests") }).join(", ") + ". These tests can still be compared." }
+                             return n + " " + ({custom: "Custom", length: "Quick or Overnight", imported: "imported", stopped: "stopped", method: "pre-2.1.0"})[k] + (n === 1 ? " test" : " tests") }).join(", ") + ". These tests can still be compared." }
                 // The tie grid: each resolver against each counted test, oldest first. Filled: tied with the best.
                 Text { visible: nc.modelData.grid.length > 0; text: "Results by test"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold
                        Layout.fillWidth: true; Layout.topMargin: 6 }
                 Para { visible: nc.modelData.grid.length > 0; small: true
-                       text: "Each column is one test, oldest first. P marks a peak-hours test, O an off-peak test, and * a test where the router cache may have been warm. Green means tied with the fastest, gray means ranked but slower, and red with NR means not ranked. Each number is the rank, and a dash means the server was not in that test. Point to a cell for the score." }
+                       text: "Each column is one test and each number is a rank. P is a peak-hours test and O is an off-peak test. An asterisk marks a test where the router cache may have been warm. Green is tied with the fastest, gray is slower, and red NR is not ranked. A dash means the server was not in that test." }
                 Flickable {
                     visible: nc.modelData.grid.length > 0
                     Layout.fillWidth: true

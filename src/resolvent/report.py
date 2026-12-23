@@ -17,6 +17,17 @@ from .config import Config
 from .plan import PROTO_LABEL
 from .stats import count, fmt_ms, fmt_pct, median, percentile
 
+# The parts of the score in the order the bars draw them, and what each one is (the window and the report share these).
+PARTS = [("expected", "Lookup time"), ("fresh_cost", "New connections"), ("resent_cost", "Resent lookups"),
+         ("answer_cost", "Distant answers"), ("fail_cost", "Failed lookups")]
+PART_HELP = {
+    "expected": "Mean time of a lookup, with common and uncached domains weighted together.",
+    "fresh_cost": "Extra time of the lookups that wait for a new encrypted connection.",
+    "resent_cost": "Waiting before a lookup was sent a second time because the first got no answer.",
+    "answer_cost": "Extra time to reach the websites when this server's answers point farther away.",
+    "fail_cost": "Waiting after lookups that failed.",
+}
+
 
 def _r(v: float | None, nd: int = 1) -> float | None:
     return None if v is None else round(v, nd)
@@ -27,21 +38,23 @@ def unit_dict(u: UnitResult) -> dict[str, Any]:
         "uid": u.uid, "label": u.label, "disabled_kind": u.disabled_kind, "resolver_id": u.resolver_id, "name": u.name, "operator": u.operator,
         "kind": u.kind, "filtering": u.filtering, "ecs": u.ecs, "protocol": u.protocol, "family": u.family,
         "ip": u.ip, "host": u.host, "eligible": u.eligible, "why_not": u.why_not, "disabled": u.disabled,
-        "rank": u.rank, "tied_best": u.tied_best, "baseline": u.baseline, "reference": u.reference,
+        "rank": u.rank, "tied_best": u.tied_best, "behind": None if u.behind is None else [_r(x) for x in u.behind], "baseline": u.baseline, "reference": u.reference,
         "score": _r(u.score), "score_ci": [_r(u.score_ci[0]), _r(u.score_ci[1])],
         "expected": _r(u.expected), "fail_cost": _r(u.fail_cost), "answer_excess": _r(u.answer_excess),
         "answer_cost": _r(u.answer_cost),
         "answer_far": _r(u.answer_far, 3), "answer_domains": u.answer_domains,
-        "everyday": _r(u.everyday), "everyday_ci": [_r(u.everyday_ci[0]), _r(u.everyday_ci[1])],
+        "resent_cost": _r(u.resent_cost), "fresh_cost": _r(u.fresh_cost), "fresh_extra": _r(u.fresh_extra),
+        "everyday": _r(u.everyday),
         "popular_p50": _r(u.p("popular", 50)), "popular_p90": _r(u.p("popular", 90)),
         "popular_p99": _r(u.p("popular", 99)), "cached_p50": _r(median(u.cached)),
         "uncached_p50": _r(median(u.uncached)), "uncached_p90": _r(percentile(u.uncached, 90)),
         "fresh_p50": _r(median(u.fresh)), "connect_p50": _r(median(u.connect_ms)),
+        "burst_p50": _r(median(u.bursts)), "burst_p90": _r(percentile(u.bursts, 90)), "n_bursts": len(u.bursts),
         "by_qtype": {k: _r(v) for k, v in u.by_qtype.items()},
         "success": _r(u.success, 4), "success_lo": _r(u.success_lo, 4), "sent": u.sent, "correct": u.correct,
         "failures": u.failures, "failure_kinds": dict(u.failure_kinds), "filtered": u.blocked,
         "wrong_nx": u.wrong_nx, "hijack": u.hijack, "excluded": u.excluded, "spike_set_aside": u.spike_set_aside,
-        "excused": u.excused, "resent": u.resent, "reconnects": u.reconnects, "reconnect_base": u.reconnect_base,
+        "excused": u.excused, "resent": u.resent, "resent_judged": u.resent_judged, "reconnects": u.reconnects, "reconnect_base": u.reconnect_base,
         "drops": u.drops, "retries": u.retries, "tc": u.tc, "http_versions": dict(u.http_versions),
         "https_ttfb": _r(u.https_ttfb), "https_sites": u.https_sites, "as_top": u.as_top,
         "backoff_pauses": u.backoff_pauses, "timeline": [[m, _r(v)] for m, v in u.timeline],
@@ -51,7 +64,7 @@ def unit_dict(u: UnitResult) -> dict[str, Any]:
 
 
 # Raised when the summary's wording or fields change, so saved tests are written again on opening.
-SUMMARY_FORMAT = 5
+SUMMARY_FORMAT = 6
 
 
 def judged_with(scoring: dict[str, Any], cfg: Config | None) -> str:
@@ -69,17 +82,17 @@ def build_summary(run_dir: Path, a: Analysis, cfg: Config | None) -> dict[str, A
     meta = a.meta
     res = meta.get("result", {})
     devices = recommend.for_devices(a, cfg.devices) if cfg else []
-    local = {k: v for k, v in a.local.items() if k != "spike_windows"}
+    local = {k: v for k, v in a.local.items() if k not in ("spike_windows", "loss_windows")}
     net = meta.get("network") or {}
     out = {
-        "analyzed_by": __version__, "format": meta.get("format", 1), "run_id": run_dir.name,
+        "analyzed_by": __version__, "format": meta.get("format", 1), "method": meta.get("method", 1), "run_id": run_dir.name,
         "started": res.get("started"), "finished": res.get("finished"), "stop_reason": {"stopped by you": "you stopped it"}.get(res.get("stop_reason", ""), res.get("stop_reason", "")),
         "profile": meta.get("profile"), "profile_title": meta.get("profile_title", meta.get("profile")),
         "time_of_day": time_of_day(res.get("started"), res.get("finished"), meta.get("peak_hours")) or meta.get("time_of_day", ""),
         "network": dict({k: net.get(k) for k in ("id", "name", "kind", "ssid")}, provider=net.get("provider") or {}),
         "previous_on_network": meta.get("previous_on_network"), "operator_cache": a.operator_cache,
         "peak_hours": meta.get("peak_hours"), "scoring": a.scoring, "judged_with": judged_with(a.scoring, cfg), "dead_names": a.dead_names,
-        "mode": meta.get("mode", "windows"), "choices": meta.get("choices", {}),
+        "test": test_facts(meta), "mode": meta.get("mode", "windows"), "choices": meta.get("choices", {}),
         "weights": list(a.weights), "failure_cost_ms": a.failure_cost_ms, "domain_counts": a.domain_counts,
         "dead_domains": a.dead_domains, "unstable_domains": a.unstable_domains,
         "excluded_records": a.excluded_records, "local": local, "probe_counts": a.probe_counts,
@@ -91,6 +104,7 @@ def build_summary(run_dir: Path, a: Analysis, cfg: Config | None) -> dict[str, A
         "bucket_s": a.bucket_s, "ping_series": [[b, _r(m), _r(x), lost] for b, m, x, lost in a.ping_series],
         # only windows that were excluded: an unstable link excludes nothing, so nothing is shaded
         "spike_windows": [] if a.local.get("unstable") else [[round(x, 1), round(y, 1)] for x, y in a.local.get("spike_windows", [])],
+        "loss_windows": [[round(x, 1), round(y, 1)] for x, y in a.local.get("loss_windows", [])],
         "disturbed": [[round(x, 1), round(y, 1), why] for x, y, why in res.get("disturbed", [])],
         "per_name": per_name(a),
         "https": [{"site": h, "uid": uid, "ip": ip, "ms": _r(ms), "status": st} for h, uid, ip, ms, st in a.http_rows],
@@ -101,6 +115,15 @@ def build_summary(run_dir: Path, a: Analysis, cfg: Config | None) -> dict[str, A
         c["note"] = cache_note(c)
     return out
 
+
+
+def test_facts(meta: dict[str, Any]) -> dict[str, Any]:
+    """How the test was sent: its size, its speed limits and the lists it used, for the report."""
+    res, budget = meta.get("result") or {}, meta.get("budget") or {}
+    return {"queries": res.get("queries"), "errors": res.get("errors"), "total_qps": budget.get("total_qps"),
+            "per_unit_qps": budget.get("per_unit_qps"), "timeout_s": budget.get("query_timeout_s"),
+            "udp_retry_s": budget.get("udp_retry_s"), "domain_sets": (meta.get("plan") or {}).get("domain_sets") or [],
+            "version": meta.get("version", "")}
 
 
 def answer_summary(a: Analysis) -> list[dict[str, Any]]:
@@ -165,10 +188,10 @@ def cache_note(c: dict[str, Any]) -> str:
     found = (f"{op}: lookups of a domain that another {op} server had already looked up were "
              f"{abs(eff):.1f} ms {'faster' if eff >= 0 else 'slower'}.")
     if c.get("adjusted"):
-        return found + " That difference was added back to those lookups, so every DNS provider is timed without a shared cache."
+        return found + " That difference was added back to those lookups. Every DNS provider is then timed without a shared cache."
     if lo is not None and lo > 0:
         return found + " The difference is real but 1 ms or less, too small to correct."
-    return found + " This is within the margin of error, so no correction was made."
+    return found + " This is within the margin of error. No correction was made."
 
 
 def excluded_note(s: dict[str, Any]) -> str:
@@ -177,19 +200,26 @@ def excluded_note(s: dict[str, Any]) -> str:
     loc = s.get("local") or {}
     out = []
     if loc.get("ping_available") is False:
-        out.append("The router did not answer ping, so router delays could not be measured or excluded.")
+        out.append("The router did not answer ping. Router delays could not be measured or excluded.")
     elif loc.get("ping_samples"):
         usual = f"Router ping was usually {fmt_ms(loc.get('ping_usual_ms'))} ms."
         # one slowdown spans several pings a second apart, so count the merged windows (kept at the top level of
         # the summary, not under "local"), or the pings in older summaries
         n = len(s.get("spike_windows") or []) or int(loc.get("spikes", 0) or 0)
         if loc.get("unstable"):
-            out.append(f"{usual} Router delays covered {fmt_pct(loc.get('spike_share'), 0)} of the test, too much to "
-                       "exclude, so the results include them.")
+            out.append(f"{usual} Router delays covered {fmt_pct(loc.get('spike_share'), 0)} of the test. That is too much "
+                       "to exclude. The results include them.")
         elif n:
             out.append(f"{usual} {n} router {'delay was' if n == 1 else 'delays were'} excluded for every server alike.")
         else:
             out.append(f"{usual} No router delays were found.")
+    bursts = int(loc.get("loss_bursts") or 0)
+    if bursts and loc.get("loss_excluded", True):
+        out.append(f"{count(bursts, 'moment')} of packet loss that hit at least 4 DNS providers at once {'was' if bursts == 1 else 'were'} "
+                   "excluded for every server alike.")
+    elif bursts:
+        out.append(f"Packet loss that hit several DNS providers at once covered {fmt_pct(loc.get('loss_share'), 0)} of the test. "
+                   "That is too much to exclude. The results include it.")
     dist = [str(d[2]) for d in s.get("disturbed") or []]
     pauses = [d for d in dist if "paused" in d]
     network = [d for d in dist if "failed at once" in d]
@@ -199,7 +229,7 @@ def excluded_note(s: dict[str, Any]) -> str:
                    "asleep and Resolvent could not time them.")
     if network:
         out.append(f"Lookups were excluded for every server at {count(len(network), 'moment')} when most servers "
-                   "failed at once, which points to a network problem.")
+                   "failed at once. The cause was the network.")
     for d in other:
         out.append(f"Lookups were excluded for every server at 1 moment ({d.rstrip('.')}).")
     return " ".join(out)
@@ -238,9 +268,9 @@ def text_summary(summary: dict[str, Any]) -> str:
         lines += ["", "Not ranked:"] + [f"  {u['label']}: {u['why_not'] or 'Too few correct answers to rank.'}" for u in bad]
     for d in summary["devices"]:
         lines += ["", f"{d['name']}: {d['verdict']}"] + [f"  {x}" for x in d["lines"]]
-    lines += ["", "Score: the average lookup time in milliseconds, plus a cost for failed lookups and for answers that "
-              "send you to a more distant website server. Lower is better. Median: the typical lookup time. "
-              "'=' marks servers tied with the fastest, because the difference is within the 95% range or too small to notice.", "",
+    lines += ["", "Score: the time one everyday lookup costs on a server, in milliseconds. Lower is better. It adds up lookup time, "
+              "new connections, resent and failed lookups, and the distance of the answers. Median: the typical lookup time. "
+              "'=' marks servers tied with the fastest. The test cannot tell them apart, or the difference is too small to notice.", "",
               footer(summary)]
     return "\n".join(lines) + "\n"
 

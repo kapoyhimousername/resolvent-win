@@ -98,7 +98,7 @@ class MainWindow:
     """Holds the QML engine, the window, and the objects QML uses, so none of them is garbage collected."""
 
     def __init__(self, start_engine: bool = True) -> None:
-        from PySide6.QtCore import QUrl
+        from PySide6.QtCore import QTimer, QUrl
         from PySide6.QtQml import QQmlApplicationEngine
 
         from resolvent import paths
@@ -150,6 +150,8 @@ class MainWindow:
                                                                 sys.executable, identity.APP_NAME)
             except OSError:
                 self.identity_ok = False
+            for wait_ms in (1500, 5000, 15000):
+                QTimer.singleShot(wait_ms, self._refresh_icon)
         self.theme.changed.connect(lambda: winfx.set_dark_title_bar(self.window, bool(theme.dark)))
         self._watch_backdrop()
         # Follow changes to the text size, transparency effects, and the wallpaper made in Settings while the
@@ -239,7 +241,7 @@ class MainWindow:
         if under is None:
             winfx.set_caption_color(w, None)
             return
-        tint, a = QColor(theme.c["canvas"]), float(theme.micaOverlay)
+        tint, a = QColor(theme.c.value("canvas")), float(theme.micaOverlay)
         mix = [round(t * a + u * (1 - a)) for t, u in ((tint.red(), under.red()), (tint.green(), under.green()),
                                                         (tint.blue(), under.blue()))]
         winfx.set_caption_color(w, (mix[0], mix[1], mix[2]))
@@ -250,6 +252,13 @@ class MainWindow:
             self.window.showMaximized()
         else:
             self.window.show()
+
+    def _refresh_icon(self) -> None:
+        """The taskbar can hold a blank icon after a start from the installer (winshell.refresh_window_icon)."""
+        try:
+            winshell.refresh_window_icon(int(self.window.winId()))
+        except (OSError, RuntimeError):     # RuntimeError: the window was closed in the meantime
+            pass
 
     def save_geometry(self) -> None:
         """Remember the size and place for next time. When maximized (or snapped by Windows), the normal

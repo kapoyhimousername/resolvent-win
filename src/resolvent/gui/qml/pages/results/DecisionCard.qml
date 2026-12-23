@@ -73,7 +73,7 @@ Rectangle {
                   : dcd.d.labels[0] + " compared with Automatic DNS: " + (dcd.d.delta_mean < 0 ? "−" : "+") + Math.abs(dcd.d.delta_mean).toFixed(0)
                     + " ms per lookup on average, from " + (dcd.d.delta_lo < 0 ? "−" : "+") + Math.abs(dcd.d.delta_lo).toFixed(0) + " to "
                     + (dcd.d.delta_hi < 0 ? "−" : "+") + Math.abs(dcd.d.delta_hi).toFixed(0) + " ms across tests."
-                    + (dcd.d.delta_mean > 0 && dcd.encrypted ? " Encrypted DNS usually takes a few milliseconds longer, and it hides lookups from the internet provider." : "")
+                    + (dcd.d.delta_mean > 0 && dcd.encrypted ? " Encrypted DNS usually takes longer. It hides lookups from the internet provider." : "")
         }
         Para { visible: !!dcd.d && dcd.d.labels.length > 0; small: true; color: theme.c.tx3
                text: !dcd.d ? "" : dcd.byChanges

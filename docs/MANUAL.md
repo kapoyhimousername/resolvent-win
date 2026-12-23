@@ -1,8 +1,8 @@
-# Resolvent 2.0 user manual
+# Resolvent 2.1 user manual
 
 Resolvent measures DNS resolvers from the network your PC is on, and recommends which DNS servers to set on your router, phones, and PCs. This manual follows the order you use the app in: install it, open it, set up a test, pass the safety checks, read the results, and get a recommendation.
 
-Resolvent 2.0 is still in development. This manual describes what the current build on the `dev` branch does. Sections are added as features land.
+This manual describes Resolvent 2.1.0. Section 13 lists what changed from 2.0.0.
 
 A few words have one meaning each in the app and in this manual:
 
@@ -18,16 +18,18 @@ A few words have one meaning each in the app and in this manual:
 | Lookup | One DNS question, such as "what is the address of example.com?" |
 | Domain | A website address that a test looks up, such as example.com. |
 | Cached lookup, uncached lookup | A cached lookup is answered from the resolver's memory of a recent answer. An uncached lookup is for a made-up domain that no cache holds, so the resolver must ask other name servers. |
-| Excluded time | Moments removed from every server's timing alike, because the router was slow, the PC paused, or most servers failed at once. |
+| Excluded time | Moments removed from every server's timing alike: the router was slow, the PC paused, packets to several DNS providers were lost at once, or most servers failed at once. |
+| Burst | 8 lookups sent to one server at the same moment, as when a page opens. |
 | Router ping | The time your router takes to answer a ping, measured once a second during a test. |
-| 95% range | The range the score most likely falls in. A server whose 95% range overlaps the fastest one's is tied with it, because the test cannot tell them apart. So is a server less than 3 ms or 5% slower, a difference too small to notice. |
+| 95% range | The range the score most likely falls in. |
+| Tied with the fastest | The test cannot tell the server from the fastest one, because the 95% range of their difference includes zero. A server less than 3 ms or 5% slower is also tied. That difference is too small to notice. |
 
 ## 1. Install Resolvent
 
 You need Windows 11 (64-bit).
 
-1. Download `Resolvent-2.0.0-win-x64-setup.exe` from the [Releases page](https://github.com/kapoyhimousername/resolvent-win/releases) and run it.
-2. Resolvent is signed by Vince Retutal with a self-signed certificate, not one bought from a certificate authority, so Windows does not know the publisher yet. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**.
+1. Download `Resolvent-2.1.0-win-x64-setup.exe` from the [Releases page](https://github.com/kapoyhimousername/resolvent-win/releases) and run it.
+2. Vince Retutal signs Resolvent with a self-signed certificate. Windows does not know the publisher until this certificate is trusted. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**.
 3. The installer asks who Resolvent is for. Keep **Only for me** unless other Windows accounts on this PC need it. "Only for me" needs no administrator rights.
 4. Keep **Trust the publisher certificate on this PC** ticked. Windows then knows that Resolvent comes from Vince Retutal and has not been changed. For an install only for you, Windows asks you to confirm the certificate. To check later, open `Resolvent.exe`'s **Properties** > **Digital Signatures**, select **Vince Retutal**, and select **Details**: it says "This digital signature is OK."
 5. Finish the installer. Resolvent appears in the Start menu as **Resolvent**.
@@ -57,7 +59,7 @@ If the panel says "Resolvent could not start", the message under it gives the re
 | Results, Decide | The first network |
 | About | The logo |
 
-With transparency effects on (Settings > Personalization > Colors), the window background is Mica, a soft tint taken from your desktop wallpaper, which shifts as you move the window. Like Windows' own Mica, it shows the wallpaper's colors, not its shapes. It turns into a plain color while another window is active, while transparency effects are off, and while Battery Saver is on. The cards are then solid too.
+With transparency effects on (Settings > Personalization > Colors), the window background is Mica. This is a soft tint in the colors of your desktop wallpaper, and it shifts as you move the window. It turns into a plain color while another window is active, while transparency effects are off, and while Battery Saver is on. The cards are then solid too.
 
 **Animations.** Resolvent follows Settings > Accessibility > Visual effects > Animation effects.
 
@@ -91,7 +93,7 @@ Hover over a box for what it means.
   | Type | "Home or office" (standard lookup speed) or "Mobile data" (lower lookup speed). Mobile data tests send fewer lookups per second, and the card shows how much data the selected test uses. A phone hotspot or a mobile data adapter is set to Mobile data automatically. |
   | Peak hours | The hours when this network's internet provider is busiest. The default is 7 PM to 11 PM. **Starts at** and **Ends at** each have **-** and **+** buttons that move the hour by 1. A test that runs mostly inside these hours counts as a peak test (section 6). |
 
-Resolvent identifies a network by its router's hardware (MAC) address, so a name you give is kept the next time you connect, even when your internet provider changes your public IP address. For a phone hotspot or a mobile data adapter, the internet provider is part of the identity too, so tests through one phone with a Globe SIM and with a Smart SIM are 2 networks. When the router's MAC address cannot be read, Resolvent uses the router's IP address, the DNS servers the network gives out, and the internet provider together. It never goes by the router's address alone: 2 networks can use the same address (for example 192.168.254.1 on both the PLDT Deco and the Converge Flint 2) and still stay apart.
+Resolvent identifies a network by its router's hardware (MAC) address. A name you give is kept the next time you connect, even when your internet provider changes your public IP address. For a phone hotspot or a mobile data adapter, the internet provider is part of the identity too. Tests through one phone with a Globe SIM and with a Smart SIM are therefore 2 networks. When the router's MAC address cannot be read, Resolvent uses the router's IP address, the DNS servers the network gives out, and the internet provider together. It never goes by the router's address alone: 2 networks can use the same address (for example 192.168.254.1 on both the PLDT Deco and the Converge Flint 2) and still stay apart.
 
 **The Converge network with the Flint 2 router is locked.** The card says so, and **Start test** stays off there. Its DNS is tested with the Linux version of Resolvent on the ThinkBook instead. Every other network can be tested. A network at the Flint 2's address is also locked when Windows could not read the router's MAC address and the internet provider lookup also failed, because Resolvent cannot tell the 2 networks apart. **Detect again** after a moment usually fixes that.
 
@@ -99,11 +101,11 @@ Resolvent identifies a network by its router's hardware (MAC) address, so a name
 
 This card appears only when DNS servers are set by hand in Windows (Settings > Network & internet > your connection > DNS server assignment). It names the servers this PC uses and the servers your router gives devices. A router often gives out its own address, but it can be set to give out other servers instead, and then those are what your devices use. **Open network settings** opens Windows Settings > Network & internet.
 
-Resolvent sends each test lookup directly to the server being tested, so manual DNS on this PC does not change any result. Automatic DNS is tested with the servers your router gives devices, because your phones and other devices use those. For example, on a Deco that gives out AdGuard DNS (94.140.14.49 and 94.140.14.59), Automatic DNS means those 2 servers, even on a PC where 8.8.4.4 and 1.1.1.1 are set by hand. If the router's servers cannot be read, Automatic DNS is tested with the servers this PC uses.
+Resolvent sends each test lookup directly to the server being tested. Manual DNS on this PC does not change any result. Automatic DNS is tested with the servers your router gives devices, because your phones and other devices use those. For example, on a Deco that gives out AdGuard DNS (94.140.14.49 and 94.140.14.59), Automatic DNS means those 2 servers, even on a PC where 8.8.4.4 and 1.1.1.1 are set by hand. If the router's servers cannot be read, Automatic DNS is tested with the servers this PC uses.
 
 ### Wi-Fi connection
 
-On Wi-Fi, this card shows the signal strength (as a percentage, with dBm when known), the band, the channel, and the Wi-Fi standard. Above 70% is a strong signal. Below 40% can make results vary from minute to minute. A weak signal or a crowded channel makes every server slower at random moments, so move closer to the router or use a cable for the test. The details are saved with each test.
+On Wi-Fi, this card shows the signal strength (as a percentage, with dBm when known), the band, the channel, and the Wi-Fi standard. Above 70% is a strong signal. Below 40% can make results vary from minute to minute. A weak signal or a crowded channel makes every server slower at random moments. Move closer to the router or use a cable for the test. The details are saved with each test.
 
 ### Test settings
 
@@ -116,9 +118,11 @@ On Wi-Fi, this card shows the signal strength (as a percentage, with dBm when kn
 | Thorough | Like Standard, with more lookups and every address of each resolver over UDP, DNS over TLS (DoT), and DNS over HTTPS (DoH). Use it when Standard results are close. | Yes |
 | Overnight | 8 short rounds, 1 every 60 minutes, to see how each server changes through the night | No |
 
-With the 12 default resolvers over UDP and DoH on IPv4, Quick takes about 4 minutes, Standard about 10 to 11, and Thorough about 20 to 22, a little longer when your router hands out more DNS servers. The tiles always show the estimate for your own selection.
+With the 12 default resolvers over UDP and DoH on IPv4, Quick takes about 3 minutes, Standard about 6, and Thorough about 11 to 12. The tiles show the estimate for your own selection.
 
-These 4 lengths never change, so tests of one length can always be compared. Under them is **Custom**, a length you set yourself in Settings (section 7). Custom tests appear in Results and can be compared, but they do not count toward a recommendation, because their length can change from test to test. **Set up Custom test** (or **Edit Custom test**) opens Settings > Limits and scoring.
+Half of the common domains are looked up in bursts of 8, and the rest one at a time. Every server gets the same domains, the same bursts and the same zones for uncached lookups.
+
+These 4 lengths never change within a version. Tests of one length can always be compared. Under them is **Custom**, a length you set yourself in Settings (section 7). Custom tests appear in Results and can be compared. They do not count toward a recommendation, because their length can change from test to test. **Set up Custom test** (or **Edit Custom test**) opens Settings > Limits and scoring.
 
 **Protocols.** Select the ways of asking DNS that you want to compare:
 
@@ -133,19 +137,19 @@ These 4 lengths never change, so tests of one length can always be compared. Und
 
 When a test starts, Resolvent checks whether this network refuses any selected protocol (some routers refuse DoT or block QUIC on purpose). A refused protocol is not tested, the test lists it as not tested with the reason "This network refuses …", and it never counts against a resolver.
 
-**Internet protocol.** IPv4 only (recommended for most networks), IPv6 only, or IPv4 and IPv6, which shows whether one is faster on this network and takes about twice as long. The IPv6 choices say "Not available on this network" and stay off when the network has no IPv6.
+**Internet protocol.** IPv4 only (recommended for most networks), IPv6 only, or both. Testing both shows whether one is faster on this network and takes about twice as long. The IPv6 choices say "Not available on this network" and stay off when the network has no IPv6.
 
 ### Resolvers
 
 The card title says how many resolvers are selected. The list shows every resolver Resolvent knows, with its protocols. Click a resolver to add it to the test or remove it. **Select defaults** selects Automatic DNS and 11 widely used public resolvers, and **Clear selection** clears the list. Tags mark resolvers that filter ("Blocks malware", "Family filter", "Blocks ads"), and Automatic DNS has the tag "Comparison point". Hover over a resolver for notes about it.
 
-Keep Automatic DNS selected: every other server is compared with it, and without it the results cannot say how much faster or slower a server is than the DNS your network uses now. If the network gives out a server that is also a selected resolver (a router set to give out 1.1.1.1, for example), that server is tested once, under the resolver's name, so it is not asked twice as often.
+Keep Automatic DNS selected. Every other server is compared with it. Without it, the results cannot say how much faster or slower a server is than the DNS your network uses now. If the network gives out a server that is also a selected resolver (a router set to give out 1.1.1.1, for example), that server is tested once, under the resolver's name.
 
 To add your own resolvers or hide ones you never use, see section 7.
 
 ### Before you test
 
-Downloads, streaming, and updates use the same connection as the test, so they make every server look slower at random moments. Before you start:
+Downloads, streaming, and updates use the same connection as the test. They make every server look slower at random moments. Before you start:
 
 - Keep the PC awake and plugged in. **Power and sleep** opens the page where you set sleep to Never while plugged in (needed for Overnight tests).
 - Pause downloads and updates. **Windows Update** opens the page with **Pause updates**.
@@ -179,7 +183,7 @@ After the 4th check, **Start test** begins the test.
 
 While a test runs, the **Test** item in the sidebar shows it. The radar scope in the sidebar sweeps for as long as the test runs.
 
-The top card shows the network name and what the test is doing, for example "Sending lookups to every server in a shuffled order." The counts are in the Lookups tile. After the lookups, it says it is timing connections to the website addresses each server returned, then identifying the networks of those addresses.
+The top card shows the network name and what the test is doing, for example "Sending lookups to every server in random order." The counts are in the Lookups tile. After the lookups, it says it is timing connections to the website addresses each server returned, then identifying the networks of those addresses.
 
 - **The gauge** is a radar dial with the time so far against the expected length, for example "6:12 of 15:00", and the minutes left, for example "About 9 min left". The arc and the tick marks fill as the test goes. The dots on the dial are the fastest servers so far, and a dot nearer the center is faster.
 - **4 tiles** beside the gauge:
@@ -191,10 +195,10 @@ The top card shows the network name and what the test is doing, for example "Sen
   | Excluded time | Seconds when the PC paused or most servers failed at once, with the router ping under it. Lookups from that time count for no server. Router delays are excluded too, when the test is analyzed. |
   | Pace | Lookups per second, kept under the limits in Settings > Limits and scoring, and how many servers are in the test |
 
-- **Median lookup time so far** lists each server's median lookup time on connections that were already open. The final score also counts failed lookups, the slowest lookups, and how distant each answer is, so the final ranking can differ.
+- **Median lookup time so far** lists each server's median lookup time on connections that were already open. The final score also counts slow, resent and failed lookups, new connections, and the distance of the answers. The final ranking can differ.
 - **Test events** lists pauses, blocked protocols, and slow moments, newest first. Every event is also saved in the test folder.
 
-Resolvent asks the servers in a shuffled order at a steady pace, so no server gets a quieter moment than another. It pings your router once a second. When the router ping jumps (for example when the microwave disturbs the Wi-Fi), the lookups from that moment are excluded for every server alike. A server with too many errors within 30 seconds is paused for 60 seconds, which usually means its DNS provider limits how many lookups it answers. A server paused 3 times is stopped. When most servers fail at once, the problem is the network, so every server is paused for 30 seconds and that time is excluded.
+Resolvent asks the servers in random order at a steady pace. It pings your router once a second. When the router ping jumps (for example when the microwave disturbs the Wi-Fi), the lookups from that moment are excluded for every server alike. The same happens when UDP lookups to at least 4 DNS providers go unanswered within 2 seconds, because such a loss happens on your own connection. A server with too many errors within 30 seconds is paused for 60 seconds. The usual cause is a limit of its DNS provider. A server paused 3 times is stopped. When most servers fail at once, the problem is the network. Every server is then paused for 30 seconds, and that time is excluded.
 
 **Stop test** ends the test at once. The results cover what was measured until then, and a stopped test does not count toward a recommendation. A test also ends early when the network changes during the test or when Resolvent is closed. The results then begin with the reason, for example "The test ended early because you stopped it."
 
@@ -213,7 +217,7 @@ On the left (or at the top on a narrow window) is the **Tests** card with the li
 - A large number says how much faster or slower the fastest server is per lookup than Automatic DNS, for example "11 ms faster per lookup than Automatic DNS (14%)". 2 bars compare their scores on one scale.
 - If Automatic DNS was not in the test, the card says the scores cannot be compared with the DNS this network uses now.
 - **Evidence** is a ring with 1 segment for each of the tests a recommendation needs (4, or more when there are more counted tests). The filled segments are the counted tests on this network in which this server was tied with the fastest. The note beside it gives the count and what is still needed, for example "Tied with the fastest in 2 of 2 tests so far. Run a Standard test outside peak hours (7 PM to 11 PM) on a different day from the tests so far." On a Custom test, a note says that Custom tests do not count toward a recommendation.
-- Tags mark "Router cache may be warm" (the test started within 6 hours after the previous test on this network ended, so the router may still hold answers from it, which makes Automatic DNS look faster than usual), the internet provider, and the length and time of day. Hover over the time-of-day tag for the network's peak hours.
+- Tags mark "Router cache may be warm" (explained below), the internet provider, and the length and time of day. The cache tag means that the test started within 6 hours after the previous one on this network. The router may still hold answers from it, and Automatic DNS then looks faster than usual. Hover over the time-of-day tag for the network's peak hours.
 - A radar scope beside the card places the 10 fastest servers by speed, with faster servers nearer the center. Each server keeps the same direction on the scope in every test.
 - **Open report** opens the test as one page in your browser (below). **Open test folder** opens the test's files (section 8).
 
@@ -226,26 +230,38 @@ On the left (or at the top on a narrow window) is the **Tests** card with the li
 | Different DNS providers (the default) | Servers from 2 DNS providers, so an outage at one provider does not stop DNS on the device |
 | Same DNS provider | All servers from the DNS provider that ranked best. Website answers stay consistent, but an outage at that provider stops all of them. |
 
-When you entered the servers a device uses now, the verdict says whether to keep them or change some, and why. One test can be affected by a brief slowdown, so change DNS settings only when a recommendation in Decide says so.
+When you entered the servers a device uses now, the verdict says whether to keep them or change some, and why. A brief slowdown can affect one test. Change DNS settings only when a recommendation in Decide says so.
 
-**Score by server.** The ranking. The score is the average lookup time in milliseconds, plus a cost for failed lookups and for answers that send you to a more distant website server. **Lower is better.**
+**Score by server.** This card is the ranking. The score is the time one everyday lookup costs a device that uses only this server, in milliseconds. A lower score is better. It is the sum of 5 parts:
 
-- The average lookup time mixes common domains and uncached domains by the weights in Settings > Limits and scoring (80% and 20% by default), with the slowest 1% of lookups capped so one stall cannot dominate.
-- The failed lookup cost is the share of lookups that failed, times the cost of a failed lookup in Settings (1,000 ms by default, the time Windows waits before it asks the next DNS server).
-- The distant answer cost is the average extra connection time to the website addresses this server gave, compared with the nearest address any server gave for the same domain, times the weight of answer distance (3 by default).
+| Part | What it is |
+| --- | --- |
+| Lookup time | The mean time of a lookup. Common domains count for 80% and uncached domains for 20%. The slowest 1% of lookups are capped. |
+| New connections | Encrypted DNS only. The extra time of a lookup that has to open a connection first, times the share of such lookups (20% by default). |
+| Resent lookups | UDP only. The share of lookups that got no answer to the first packet, times the 1 second before the second one. |
+| Distant answers | The mean extra time to connect to this server's answers, compared with the nearest address any server gave for the same domain. It counts 3 times. |
+| Failed lookups | The share of lookups that failed, times 1,000 ms. |
 
-In each row, the shaded bar is the 95% range, the vertical mark is the score, and the thin line marks Automatic DNS. Servers in bold are tied with the fastest: their 95% ranges overlap, or they are less than 3 ms or 5% slower.
+The weights are in Settings > Limits and scoring. In each row, the shaded bar is the 95% range, the vertical mark is the score, and the thin line marks Automatic DNS. Servers in bold are tied with the fastest. The list starts with 25 servers, and **Show all** opens the rest. A server many times slower than the others has a bar that runs to the edge. Its number is beside it.
 
-**How the score relates to real use.** The score is built to predict what a device feels, not to reward the lowest number:
+**How servers are compared.** Every server is asked the same domains, and a domain with slow name servers is slow for all of them. Resolvent therefore compares two servers domain by domain. The part that all servers share cancels out, and a difference of a few milliseconds shows even when single lookups vary by hundreds. A domain that a server failed to answer is filled in with a typical value for that server. A failure therefore never makes the lookup time look better.
 
-- Windows and browsers keep recent answers for a while, so the lookups that reach a DNS server are mostly for common domains the server already has cached, with fewer for rare ones. That is why common domains weigh 80%.
+**How the score relates to real use.** The score is built to predict how long a device waits:
+
+- Windows and browsers keep recent answers for a while. The lookups that still reach a DNS server are mostly for common domains, which the server has cached. Fewer are for rare ones. Common domains therefore weigh 80%.
+- A browser that opens a page sends several lookups at the same moment. Half of the common domains are therefore looked up 8 at a time. A server that answers in turn, loses packets under a burst, or limits lookups shows it in its score.
+- When a UDP packet is lost, Windows sends the lookup again after 1 second. In 8 Thorough tests on a home Wi-Fi network, 0.8% to 5.5% of UDP lookups needed this. A wait of 1 second in 1 of 50 lookups costs 20 ms per lookup on average. That is more than the difference between most good servers.
+- Devices and servers close idle encrypted connections, and the next lookup then waits for a new one. A study of DNS traffic found that 60% to 80% of the lookups of clients reuse a connection when idle ones close after 60 seconds ([Zhu et al., 2015](https://www.ieee-security.org/TC/SP2015/papers-archived/6949a171.pdf)). Lookups in a burst share one connection. The score counts the extra time for 20% of encrypted lookups. The share is a setting, because a phone that looks up little needs more new connections than a router that serves a household.
 - When a server does not answer, Windows waits 1 second before it asks the next DNS server ([Microsoft: DNS client resolution timeouts](https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/dns-client-resolution-timeouts)). One failure in a hundred therefore costs more than most speed differences between good servers, and the failed lookup cost counts it that way.
-- An answer that points to a farther copy of a website costs extra on every round trip to it, and a page fetch needs at least 3 (connect, encrypt, request), while the lookup happens once. The distant answer cost counts it 3 times.
-- A page waits for only a few lookups in a row, and most run at the same time as other work, so a few milliseconds per lookup are not felt. Servers less than 3 ms or 5% slower than the fastest are tied with it, and no change of servers is suggested for a smaller gain. Published measurements agree that lookup time alone does not decide how fast pages load: Princeton researchers found that encrypted DNS, though slower per lookup, could load pages as fast as unencrypted DNS or faster on good networks ([Hounsel et al., 2020](https://arxiv.org/abs/1907.08089)).
-- A server's speed changes through the day and from day to day, so a recommendation needs 4 tests: 2 at peak hours and 2 off-peak, on at least 2 days.
-- When Automatic DNS keeps up with the fastest, Decide says that a change would make no noticeable difference, so speed is no reason to change. Filter by protocol (All, UDP, DoT, DoH, and so on) and sort **By score**, **By name**, or **By protocol**. Select a row to see its details.
+- An answer that points to a farther copy of a website costs extra on every round trip to it. A page fetch needs at least 3 round trips (connect, encrypt, request), and the lookup happens once. The distant answer cost therefore counts 3 times.
+- A page waits for only a few lookups in a row, and most run at the same time as other work. A few milliseconds per lookup are not felt. Servers less than 3 ms or 5% slower than the fastest are tied with it, and no change of servers is suggested for a smaller gain. Published measurements agree that lookup time alone does not decide how fast pages load. Princeton researchers found that encrypted DNS is slower per lookup and can still load pages as fast as unencrypted DNS, or faster, on good networks ([Hounsel et al., 2020](https://arxiv.org/abs/1907.08089)).
+- A server's speed changes through the day and from day to day. A recommendation therefore needs 4 tests: 2 at peak hours and 2 off-peak, on at least 2 days.
+- When Automatic DNS keeps up with the fastest, Decide says that a change would make no noticeable difference.
+- When Automatic DNS is your router, its own cache answers many lookups, and its cached time shows in Details. A router keeps that cache whichever server you set in it. The public servers in the list are measured without the router. Behind a router with a cache, they feel a little faster than their score.
 
-**Details.** For the selected server: its score split into its 3 parts (Average lookup, Failed lookup cost, Distant answer cost) as one bar, then every other number. These are the score with its 95% range, the median, slowest 10%, and slowest 1% lookups of common domains, cached lookups, uncached domains, the first lookup on a new connection, the share answered correctly, failures by kind, lookups blocked by filtering, reconnections, lookups excluded during router delays, distant answers, website response over HTTPS, and any shared cache correction. Times are medians (the middle value) unless they say otherwise.
+Filter by protocol (All, UDP, DoT, DoH, and so on) and sort **By score**, **By name**, or **By protocol**. Select a row to see its details.
+
+**Details.** For the selected server: its score split into its parts as one bar, then every other number. These are the score with its 95% range, the median, slowest 10%, and slowest 1% lookups of common domains, cached lookups, uncached domains, the time until a burst of 8 lookups is answered, the first lookup on a new connection, resent lookups, the share answered correctly, failures by kind, lookups blocked by filtering, reconnections, lookups set aside during router delays or packet loss, distant answers, website response over HTTPS, and any shared cache correction. Times are medians (the middle value) unless they say otherwise.
 
 **Lookup times during the test.** A line chart of the 3 fastest servers and Automatic DNS, with the router ping on its own chart below. Each point is the median lookup time in one interval. Shaded intervals were excluded for every server alike. Hover over a chart for the values at that moment. A note under the charts says what was excluded and why, for example "Router ping was usually 2 ms. 3 router delays were excluded for every server alike."
 
@@ -253,7 +269,7 @@ In each row, the shaded bar is the 95% range, the vertical mark is the score, an
 
 **Fastest server for each protocol.** What each kind of device can get, because a router may support only unencrypted DNS and a phone only DoT or DoH. Encrypted protocols are marked with a lock. Under it, **Website response at each server's answer** gives the time to the first byte over HTTPS from the website address each of the fastest servers returned.
 
-**Lookup time by domain.** A grid of domains against the 5 fastest servers and Automatic DNS ("Auto"). Each cell is the median lookup time in milliseconds. Darker cells are slower than the fastest server for that domain, so a domain that is slow on one server only points to that server. Hover over a cell for the numbers. The grid starts with 25 domains. **Show N more domains** adds up to 50 at a time, and **Show first 25 only** goes back.
+**Lookup time by domain.** A grid of domains against the 5 fastest servers and Automatic DNS ("Auto"). Each cell is the median lookup time in milliseconds. Darker cells are slower than the fastest server for that domain. The full color needs at least twice the time of the fastest server. A single value a little above 1,000 ms is usually one lost packet. Hover over a cell for the numbers. The grid starts with 25 domains. **Show N more domains** adds up to 50 at a time, and **Show first 25 only** goes back.
 
 **All servers.** Every server and its main numbers. **Show table** opens it. Click a column title to sort by it, and click it again to reverse the order. The box above the table filters by server name or address. **Copy table** puts every row on the clipboard as tab-separated text with more columns than shown (the address, both ends of the 95% range, the slowest 10% of common domains, cached lookups, new connections, and why a server was not ranked). It pastes into separate cells in Excel or Google Sheets.
 
@@ -262,41 +278,49 @@ In each row, the shaded bar is the 95% range, the vertical mark is the score, an
 **Notes on this result.** This card has up to 4 parts.
 
 - **Domains with no answer** lists domains for which no server returned an address. They were excluded from every score, and Settings > Domains marks them so you can remove them.
-- **Shared caches** applies to DNS providers with 2 or more servers in the test. It says how much faster or slower a domain was answered after another of the same DNS provider's servers had asked it. When that is faster beyond the margin of error and by more than 1 ms, the difference is added back to the later lookups, so every DNS provider is timed without a shared cache.
+- **Shared caches** applies to DNS providers with 2 or more servers in the test. It says how much faster or slower a domain was answered after another of the same DNS provider's servers had asked it. When that is faster beyond the margin of error and by more than 1 ms, the difference is added back to the later lookups. Every DNS provider is then timed without a shared cache.
 - **Excluded time** says what was excluded from every server's timing and why.
 - **Events during the test** lists the first 20 events, with the minute of the test each happened in.
 
 While a test is shown, the window's title names it, for example "PLDT Deco, 3 Dec 20:15 - Resolvent".
 
-**The report.** **Open report** opens `report.html` from the test folder in your browser, to read, print, or send. It has the same cards as the window, with the radar, the charts, and the grid. The **Score parts by server** section lists every server's details, and the buttons above the ranking filter it by protocol. Its evidence counts the tests saved when the report was written. The page works offline and follows the browser's light or dark mode. Printing opens every details section, keeps rows whole across pages, and keeps the colors. The page ends with "Made with Resolvent 2.0.0 by Vince Retutal."
+**The report.** **Open report** opens `report.html` from the test folder in your browser. It is one file that works offline and can be sent as it is. It holds everything the window shows and more:
+
+- the ranking with every bar split into the parts of the score, and how far each server is behind the fastest
+- a table of lookup times by kind: IPv4, IPv6 and HTTPS records, cached, uncached, a burst of 8, and a new connection
+- every domain of the test, with the domains that differ most between servers first
+- a table with every number of every server, which sorts by any column
+- how the test was measured: its speed limits, lists, weights, router ping and events
+
+The bar at the top jumps to a section. It becomes a small button while you scroll down. The round button switches between light and dark. On a phone, wide tables and charts scroll sideways. Without scripts, the page still shows everything. Printing opens every details section.
 
 ### Compare
 
 The **Tests to compare** card lists every test. Select 2 or more, or click **Select counted tests** to select the completed Standard and Thorough tests on the network of the newest test, the tests a recommendation uses. **Clear selection** clears it.
 
-- The **Networks** card says whether the tests are from one network ("One network: PLDT Deco") or several. Philippine internet providers often move a line between their own network numbers and public addresses, so one home can show a different number from test to test and still be one network. The card notes such a change, tests where the router cache may be warm, and the tests that do not count toward a recommendation (Quick, Overnight, Custom, imported, or stopped early), which can still be compared.
+- The **Networks** card says whether the tests are from one network ("One network: PLDT Deco") or several. Philippine internet providers often move a line between their own network numbers and public addresses. One home can show a different number from test to test and still be one network. The card notes such a change and tests where the router cache may be warm. It also notes the tests that do not count toward a recommendation (Quick, Overnight, Custom, imported, stopped early, or from an older version). They can still be compared.
 - **Scores across tests** is a line chart of the 4 servers ranked highest across the selected tests, and Automatic DNS, with the oldest test on the left.
 - **Peak and off-peak scores** gives each server's average score at peak hours and off-peak, side by side. It appears when the selection has both kinds of test.
 - **Score by server** has one row per server and one column per test. Each cell shows the score and rank, highlighted when tied with the fastest in that test. A dash means the server was not in that test. "Not ranked" shows the reason when you hover over it. The server name ends with the rank change from the first test to the last, for example "#3 → #1". With many tests, the table scrolls sideways.
 
 ### Decide
 
-One test can be affected by a brief slowdown, so Resolvent recommends a DNS change for a network only after 4 Standard or Thorough tests on it:
+A brief slowdown can affect one test. Resolvent recommends a DNS change for a network only after 4 Standard or Thorough tests on it:
 
 - 2 tests at peak hours,
 - 2 tests off-peak,
 - on at least 2 different days.
 
-A test counts as a peak test when most of it ran inside the network's peak hours, not by the hour it started. A test that starts at 6:50 PM and runs until 7:40 PM is a peak test with the default peak hours. Quick, Overnight, and Custom tests, tests that ended early, and tests imported from Resolvent 1.2.0 do not count toward a recommendation. You can still compare them.
+A test counts as a peak test when most of it ran inside the network's peak hours. A test that starts at 6:50 PM and runs until 7:40 PM is a peak test with the default peak hours. Quick, Overnight, and Custom tests, tests that ended early, and tests imported from Resolvent 1.2.0 do not count toward a recommendation. Tests from Resolvent 2.0.0 do not count either, because 2.1.0 measures differently (section 13). You can still compare them.
 
 A server is recommended for the network when it was in every counted test, was ranked in all of them, and was tied with the fastest in at least 3 of every 4 of them.
 
 For each network, Decide shows a card with:
 
 - 3 tiles, **Peak hours**, **Off-peak**, and **Days**, each with a ring and a count such as "1 test, 2 needed".
-- The verdict, for example "No recommendation yet. Tests still needed: 1 more off-peak, 1 on a different day." When the tests are enough, it names the fastest servers across them, or says that no server was tied with the fastest in 3 of every 4 tests, so no change is recommended.
+- The verdict, for example "No recommendation yet. Tests still needed: 1 more off-peak, 1 on a different day." When the tests are enough, it names the fastest servers across them. When no server was tied with the fastest in 3 of every 4 tests, it recommends no change.
 - The test to run next, for example "Run a Standard test outside peak hours (7 PM to 11 PM) on a different day from the tests so far."
-- **A decision for each device.** Each device is judged on its own counted tests, so a device added later needs its own 2 peak tests, 2 off-peak tests, and 2 days. The verdict is one of these:
+- **A decision for each device.** Each device is judged on its own counted tests. A device added later needs its own 2 peak tests, 2 off-peak tests, and 2 days. The verdict is one of these:
 
   | Verdict | When |
   | --- | --- |
@@ -330,11 +354,11 @@ The **Resolver list** shows every resolver, built in or added by you, with its D
 
 - **Show servers** lists a resolver's servers, one per line, as the editor shows them.
 - **Hide** removes a resolver from the Test page and from tests. **Show** brings it back. Automatic DNS cannot be hidden, because every test compares the other servers with it.
-- **Copy** starts a new resolver from a built-in one, with "(my copy)" added to its name. To change a built-in resolver, edit your copy, so earlier tests of the built-in one stay comparable.
+- **Copy** starts a new resolver from a built-in one, with "(my copy)" added to its name. To change a built-in resolver, edit your copy. Earlier tests of the built-in one then stay comparable.
 - Your own resolvers have **Edit** and **Remove**. A built-in resolver changed in the settings file has **Edit** and **Restore built-in**, which replaces your changes with the built-in version.
 - **Add resolver** opens the editor:
   1. **Name** and **DNS provider.** Give resolvers from the same DNS provider the same DNS provider name, because Resolvent checks their servers together to detect a shared cache.
-  2. **Servers, one per line**, written the way AdGuard Home and most DNS tools take them. **Show examples** lists every accepted format, and clicking one adds it to the list:
+  2. **Servers (one per line)**, written the way AdGuard Home and most DNS tools take them. **Show examples** lists every accepted format, and clicking one adds it to the list:
 
      | Line | Means |
      | --- | --- |
@@ -351,8 +375,8 @@ The **Resolver list** shows every resolver, built in or added by you, with its D
      | `# a note` | A note. Blank lines are ignored too. |
 
      Each line is explained under the box, or marked in red with the reason. Examples of lines that are refused: a routing rule such as `[/example.local/]1.2.3.4` (it sends some domains to a server, so it is not a server to test), 2 servers on one line, a bad port, and encrypted DNS written with an address only, such as `tls://1.1.1.1` (encrypted DNS checks the server's certificate against its hostname, so write the hostname). A hostname is looked up when a test starts. Under the box, "Protocols to test" lists what the lines add up to.
-  3. **Which protocols should I add?** Only the protocols the server supports, and the address alone does not show which those are. **Check supported protocols** sends 1 lookup over each of the 6 protocols to the first server in the list, and shows which answered and how fast ("Answered in N ms"), which are not available, and which were not checked (encrypted protocols need a hostname). It takes up to 10 seconds. A protocol counts as supported when the server resolves the lookup (NOERROR, or NXDOMAIN). A REFUSED or SERVFAIL answer means the server does not resolve lookups for this PC, so it is shown as not available. **Add protocols that answered** adds a line for each protocol that answered and is not in the list yet.
-  4. **Bootstrap addresses (optional).** IP addresses to use for an encrypted server's hostname, so the test does not depend on another DNS lookup first. Write the hostname, then its addresses, as the built-in resolvers do, for example `dns.quad9.net 9.9.9.9 149.112.112.112`.
+  3. **Which protocols should I add?** Only the protocols the server supports, and the address alone does not show which those are. **Check supported protocols** sends 1 lookup over each of the 6 protocols to the first server in the list, and shows which answered and how fast ("Answered in N ms"), which are not available, and which were not checked (encrypted protocols need a hostname). It takes up to 10 seconds. A protocol counts as supported when the server resolves the lookup (NOERROR, or NXDOMAIN). A REFUSED or SERVFAIL answer means the server does not resolve lookups for this PC. It is shown as not available. **Add protocols that answered** adds a line for each protocol that answered and is not in the list yet.
+  4. **Bootstrap addresses (optional).** IP addresses to use for an encrypted server's hostname. The test then does not depend on another DNS lookup first. Write the hostname, then its addresses, as the built-in resolvers do, for example `dns.quad9.net 9.9.9.9 149.112.112.112`.
   5. **Filtering.** Choose None, Blocks malware, Family filter, or Blocks ads.
 
   **Add resolver** (or **Save**) stays off until the resolver has a name and at least 1 server, and every line is right. A new resolver never replaces another resolver: if its name gives the same ID as an existing one, a number is added to the new resolver's ID. Automatic DNS cannot be replaced.
@@ -369,7 +393,7 @@ The **Domain lists** are the domains a test looks up. The built-in lists cover w
 | Description | Names the list in Settings and in the Custom test |
 | Use in built-in tests | Quick, Standard, Thorough, and Overnight tests look up every list that has this on. Off means only a Custom test that selects the list uses it. At least 1 list must stay in built-in tests. |
 | Location-dependent answers | Checks which website server each answer points to. Turn it on for websites served from content delivery networks, which is most large sites. |
-| Domains, one per line | Up to 2,000 domains |
+| Domains (one per line) | Up to 2,000 domains |
 
 In the domains box, a pasted website address keeps only its domain (`https://www.example.com/page` becomes `www.example.com`), capitals and a trailing dot are fixed, and domains in other scripts are written in the form DNS uses. Lines that are not domains (a wildcard, an IP address) are marked in red with the reason, and repeats are noted.
 
@@ -377,9 +401,9 @@ In the domains box, a pasted website address keeps only its domain (`https://www
 
 ### Websites
 
-**Websites timed over HTTPS.** A server can answer lookups quickly but send you to a distant website server, which makes every page from that website slower. After the lookups, Standard and Thorough tests connect to each website at the address each server returned and time the first byte over HTTPS. Each entry is the address of one file, so every test times the same download. Up to 40 addresses, each starting with https://. **Small file** marks the addresses that a Custom test set to small files only times.
+**Websites timed over HTTPS.** A server can answer lookups quickly but send you to a distant website server. Every page from that website is then slower. After the lookups, Standard and Thorough tests connect to each website at the address each server returned and time the first byte over HTTPS. Each entry is the address of one file. Every test times the same download. Up to 40 addresses, each starting with https://. **Small file** marks the addresses that a Custom test set to small files only times.
 
-**Zones for uncached lookups.** A test asks for a random, made-up domain under each of these domains, so the server must ask the domain's own name servers. Use domains whose name servers answer quickly and reliably. For each zone, choose what a made-up domain returns: **No such name** (NXDOMAIN) for most domains, or **No records** (NODATA) for domains that answer every name. Up to 20 zones, and at least 1.
+**Zones for uncached lookups.** A test asks for a random, made-up domain under each of these domains. The server must then ask the domain's own name servers. Use domains whose name servers answer quickly and reliably. For each zone, choose what a made-up domain returns: **No such name** (NXDOMAIN) for most domains, or **No records** (NODATA) for domains that answer every name. Up to 20 zones, and at least 1.
 
 **Save websites and zones** saves both. **Restore built-in lists** deletes your websites and zones.
 
@@ -414,12 +438,12 @@ Under the field, it says the range allowed, what the setting controls, and the v
 
 | Limit | Home default | Mobile default | Lowest |
 | --- | --- | --- | --- |
-| Total lookups per second | 10 | 5 | 0.5 |
+| Total lookups per second | 20 | 5 | 0.5 |
 | Lookups per second per server | 2 | 1 | 0.1 |
 | Uncached lookups per second per zone | 1 | 0.5 | 0.1 |
 | Connection checks per second | 6 | 2 | 0.5 |
 
-Each limit can go down as far as a test can still finish, and up to at most 20% above the default (home: 12 lookups per second in total and 2.4 per server, mobile: 6 and 1.2), so a test never loads a DNS provider or your network much more than the default values allow. The limit per server can never be higher than the total. Lower limits are gentler on the servers and on other people using the network, but tests take longer. **Save limits** saves them, and **Restore default limits** goes back to the default values.
+Each limit can go down as far as a test can still finish, and up to at most 20% above the default (home: 24 lookups per second in total and 2.4 per server, mobile: 6 and 1.2). A test therefore never loads a DNS provider or your network much more than the default values allow. The limit per server can never be higher than the total. Lower limits are gentler on the servers and on other people using the network, but tests take longer. **Save limits** saves them, and **Restore default limits** goes back to the default values.
 
 **Custom test.** A test length of your own. Its values start from the Standard test.
 
@@ -442,10 +466,11 @@ Under them, select the **Domain lists** to look up (with none selected, the list
 | Minimum share of correct answers | 0.98 | 0.90 to 0.999 |
 | Smallest noticeable difference (also 5% of the score) | 3 ms | 0 to 20 ms |
 | Weight of answer distance | 3 | 1 to 5 |
+| Share of lookups on new connections (encrypted DNS) | 0.2 | 0 to 1 |
 | Cost of a failed lookup | 1,000 ms | 100 to 5,000 ms |
 | Minimum lookups to rank | 20 | 10 to 100 |
 
-When you change scoring, each test is scored again with the new values the next time it is opened, so all tests are ranked by the same rules. Saving the devices does the same. The default values suit a household. Change them only with a clear reason. **Restore default scoring** goes back to them.
+When you change scoring, each test is scored again with the new values the next time it is opened. All tests are then ranked by the same rules. Saving the devices does the same. The default values suit a household. Change them only with a clear reason. **Restore default scoring** goes back to them.
 
 **Editing the settings file by hand.** In your own `resolvent.toml`, only the 4 speed limits above can be changed for each budget, and only within the same limits as in the window. Other budget values (timeouts, intervals between new connections and website checks, and the pause rules) keep their tested values, and a file that changes them is refused with the reason.
 
@@ -479,7 +504,7 @@ Each test folder holds:
 | `summary.txt` | The results as plain text |
 | `report.html` | The results as one page for a browser |
 
-The settings folder holds only your changes. The built-in lists ship inside the app, so an update can improve them without overwriting your changes. Uninstalling Resolvent keeps both folders.
+The settings folder holds only your changes. The built-in lists ship inside the app. An update can improve them without overwriting your changes. Uninstalling Resolvent keeps both folders.
 
 ## 9. Tests from PowerShell
 
@@ -525,11 +550,37 @@ Resolvent has no account, sends no usage data, and does not check for updates. B
 
 ## 12. Planned releases
 
-These are not in 2.0.0. Each is described, with what has to be settled first, in `docs/future-releases.md` in the repository:
+These are not in 2.1.0. Each is described, with what has to be settled first, in `docs/future-releases.md` in the repository:
 
-- Testing on the Converge and Flint 2 network (testing is turned off there in 2.0.0).
-- One installer for Windows and Linux, where choosing Linux asks for the OpenWrt password to decide which Linux version to install.
-- The Resolvent icon on the taskbar button the first time Resolvent is started from the installer's last page (in 2.0.0 that first start shows a blank icon, and every later start shows the right one).
+- Testing on the Converge and Flint 2 network. Testing is turned off there today.
+- One installer for Windows and Linux.
+- Domain and resolver lists from the internet.
+- Saving a report as a PDF.
+
+## 13. Changes in 2.1.0
+
+**Measurement**
+
+- Tests send up to 20 lookups a second instead of 10. A test takes about half as long. Each server still gets at most 2 a second on average.
+- Half of the common domains are looked up in bursts of 8.
+- Every server gets the same zones for uncached lookups. Before, the zones differed from server to server, and in the 8 long tests the slowest zone took about three times as long as the fastest.
+- More lookups open a new connection: 12 per encrypted server and round in a Standard test instead of 4.
+- DNS over HTTPS is timed at the connection itself, without the work around it.
+
+**Scoring**
+
+- Servers are compared domain by domain. On 8 long tests, the list of servers tied with the fastest became less than half as long. When one half of a test called a server slower, the other half disagreed 7% of the time instead of 11%.
+- The wait before a resent UDP lookup counts in full. Before, the cap on the slowest 1% hid most of it.
+- Encrypted servers carry a share of the time that new connections cost.
+- Packet loss that hits several DNS providers at once is set aside for every server alike.
+- Tests from before 2.1.0 are shown and compared. They do not count toward a recommendation.
+
+**Window and report**
+
+- The report has a new layout and more numbers.
+- A test opens in about a quarter of the time, and an idle window draws a quarter of the frames.
+- Tips and notes are shorter, with one sentence per line. Text in dark mode has more contrast.
+- The taskbar button gets its icon again a few seconds after the window opens. This replaces the blank icon that 2.0.0 sometimes showed on the first start from the installer.
 
 ## About
 

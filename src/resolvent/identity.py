@@ -8,8 +8,8 @@ The taskbar ID and the installer AppId must never change between versions.
 from __future__ import annotations
 
 APP_NAME = "Resolvent"
-VERSION = "2.0.0"
-VERSION_TUPLE = (2, 0, 0, 0)
+VERSION = "2.1.0"
+VERSION_TUPLE = (2, 1, 0, 0)
 PUBLISHER = "Vince Retutal"
 AUTHOR_FULL_NAME = "Vince Andrei B. Retutal"
 COPYRIGHT = "© 2026 Vince Retutal"
@@ -28,5 +28,5 @@ REPOSITORY_URL = "https://github.com/kapoyhimousername/resolvent-win"
 
 
 def version_string() -> str:
-    """Return the version shown to users, for example "2.0.0"."""
+    """Return the version shown to users, for example "2.1.0"."""
     return VERSION

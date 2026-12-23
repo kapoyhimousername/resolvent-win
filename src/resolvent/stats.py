@@ -27,15 +27,6 @@ def mean(xs: list[float]) -> float | None:
     return sum(xs) / len(xs) if xs else None
 
 
-def wmean(xs: list[float], p: float = 99.0) -> float | None:
-    """Mean with values above the p-th percentile clipped to it: counts the tail a user feels without
-    letting one stray multi-second sample decide a ranking."""
-    if not xs:
-        return None
-    cap = percentile(xs, p)
-    return sum(min(x, cap) for x in xs) / len(xs)
-
-
 def wilson(k: int, n: int, z: float = 1.96) -> tuple[float | None, float | None]:
     """95% Wilson interval for a proportion k/n."""
     if n == 0:
@@ -54,7 +45,7 @@ def bootstrap_ci(fn, samples: list[list[float]], iters: int = 300, seed: int = 7
     rng = random.Random(seed)
     vals = []
     for _ in range(iters):
-        res = [[s[rng.randrange(len(s))] for _ in range(len(s))] for s in samples]
+        res = [rng.choices(s, k=len(s)) for s in samples]
         v = fn(*res)
         if v is not None:
             vals.append(v)

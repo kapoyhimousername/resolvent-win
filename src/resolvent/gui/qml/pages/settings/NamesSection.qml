@@ -73,16 +73,16 @@ ColumnLayout {
                         tip: "Quick, Standard, Thorough and Overnight tests look up every list that has this on"
                         onFlip: sec.form = Object.assign({}, sec.form, {"default": !sec.form["default"]}) }
             CheckChip { title: "Location-dependent answers"; sub: "Checks which website server each answer points to"; on: !!sec.form.steered
-                        tip: "Turn on for websites served from content delivery networks, which is most large sites. Each server's answer is checked for distance to the nearest website server."
+                        tip: "Turn this on for websites on content delivery networks. Most large websites use one. The test then measures how far each server's answer is from the nearest website server."
                         onFlip: sec.form = Object.assign({}, sec.form, {steered: !sec.form.steered}) }
         }
-        Text { text: "Domains, one per line"; color: theme.c.tx; font.weight: Font.DemiBold
+        Text { text: "Domains (one per line)"; color: theme.c.tx; font.weight: Font.DemiBold
                font.pixelSize: Math.round(13 * theme.text); Layout.fillWidth: true; wrapMode: Text.Wrap }
         TextBox {
             id: box
             Layout.fillWidth: true
             rows: 8
-            label: "Domains, one per line"
+            label: "Domains (one per line)"
             bad: sec.checked.errors > 0
             onEdited: sec.recheck()
         }
@@ -100,7 +100,7 @@ ColumnLayout {
                text: "No server returned an address for " + sec.deadIn(sec.checked.names).map(function (d) { return d.q }).join(", ") + " in recent tests." }
         BtnRow {
             Btn { text: "Save list"; accent: true; glyph: "\uE74E"; enabled: sec.canSave; tip: "Tests from now on use the saved list"; onClicked: sec.save() }
-            Btn { text: "Clean up"; tip: "Rewrites each line as the domain that will be saved, and removes repeats and notes"
+            Btn { text: "Clean up"; tip: "Rewrites each line as the domain that will be saved. Repeats and notes are removed."
                   onClicked: box.text = sec.checked.names.join("\n") }
             Btn { visible: sec.deadIn(sec.checked.names).length > 0; text: "Remove domains with no answer"
                   tip: "Removes the domains that no server returned an address for in recent tests"; onClicked: sec.removeDead() }
@@ -115,10 +115,10 @@ ColumnLayout {
         Layout.fillWidth: true
         Heading { eyebrow: "Domains"; title: "Domain lists"
                   helpTitle: "Which domains does a test look up?"
-                  helpBody: "Domains from the lists that have Use in built-in tests on. The built-in lists cover websites, apps and games commonly used in the Philippines and worldwide. You can edit a built-in list, which keeps your version over it, restore it, or add your own lists, for example websites used for work." }
+                  helpBody: "A test looks up the lists that have Use in built-in tests on. The built-in lists cover websites, apps and games used in the Philippines and worldwide. You can edit them, restore them, and add your own lists." }
         Para { small: true; visible: sec.dead.length > 0
                text: sec.dead.length + (sec.dead.length === 1 ? " domain" : " domains") + " got no address from any server in the last "
-                     + theme.count(sec.page && sec.page.st ? sec.page.st.recent_tests : 0, "test") + ". They are marked in their lists below. A domain with no answer cannot measure speed, so it is excluded from scores." }
+                     + theme.count(sec.page && sec.page.st ? sec.page.st.recent_tests : 0, "test") + ". They are marked in their lists below. A domain with no answer is in no score." }
         BtnRow { Btn { text: "Add list"; glyph: "\uE710"; accent: true; enabled: sec.editing === ""; onClicked: sec.begin(null) } }
         Repeater {
             model: sec.sets

@@ -23,7 +23,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Heading { eyebrow: "Resolvers"; title: "Resolver list"
                   helpTitle: "How do I change a built-in resolver?"
-                  helpBody: "Make a copy and edit the copy, so earlier tests of the built-in resolver stay comparable. Added resolvers are saved in resolvers.toml in the settings folder and are tested like the built-in ones.\n\nHidden resolvers do not appear on the Test page and are not tested. Automatic DNS is the comparison point in every test, so it cannot be hidden." }
+                  helpBody: "Make a copy and edit the copy. Earlier tests of the built-in resolver then stay comparable.\n\nHidden resolvers do not appear on the Test page and are not tested. Automatic DNS cannot be hidden because every test compares the other servers with it." }
         // The search box and the Add button side by side, or stacked in a narrow window.
         GridLayout {
             Layout.fillWidth: true
@@ -82,13 +82,13 @@ ColumnLayout {
                         Layout.preferredWidth: row.narrow ? -1 : Math.ceil(300 * theme.text)
                         end: !row.narrow
                         Btn { visible: row.r.kind !== "network"; text: row.expanded ? "Hide servers" : "Show servers"
-                              tip: row.expanded ? "" : "Lists this resolver's servers, one per line"; onClicked: sec.open = row.expanded ? "" : row.r.id }
+                              tip: row.expanded ? "" : "Lists this resolver's servers"; onClicked: sec.open = row.expanded ? "" : row.r.id }
                         Btn { visible: row.r.id !== "network-default"
                               text: row.r.hidden ? "Show" : "Hide"
                               tip: row.r.hidden ? "Shows this resolver on the Test page again" : "Removes this resolver from the Test page and from tests"
                               onClicked: sec.page.apply("resolver_hide", {id: row.r.id, hidden: !row.r.hidden}) }
                         Btn { visible: row.r.kind !== "network"; text: "Copy"
-                              tip: "Starts a new resolver with this one's servers, to edit"
+                              tip: "Starts a new resolver with a copy of these servers"
                               onClicked: resolverEditor.begin(row.r.resolver, true) }
                         Btn { visible: row.r.source !== "built in"; text: "Edit"
                               onClicked: resolverEditor.begin(row.r.resolver, false) }

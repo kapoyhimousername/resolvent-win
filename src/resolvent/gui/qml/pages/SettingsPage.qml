@@ -21,9 +21,9 @@ ScrollView {
     readonly property var sections: [
         {id: "resolvers", name: "Resolvers", tip: "Add, edit or hide the resolvers a test can include"},
         {id: "names", name: "Domains", tip: "Lists of domains that each test looks up"},
-        {id: "websites", name: "Websites", tip: "Websites timed over HTTPS, and zones for uncached lookups"},
-        {id: "devices", name: "Devices", tip: "Your devices and their current DNS servers, for per-device recommendations"},
-        {id: "limits", name: "Limits and scoring", tip: "Lookup speed limits, the Custom test, and scoring rules"},
+        {id: "websites", name: "Websites", tip: "Websites timed over HTTPS and zones for uncached lookups"},
+        {id: "devices", name: "Devices", tip: "Your devices and the DNS servers they use now"},
+        {id: "limits", name: "Limits and scoring", tip: "Lookup speed limits, the Custom test and scoring rules"},
         {id: "look", name: "Appearance and files", tip: "Color theme and the folders Resolvent uses"}]
     function load() {
         app.call("resolver_list", {}, function (ok, d) { if (ok) pg.list = d; else pg.error = d })

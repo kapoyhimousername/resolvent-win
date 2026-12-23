@@ -3,6 +3,9 @@
 // (a full cycle takes about a minute), lean away from the pointer a little (parallax: they seem to lie
 // deeper than the cards), and move to a new spot for each page, so changing pages feels like turning a
 // camera rather than swapping a picture. With reduced motion or Battery Saver they hold still.
+// The field is painted at a third of its size and stretched: it holds nothing sharper than a gradient, and the
+// rest of the window is then not sorted again when a pool moves. The drift is about 5 pixels a second, so 15
+// steps a second look the same as 60 and let the window rest in between.
 import QtQuick
 import QtQuick.Shapes
 
@@ -12,6 +15,9 @@ Item {
     property point pointer: Qt.point(width / 2, height / 2)
     property bool pointerIn: false
     clip: true
+    layer.enabled: width > 0 && height > 0
+    layer.smooth: true
+    layer.textureSize: Qt.size(Math.ceil(width / 3), Math.ceil(height / 3))
 
     // each pool: color, size (share of the larger side), home position (share of width and height)
     readonly property var pools: [
@@ -33,8 +39,15 @@ Item {
     Behavior on leanY { enabled: motion.on; NumberAnimation { duration: 1200; easing.type: Easing.OutCubic } }
     // the drift: a slow loop of a phase from 0 to 2 pi
     property real phase: 0
-    NumberAnimation on phase {
-        from: 0; to: Math.PI * 2; duration: 64000; loops: Animation.Infinite
+    property double last: 0
+    Timer {
+        interval: 66; repeat: true
+        onRunningChanged: lf.last = 0
+        onTriggered: {
+            var now = Date.now()
+            if (lf.last > 0) lf.phase = (lf.phase + Math.min(200, now - lf.last) / 64000 * 2 * Math.PI) % (2 * Math.PI)
+            lf.last = now
+        }
         running: motion.ambient && lf.visible && Qt.application.state === Qt.ApplicationActive
     }
 

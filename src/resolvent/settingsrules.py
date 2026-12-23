@@ -5,8 +5,7 @@ so the window can show them next to the field and keep Save off until the list i
 same checks again before it writes anything.
 
 Speed limits: lower as far as you like (down to a floor that still lets a test finish), but higher only a
-little: at most 20% above the limits Vince approved for this household (10 lookups per second in total,
-2 per resolver), so a test can never load a resolver or the network much more than agreed.
+little: at most 20% above the approved limits (20 lookups per second in total on average, 2 per resolver), so a test can never load a resolver or the network much more than agreed.
 """
 from __future__ import annotations
 
@@ -44,6 +43,7 @@ ANALYSIS_RANGES = {
     "min_samples": (10, 100, "Minimum lookups to rank"),
     "notice_ms": (0.0, 20.0, "Smallest noticeable difference"),
     "answer_weight": (1.0, 5.0, "Weight of answer distance"),
+    "connection_share": (0.0, 1.0, "Share of lookups on new connections"),
 }
 
 # How much each number setting matters, shown beside it in Settings: whether to change it ("leave": best left
@@ -52,68 +52,68 @@ ANALYSIS_RANGES = {
 FIELD_GUIDE: dict[str, dict[str, str]] = {
     "total_qps": {
         "advice": "adjust", "impact": "medium",
-        "what": "How many DNS lookups per second the whole test sends, across all servers. This sets how long a test takes.",
-        "higher": "A shorter test. Too high can overload a home router or Wi-Fi and make every server look slower.",
-        "lower": "Gentler on the router and on other people using the network, but the test takes longer.",
+        "what": "DNS lookups per second of the whole test, on average. This sets how long a test takes.",
+        "higher": "The test is shorter. A home router or Wi-Fi that cannot keep up makes every server look slower.",
+        "lower": "More room for other people on the network. The test takes longer.",
         "advise": "Lower it on a slow or busy connection. Otherwise keep it near the default."},
     "per_unit_qps": {
         "advice": "leave", "impact": "low",
-        "what": "The most lookups per second sent to any one server.",
-        "higher": "Little change in test length, because the total limit usually sets the pace. Too high can hit a DNS provider's rate limit, which pauses that server.",
-        "lower": "Fewer pauses from strict DNS providers, but a longer test when only a few servers are selected.",
+        "what": "The most lookups per second sent to any one server, on average. A burst of 8 is followed by a rest of 4 seconds.",
+        "higher": "Little change in test length because the total limit usually sets the pace. A DNS provider may limit the server, which pauses it.",
+        "lower": "Fewer pauses from strict DNS providers. The test takes longer when only a few servers are selected.",
         "advise": "Keep the default unless a DNS provider keeps pausing."},
     "per_zone_uncached_qps": {
         "advice": "leave", "impact": "low",
         "what": "The most uncached lookups per second sent under any one zone in Settings > Websites.",
-        "higher": "Uncached lookups finish a little sooner. Too high can look like abuse to that domain's name servers.",
+        "higher": "Uncached lookups finish a little sooner. That domain's name servers may take a high rate for abuse.",
         "lower": "Gentler on those name servers. The test can take slightly longer.",
         "advise": "Keep the default."},
     "connect_probe_qps": {
         "advice": "leave", "impact": "low",
-        "what": "How many connections per second are opened to the website addresses that servers return, to measure how distant each answer is.",
+        "what": "Connections per second to the website addresses that servers return. They measure how distant each answer is.",
         "higher": "The answer check after the lookups finishes sooner.",
-        "lower": "Fewer connections at once, for a slow or metered connection.",
+        "lower": "Fewer connections at once. This suits a slow or metered connection.",
         "advise": "Keep the default."},
     "sample_names": {
         "advice": "adjust", "impact": "high",
-        "what": "How many domains from the selected lists each server looks up per round. 0 uses every domain in the lists.",
-        "higher": "Scores vary less and fewer servers tie, but the test takes longer and uses more data.",
-        "lower": "A shorter test, but scores vary more and more servers tie.",
+        "what": "Domains from the selected lists that each server looks up per round. 0 uses every domain. Half of them are looked up 8 at a time, as when a page opens.",
+        "higher": "Scores vary less and fewer servers tie. The test takes longer and uses more data.",
+        "lower": "The test is shorter. Scores vary more and more servers tie.",
         "advise": "Standard uses every domain (0). Quick uses 70."},
     "repeats": {
         "advice": "leave", "impact": "low",
-        "what": "Lookups of domains a server has just answered, to time answers from its cache. Shown in the details, not part of the score.",
+        "what": "Lookups of domains a server answered a few seconds before. They time answers from its cache. The details show them. The score does not include them.",
         "higher": "A more precise cached-lookup time and a longer test.",
         "lower": "A shorter test and a less precise cached-lookup time.",
         "advise": "Standard uses 50."},
     "uncached": {
         "advice": "adjust", "impact": "medium",
-        "what": "Lookups of made-up domains that no cache holds, so the server must ask other name servers. They make up the uncached share of the score (20% by default).",
+        "what": "Lookups of made-up domains that no cache holds. The server has to ask other name servers. They make up the uncached share of the score (20% by default).",
         "higher": "A more precise uncached part of the score and a longer test.",
-        "lower": "A shorter test, but the uncached part of the score varies more.",
-        "advise": "Standard uses 24, Thorough 30."},
+        "lower": "The test is shorter. The uncached part of the score varies more.",
+        "advise": "Standard uses 27 and Thorough uses 36. A multiple of the number of zones gives every zone the same weight."},
     "fresh_connections": {
-        "advice": "leave", "impact": "low",
-        "what": "Lookups sent on a newly opened connection, to time the connection setup that encrypted DNS needs. Shown in the details, not part of the score.",
-        "higher": "A more precise new-connection time and a slightly longer test.",
-        "lower": "A slightly shorter test.",
-        "advise": "Standard uses 4."},
+        "advice": "leave", "impact": "medium",
+        "what": "Lookups sent on a newly opened connection. They time the connection setup of encrypted DNS, which is part of its score.",
+        "higher": "The new-connection part of the score varies less. The test takes slightly longer.",
+        "lower": "The test is slightly shorter. The new-connection part of the score varies more.",
+        "advise": "Standard and Thorough use 12."},
     "rounds": {
         "advice": "adjust", "impact": "medium",
         "what": "How many times the test repeats. With more than 1 round, each round starts after the interval below.",
-        "higher": "Shows how servers change over the hours, as Overnight does. The test lasts much longer.",
+        "higher": "The test shows how servers change over the hours. It lasts much longer.",
         "lower": "1 round finishes in one sitting.",
         "advise": "Use 1, or 4 to 8 rounds to follow a whole evening or night."},
     "round_interval_min": {
         "advice": "adjust", "impact": "low",
         "what": "Time from the start of one round to the start of the next.",
         "higher": "The rounds cover a longer part of the day.",
-        "lower": "Rounds closer together. If the interval is shorter than one round, the next round starts as soon as the previous one ends.",
+        "lower": "The rounds are closer together. If the interval is shorter than one round, the next round starts when the previous one ends.",
         "advise": "Overnight uses 60 minutes."},
     "popular_weight": {
         "advice": "care", "impact": "high",
         "what": "Share of the score that comes from common domains. The rest comes from uncached domains. 0.8 means 80%.",
-        "higher": "Favors servers with fast cached answers, which is what most browsing feels like.",
+        "higher": "Favors servers with fast cached answers. Most browsing uses these.",
         "lower": "Favors servers that resolve new domains quickly.",
         "advise": "Keep 0.8 unless you mostly visit websites few other people use."},
     "reliability_floor": {
@@ -124,27 +124,33 @@ FIELD_GUIDE: dict[str, dict[str, str]] = {
         "advise": "Keep 0.98."},
     "failure_cost_ms": {
         "advice": "care", "impact": "medium",
-        "what": "Time added to the score for each failed lookup, because a device then waits and retries.",
+        "what": "Time added to the score for each failed lookup. A device then waits and tries again.",
         "higher": "Favors servers that rarely fail.",
         "lower": "Favors raw speed over reliability.",
-        "advise": "Keep 1000 ms, which is how long Windows waits before it asks the next DNS server."},
+        "advise": "Keep 1000 ms. Windows waits this long before it asks the next DNS server."},
     "notice_ms": {
         "advice": "adjust", "impact": "high",
-        "what": "Servers closer than this to the fastest (or within 5% of its score) count as tied with it, and no change of servers is suggested for a smaller gain.",
-        "higher": "Fewer changes suggested, and more servers count as tied with the fastest.",
-        "lower": "Smaller gains count. At 0, only the 95% range decides, and a long test can call 1 ms a real difference.",
-        "advise": "Keep 3 ms. A page waits for a few lookups in a row at most, so a smaller difference per lookup is not felt."},
+        "what": "Servers closer than this to the fastest, or within 5% of its score, count as tied with it. No change of servers is suggested for a smaller gain.",
+        "higher": "Fewer changes are suggested. More servers count as tied with the fastest.",
+        "lower": "Smaller gains count. At 0, a long test can call 1 ms a real difference.",
+        "advise": "Keep 3 ms. A page waits for a few lookups in a row at most. A smaller difference per lookup is not felt."},
     "answer_weight": {
         "advice": "care", "impact": "medium",
-        "what": "How many times the extra ping to a farther website address counts in the score. A page fetch makes at least 3 round trips to the address (connect, encrypt, request), while the lookup happens once.",
+        "what": "How many times the extra ping to a farther website address counts in the score. A page fetch makes at least 3 round trips to that address: connect, encrypt and request. The lookup happens once.",
         "higher": "Favors servers whose answers point to the nearest copy of a website.",
-        "lower": "Favors lookup speed alone. At 1, a farther address counts once, like the lookup.",
+        "lower": "Favors lookup speed. At 1, a farther address counts once like the lookup.",
         "advise": "Keep 3."},
+    "connection_share": {
+        "advice": "care", "impact": "medium",
+        "what": "Share of encrypted lookups that wait for a new connection first. Devices and servers close idle connections. The next lookup then waits for the connection setup. 0.2 means 20%.",
+        "higher": "Encrypted DNS scores slower. This suits a device that is used now and then, such as a phone.",
+        "lower": "Encrypted DNS scores faster. This suits a router that sends lookups for a whole household all the time.",
+        "advise": "Keep 0.2. A study of home networks found that 60% to 80% of lookups can reuse a connection that stays open for 60 seconds."},
     "min_samples": {
         "advice": "leave", "impact": "low",
         "what": "Servers with fewer lookups that could be judged (answered correctly or failed, excluded time aside) are not ranked.",
-        "higher": "Rankings rest on more data, but short tests rank fewer servers.",
-        "lower": "Short tests rank more servers, with less certain scores.",
+        "higher": "Rankings rest on more data. Short tests rank fewer servers.",
+        "lower": "Short tests rank more servers. Their scores are less certain.",
         "advise": "Keep 20."},
 }
 
@@ -187,7 +193,7 @@ def check_limits(values: dict[str, Any], approved: dict[str, Any]) -> list[dict[
         if v is None:
             problems.append({"field": f, "error": f"Enter a number for {r['label'].lower()}."})
         elif v < r["min"]:
-            problems.append({"field": f, "error": f"Enter {r['min']:g} or more for {r['label'].lower()}, so a test can still finish."})
+            problems.append({"field": f, "error": f"Enter {r['min']:g} or more for {r['label'].lower()} so that a test can finish."})
         elif v > r["max"] + 1e-9:
             problems.append({"field": f, "error": f"Enter {r['max']:g} or less for {r['label'].lower()}. That is 20% above the default of {r['approved']:g}."})
     t, u = _num(values.get("total_qps")), _num(values.get("per_unit_qps"))
@@ -266,7 +272,7 @@ def check_names(lines: list[str], limit: int = 2000) -> dict[str, Any]:
         name, error = norm_domain(line)
         note = ""
         if name and name in seen:
-            note = "Already in this list, so it is kept once."
+            note = "Already in this list. It is kept once."
         elif name:
             seen.add(name)
             names.append(name)
@@ -301,7 +307,7 @@ def check_targets(t: dict[str, Any]) -> list[dict[str, str]]:
         if u.scheme != "https" or not u.hostname or not is_hostname(u.hostname):
             problems.append({"field": f"http.{i}", "error": "Enter a website address that starts with https:// followed by a valid domain."})
     if not zones:
-        problems.append({"field": "uncached_zone", "error": "Keep at least 1 zone, so uncached lookups can be timed."})
+        problems.append({"field": "uncached_zone", "error": "Keep at least 1 zone. Uncached lookups need one."})
     if len(zones) > 20:
         problems.append({"field": "uncached_zone", "error": "Keep 20 zones or fewer."})
     seen = set()

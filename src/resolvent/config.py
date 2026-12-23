@@ -246,6 +246,9 @@ def parse(raw: dict[str, dict]) -> Config:
     an["lag_limit_ms"] = float(_opt(an, "lag_limit_ms", float, 50.0, "resolvent.toml [analysis]"))
     an["notice_ms"] = float(_opt(an, "notice_ms", float, 3.0, "resolvent.toml [analysis]"))
     an["answer_weight"] = float(_opt(an, "answer_weight", float, 3.0, "resolvent.toml [analysis]"))
+    an["connection_share"] = float(_opt(an, "connection_share", float, 0.2, "resolvent.toml [analysis]"))
+    if not 0.0 <= an["connection_share"] <= 1.0:
+        raise ConfigError("resolvent.toml [analysis]: connection_share must be from 0 to 1")
     if an["notice_ms"] < 0 or an["answer_weight"] < 0:
         raise ConfigError("resolvent.toml [analysis]: notice_ms and answer_weight cannot be negative")
     if an["failure_cost_ms"] < 0:

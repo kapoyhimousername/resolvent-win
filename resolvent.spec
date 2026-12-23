@@ -17,6 +17,7 @@ a = Analysis(
     # dnspython turns DoQ on only when it finds aioquic's package metadata, so that metadata ships too.
     # The window is written in QML: every .qml file under gui/qml ships as it is.
     datas=[(str(ROOT / "src" / "resolvent" / "defaults"), "resolvent/defaults"),
+           (str(ROOT / "src" / "resolvent" / "reportkit"), "resolvent/reportkit"),
            (str(ROOT / "src" / "resolvent" / "gui" / "qml"), "resolvent/gui/qml"),
            *copy_metadata("aioquic"), *copy_metadata("dnspython")],
     hiddenimports=[

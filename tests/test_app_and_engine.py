@@ -203,17 +203,17 @@ def test_settings_pages_save_what_is_allowed_and_refuse_the_rest(tmp_path, monke
     try:
         st = engine.call("settings_get")
         home = st["limits"]["household"]
-        assert home["ranges"]["total_qps"]["max"] == 12.0 and home["ranges"]["per_unit_qps"]["max"] == 2.4
+        assert home["ranges"]["total_qps"]["max"] == 24.0 and home["ranges"]["per_unit_qps"]["max"] == 2.4
         assert st["limits"]["mobile"]["ranges"]["total_qps"]["max"] == 6.0
         low = dict(home["values"], total_qps=0.5, per_unit_qps=0.1)
         st = engine.call("limits_save", budget="household", values=low)
         assert st["limits"]["household"]["values"]["total_qps"] == 0.5 and st["limits"]["household"]["changed"]
-        for bad in (dict(low, total_qps=12.5), dict(low, total_qps=0.4), dict(low, per_unit_qps=0.6)):
+        for bad in (dict(low, total_qps=24.5), dict(low, total_qps=0.4), dict(low, per_unit_qps=0.6)):
             with pytest.raises(RuntimeError):
                 engine.call("limits_save", budget="household", values=bad)
         assert engine.call("settings_get")["limits"]["household"]["values"]["total_qps"] == 0.5
         st = engine.call("limits_save", budget="household", reset=True)
-        assert st["limits"]["household"]["values"]["total_qps"] == 10.0 and not st["limits"]["household"]["changed"]
+        assert st["limits"]["household"]["values"]["total_qps"] == 20.0 and not st["limits"]["household"]["changed"]
 
         custom = dict(st["custom_template"], sample_names=40, repeats=10, uncached=6, rounds=3, round_interval_min=30)
         st = engine.call("custom_save", profile=custom)
@@ -285,3 +285,12 @@ def test_the_resolver_editor_lines_save_and_open_again_unchanged(tmp_path, monke
         assert any(x["spec"] == "my-quad9@9.9.9.9/udp" for x in st["specs"])
     finally:
         assert engine.stop() == 0
+
+
+def test_the_ui_test_clicks_labels_the_window_has():
+    """A reworded label would otherwise show up only in the Windows build, an hour later."""
+    from resolvent.gui import uitest
+    from tests.conftest import ROOT
+
+    qml = "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "src/resolvent/gui/qml").rglob("*.qml"))
+    assert [x for x in uitest.CONFIRMS + uitest.BUTTONS if f'"{x}"' not in qml] == []

@@ -20,21 +20,21 @@ Item {
 
     readonly property var steps: [
         {cat: "antivirus", red: true, glyph: "\uEA18", title: "Turn off antivirus web protection",
-         body: "Web protection in antivirus apps can open each encrypted connection to inspect it. This adds delay to DNS over HTTPS, TLS and QUIC, and can change which servers look fastest. Turn it off for the length of the test, then turn it back on.",
-         confirm: "Web protection is off, or my antivirus has none", button: "Open Windows Security", page: "security",
-         buttonTip: "Opens Windows Security, where you can see which antivirus is active. Turn off web protection in that antivirus app."},
+         body: "Web protection in antivirus apps can open encrypted connections to inspect them. This delays encrypted DNS and can change which servers look fastest. Turn it off during the test. Turn it back on afterward.",
+         confirm: "Web protection is off or not present", button: "Open Windows Security", page: "security",
+         buttonTip: "Opens Windows Security to show which antivirus is active. Turn off web protection in that antivirus app."},
         {cat: "vpn", red: false, glyph: "\uE705", title: "Disconnect from any VPN",
-         body: "A VPN sends DNS and all other traffic through another network, so the results would measure the VPN's network instead of this one.",
+         body: "A VPN sends DNS and all other traffic through another network. The results would then measure the VPN's network instead of this one.",
          confirm: "No VPN is connected", button: "Open VPN settings", page: "vpn",
-         buttonTip: "Opens Settings > Network & internet > VPN, where you can disconnect. VPN apps can also have their own switch."},
+         buttonTip: "Opens Settings > Network & internet > VPN. VPN apps can also have their own switch."},
         {cat: "adblock", red: false, glyph: "\uECE4", title: "Pause ad blockers and network filters",
          body: "Ad blockers and filters that work on the whole PC can answer or block DNS lookups before they reach a server. Browser extensions do not affect the test.",
          confirm: "No ad blocker or filter is running on this PC", button: "Open Installed apps", page: "apps",
-         buttonTip: "Opens the list of installed apps, to find a filtering app. Pause it in the app itself for the test."},
+         buttonTip: "Opens the list of installed apps. Pause a filtering app in the app itself."},
         {cat: "dnsapp", red: false, glyph: "\uE968", title: "Close DNS apps",
          body: "A DNS app or a DNS server on this PC can answer lookups in place of the servers being tested.",
          confirm: "No DNS app is running", button: "Open Installed apps", page: "apps",
-         buttonTip: "Opens the list of installed apps, to find a DNS app or local DNS server. Close it for the test."}
+         buttonTip: "Opens the list of installed apps. Close a DNS app or local DNS server during the test."}
     ]
     readonly property var cur: steps[step]
     readonly property var found: report && report.by_category ? (report.by_category[cur.cat] || []) : []
@@ -130,7 +130,7 @@ Item {
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 10 }
                     text: sc.checking && sc.report == null ? "Checking this PC…"
                           : sc.found.length ? "Running on this PC: " + sc.found.join(", ") + "."
-                          : "None found. Resolvent cannot detect every app, so check this yourself."
+                          : "None found. Resolvent cannot detect every app. Check this yourself too."
                 }
             }
             Rectangle {
@@ -144,7 +144,7 @@ Item {
                     color: theme.c.red
                     text: "HTTPS connections are being decrypted on this PC or network. The certificate comes from "
                           + (sc.intercept && sc.intercept.issuer ? sc.intercept.issuer : "an unknown authority")
-                          + ". Turn off HTTPS scanning in your antivirus, or leave the VPN or work network that does this, then select Check again. Continue stays off until then."
+                          + ". Turn off HTTPS scanning in your antivirus, or leave the VPN or work network that does this. Then select Check again. The Continue button stays off until the check passes."
                 }
             }
             BtnRow {

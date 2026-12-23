@@ -96,16 +96,16 @@ ColumnLayout {
 
     Limits { s: sec; budget: "household"; title: "Home and office internet"
              helpTitle: "Why can limits go only 20% higher?"
-             help: "So a test never loads a DNS provider or your network much more than the default values allow. Limits can go much lower. Lower limits are gentler on the servers and on other people using the network, but tests take longer. A server that answers with errors under load is paused either way." }
+             help: "The limit keeps a test from loading a DNS provider or your network much more than the default does. Lower limits leave more room for other people on the network, and tests take longer. A server that answers with errors under load is paused in either case." }
     Limits { s: sec; budget: "mobile"; title: "Mobile data and hotspots"
              helpTitle: "Why are mobile limits lower?"
-             help: "Mobile networks are shared by many more people, and mobile data often has a limit. These limits apply to networks set as Mobile data, such as a phone hotspot or pocket Wi-Fi. They start at half or less of the home values." }
+             help: "Many more people share a mobile network, and mobile data often has a limit. These limits apply to networks set as Mobile data. They start at half or less of the home values." }
 
     Card {
         Layout.fillWidth: true
         Heading { eyebrow: "Test length"; title: "Custom test"
                   helpTitle: "Why does a Custom test not count?"
-                  helpBody: "Quick, Standard, Thorough and Overnight stay fixed, so tests of one length can always be compared. A Custom test's length can change between tests, so Custom tests can be compared but do not count toward a recommendation." }
+                  helpBody: "The built-in tests have a fixed length and can always be compared with each other. The length of a Custom test can change from test to test." }
         Para { small: true; text: sec.st && sec.st.custom_saved ? "Custom is on the Test page." : "Save to show Custom on the Test page. The values start from the Standard test." }
         GridLayout {
             Layout.fillWidth: true
@@ -146,7 +146,7 @@ ColumnLayout {
         Flow {
             Layout.fillWidth: true; spacing: 8
             CheckChip { title: "Check answer distance"; sub: "How far each answer's website server is"; on: !!sec.custom.answer_quality
-                        tip: "Times a connection to each website address a server returns, and adds a cost for distant answers to the score"; onFlip: sec.setCustom("answer_quality", !sec.custom.answer_quality) }
+                        tip: "Times a connection to each website address a server returns. Distant answers add to the score."; onFlip: sec.setCustom("answer_quality", !sec.custom.answer_quality) }
             CheckChip { title: "Time websites"; sub: "Over HTTPS, after the lookups"; on: !!sec.custom.http_probes
                         tip: "Connects to the websites in Settings > Websites at each server's answer and times the first byte"; onFlip: sec.setCustom("http_probes", !sec.custom.http_probes) }
             CheckChip { visible: !!sec.custom.http_probes; title: "Small files only"; sub: "For a slow or metered connection"; on: !!sec.custom.http_light_only
@@ -171,13 +171,13 @@ ColumnLayout {
         Layout.fillWidth: true
         Heading { eyebrow: "Scoring"; title: "Scoring rules"
                   helpTitle: "What happens to earlier tests when scoring changes?"
-                  helpBody: "Each test is scored again with the new values the next time it is opened, so all tests are ranked by the same rules. The default values suit a household. Change them only with a clear reason." }
+                  helpBody: "Each test is scored again with the new values the next time it is opened. All tests are then ranked by the same rules. The default values suit a household." }
         GridLayout {
             Layout.fillWidth: true
             columns: sec.twoCols ? 2 : 1
             columnSpacing: 20; rowSpacing: 12
             Repeater {
-                model: sec.st ? ["notice_ms", "popular_weight", "answer_weight", "reliability_floor", "failure_cost_ms", "min_samples"] : []
+                model: sec.st ? ["notice_ms", "popular_weight", "answer_weight", "connection_share", "reliability_floor", "failure_cost_ms", "min_samples"] : []
                 delegate: NumField {
                     id: sf
                     required property var modelData

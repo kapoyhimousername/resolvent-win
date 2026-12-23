@@ -15,7 +15,7 @@ Card {
         {k: "rank", t: "#", w: 34, tip: "Rank by score. Servers that could not be ranked have none."},
         {k: "label", t: "Server", w: 0, tip: ""},
         {k: "protocol", t: "Protocol", w: 64, tip: ""},
-        {k: "score", t: "Score", w: 64, tip: "Average lookup time plus the costs of failed lookups and distant answers, in ms. Lower is better."},
+        {k: "score", t: "Score", w: 64, tip: "Time one everyday lookup costs, in ms. Lower is better."},
         {k: "popular_p50", t: "Common", w: 64, tip: "Median lookup time for common domains, in ms"},
         {k: "uncached_p50", t: "Uncached", w: 70, tip: "Median lookup time for domains no cache holds, in ms"},
         {k: "success", t: "Correct", w: 64, tip: "Share of lookups answered correctly"},
@@ -38,8 +38,8 @@ Card {
     // Tab-separated, which Excel and Google Sheets split into cells on paste (commas land in one column).
     function tableText() {
         var head = ["Rank", "Server", "Protocol", "Address", "Score (ms)", "95% range from (ms)", "95% range to (ms)",
-                    "Common domains, median (ms)", "Common domains, slowest 10% (ms)", "Uncached domains, median (ms)",
-                    "Cached lookups, median (ms)", "New connection, median (ms)", "Correct (%)", "Failed", "Not ranked because"]
+                    "Median of common domains (ms)", "Slowest 10% of common domains (ms)", "Median of uncached domains (ms)",
+                    "Median of cached lookups (ms)", "Median on a new connection (ms)", "Correct (%)", "Failed", "Not ranked because"]
         var lines = [head.join("\t")]
         units.forEach(function (u) {
             lines.push([u.rank, u.label, u.protocol, u.ip, u.score, u.score_ci[0], u.score_ci[1], u.popular_p50, u.popular_p90, u.uncached_p50,
@@ -51,10 +51,10 @@ Card {
     Layout.fillWidth: true
     Heading { eyebrow: "All numbers"; title: "All servers"
               helpTitle: "What does the table include?"
-              helpBody: "Every server in the test with its main numbers, in milliseconds. Select a column title to sort by it, and select it again to reverse the order. Copy table puts every row on the clipboard, ready to paste into Excel or Google Sheets. The test folder also has results.csv with more columns." }
+              helpBody: "The table lists every server in the test. Times are in milliseconds. A column title sorts the table, and a second click reverses the order. The Copy table button copies every row for Excel or Google Sheets. The file results.csv in the test folder has more columns." }
     BtnRow {
         Btn { text: tb.open ? "Hide table" : "Show table"; tip: tb.open ? "" : (tb.units.length === 1 ? "1 row" : tb.units.length + " rows") + ", one per server"; onClicked: tb.open = !tb.open }
-        Btn { text: "Copy table"; glyph: "\uE8C8"; tip: "Copies every row with more columns than shown, ready to paste into Excel or Google Sheets"; onClicked: { backend.copyText(tb.tableText()); copied.visible = true; flash() } }
+        Btn { text: "Copy table"; glyph: "\uE8C8"; tip: "Copies every row for Excel or Google Sheets, including columns that are not shown"; onClicked: { backend.copyText(tb.tableText()); copied.visible = true; flash() } }
     }
     Para { id: copied; visible: false; small: true; text: "Copied " + tb.units.length + (tb.units.length === 1 ? " row." : " rows.") }
     TextField {

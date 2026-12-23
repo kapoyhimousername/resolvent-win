@@ -38,12 +38,14 @@ class DeviceRec:
     # steer you to the same content servers, so streaming and downloads behave the same whichever answers,
     # but an outage at that company takes all of them down at once.
     same_company: dict[str, Any] | None = None
+    # the servers this device can use that were tied with the fastest of them in this test
+    tied: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {"device_id": self.device_id, "name": self.name, "verdict": self.verdict, "selection": self.selection,
                 "picks": [p.uid for p in self.picks], "lines": self.lines,
                 "current": [[spec, u.uid if u else None] for spec, u in self.current], "race": self.race,
-                "action": self.action,
+                "action": self.action, "tied": self.tied,
                 "same_company": self.same_company}
 
 
@@ -66,15 +68,14 @@ def _spec_label(spec: str) -> str:
 
 
 def _clearly_better(a: UnitResult, b: UnitResult, notice_ms: float = 0.0) -> bool:
-    """a is faster than b beyond both uncertainty ranges, and by enough to notice in use (analyze.notice_margin
-    of b's score): a change of servers for a difference nobody would feel is not worth making."""
+    """a is faster than b beyond the uncertainty of their difference, and by enough to notice in use
+    (analyze.notice_margin of b's score): a change of servers for a difference nobody would feel is not worth
+    making."""
     from resolvent.analyze import notice_margin
+    from resolvent.scoring import difference
 
-    if a.score is None or b.score is None:
-        return False
-    a_hi = a.score_ci[1] if a.score_ci[1] is not None else a.score
-    b_lo = b.score_ci[0] if b.score_ci[0] is not None else b.score
-    return a_hi < b_lo and b.score - a.score >= notice_margin(b.score, notice_ms)
+    d = difference(b, a)
+    return d is not None and b.score is not None and d[1] > 0 and d[0] >= notice_margin(b.score, notice_ms)
 
 
 def _pick(cands: list[UnitResult], slots: int, min_ops: int) -> list[UnitResult]:
@@ -155,6 +156,11 @@ def for_devices(a: Analysis, devices: list[Device]) -> list[DeviceRec]:
                 rec.verdict = "No server this device can use was reliable enough in this test."
             out.append(rec)
             continue
+        from resolvent.analyze import notice_margin
+        from resolvent.scoring import tied
+
+        margin = notice_margin(cands[0].score or 0.0, float(a.scoring.get("notice_ms", 3.0)))
+        rec.tied = [u.uid for u in cands if u is cands[0] or tied(u, cands[0], margin)]
         sel = d["selection"]
         rec.selection = sel
         if sel == "race":
@@ -171,12 +177,12 @@ def for_devices(a: Analysis, devices: list[Device]) -> list[DeviceRec]:
             measured = [(spec, cu) for spec, cu in cur if cu is not None]
             for spec, cu in cur:
                 if cu is None:
-                    changes.append(f"{_spec_label(spec)} was not in this test, so there is no result for it.")
+                    changes.append(f"{_spec_label(spec)} was not in this test. There is no result for it.")
             if not measured:
                 # none of them was tested: no keep or change answer, only what the device could use
                 rec.action = "none"
-                rec.verdict = ("The servers this device uses now were not in this test, so there is no keep or change "
-                               "answer. Select their resolvers and protocols on the Test page to get one.")
+                rec.verdict = ("The servers this device uses now were not in this test. There is no keep or change "
+                               "answer. The next test gives one when their resolvers and protocols are selected on the Test page.")
                 rec.lines = changes + _lines(picks)
                 out.append(rec)
                 continue
@@ -199,7 +205,7 @@ def for_devices(a: Analysis, devices: list[Device]) -> list[DeviceRec]:
                     b = better[0]
                     proposed.append(b)
                     changes.append(f"Replace {cu.label} ({fmt_ms(cu.score)} ms) with {b.label} ({fmt_ms(b.score)} ms). "
-                                   "It was faster by more than the 95% range of both, and by enough to notice.")
+                                   "It was faster beyond the 95% range of the difference and by enough to notice.")
                 else:
                     keep.append(cu.label)
                     kept.append(cu)
@@ -219,13 +225,13 @@ def for_devices(a: Analysis, devices: list[Device]) -> list[DeviceRec]:
             rec.verdict = "Use " + " and ".join(p.label for p in picks) + "."
             rec.lines += _lines(picks)
             if len({p.operator for p in picks}) < d.get("min_operators", 1):
-                rec.lines.append("Only one DNS provider had reliable servers this device can use, so there is no backup "
+                rec.lines.append("Only one DNS provider had reliable servers this device can use. There is no backup "
                                  "from a second DNS provider.")
             same = _same_company(cands, d["slots"])
             if d["slots"] >= 2 and same and [p.uid for p in same] != [p.uid for p in picks]:
                 lines = _lines(same)
                 if len(same) < 2:
-                    lines.append(f"Only one {same[0].operator} server was reliable in this test, so this choice has no "
+                    lines.append(f"Only one {same[0].operator} server was reliable in this test. This choice has no "
                                  "second server.")
                 rec.same_company = {"company": same[0].operator, "verdict": "Use " + " and ".join(p.label for p in same) + ".",
                                     "picks": [p.uid for p in same], "lines": lines}
@@ -239,11 +245,11 @@ def headline(a: Analysis) -> list[str]:
         return ["No server was reliable enough to rank in this test. The reasons are listed under Not ranked."]
     best = a.ranked[0]
     tied = [u for u in a.ranked if u.tied_best and u is not best]
-    lines.append(f"The fastest server is {best.label}, with a score of {fmt_ms(best.score)} ms per lookup.")
+    lines.append(f"The fastest server is {best.label}. Its score is {fmt_ms(best.score)} ms per lookup.")
     if tied:
         shown = [u.label for u in tied[:5]] + ([f"{len(tied) - 5} more"] if len(tied) > 5 else [])
         names = shown[0] if len(shown) == 1 else ", ".join(shown[:-1]) + (", and " if len(shown) > 2 else " and ") + shown[-1]
-        lines.append(f"{names} {'was' if len(tied) == 1 else 'were'} tied with it, because the difference is "
+        lines.append(f"{names} {'was' if len(tied) == 1 else 'were'} tied with it. The difference is "
                      "within the 95% range or too small to notice.")
     bad = [u for u in a.units if not u.eligible and u.why_not and u.disabled_kind != "not-offered"]
     if bad:
@@ -369,7 +375,7 @@ def _race_device(a: Analysis, d: dict, cands: list[UnitResult], rec: DeviceRec) 
                                    f"(95% range {_sgn(dd.lo)} to {_sgn(dd.hi)} ms).")
         current = [x for x in current if x != m] + [c]
     info["proposed"] = current
-    rec.lines += [f"{x} was not in this test, so there is no result for it." for x in missing]
+    rec.lines += [f"{x} was not in this test. There is no result for it." for x in missing]
     # The servers to use after this test: the proposed set when something changes, the current set otherwise.
     rec.picks = [by[u] for u in current]
     if info["changes"]:
@@ -386,7 +392,7 @@ def _race_device(a: Analysis, d: dict, cands: list[UnitResult], rec: DeviceRec) 
             rec.lines.append(f"Closest alternative: replace {lab(b['out'])} with {lab(b['in'])}. Lookups would take "
                              f"{_sgn(b['diff'])} ms (95% range {_sgn(b['lo'])} to {_sgn(b['hi'])} ms), which is within "
                              "the margin of error or too small to notice.")
-    rec.lines.append("This device asks all its servers at the same time and uses the first answer, so the servers "
+    rec.lines.append("This device asks all its servers at the same time and uses the first answer. The servers "
                      "are judged together. " + DECIDE_NOTE)
     rec.race = info
 

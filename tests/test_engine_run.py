@@ -180,7 +180,7 @@ async def test_runs_can_be_listed_compared_and_judged(fake_resolver):
 
 def test_decision_rule_needs_two_peak_and_two_off_peak_runs_on_two_days():
     def s(run_id, tod, day, tied=True):
-        return {"run_id": run_id, "profile": "standard", "time_of_day": tod, "network": {"id": "n1", "name": "Home"},
+        return {"run_id": run_id, "profile": "standard", "method": plan.METHOD, "time_of_day": tod, "network": {"id": "n1", "name": "Home"},
                 "started": time.mktime(time.strptime(f"2026-12-{day:02d} 12", "%Y-%m-%d %H")),
                 "units": [{"uid": "x@1.1.1.1/udp", "label": "X", "eligible": True, "tied_best": tied, "score": 20.0}]}
     three = [s("r1", "peak", 1), s("r2", "off-peak", 1), s("r3", "peak", 2)]
@@ -189,6 +189,10 @@ def test_decision_rule_needs_two_peak_and_two_off_peak_runs_on_two_days():
     four = three + [s("r4", "off-peak", 2)]
     d = decide.decision(four)[0]
     assert d["ready"] and d["picks"] == ["x@1.1.1.1/udp"]
+    # measured the way of 2.0.0: shown and compared, not added to newer tests
+    old = dict(s("r0", "peak", 1))
+    old.pop("method")
+    assert decide.not_counted_why(old) == "method" and decide.decision([old]) == []
 
 
 async def test_router_that_ignores_ping_is_not_called_unstable(fake_resolver):

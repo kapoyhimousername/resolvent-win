@@ -36,16 +36,16 @@ Popup {
 
     readonly property var protoNames: ({udp: "UDP", tcp: "TCP", dot: "DoT", doh: "DoH", doh3: "DoH3", doq: "DoQ"})
     readonly property var examples: [
-        {line: "94.140.14.140", words: "Unencrypted DNS over UDP and TCP on port 53. Every unencrypted DNS server must support both (RFC 7766), so an address alone tests both."},
-        {line: "2a10:50c0::1:ff", words: "The same, for an IPv6 address."},
+        {line: "94.140.14.140", words: "Unencrypted DNS over UDP and TCP on port 53. An address alone tests both because every unencrypted DNS server must support both (RFC 7766)."},
+        {line: "2a10:50c0::1:ff", words: "The same for an IPv6 address."},
         {line: "94.140.14.140:5353", words: "Unencrypted DNS on another port."},
         {line: "[2a10:50c0::1:ff]:5353", words: "An IPv6 address with a port goes in square brackets."},
         {line: "udp://94.140.14.140", words: "Unencrypted DNS over UDP only. Write tcp:// for TCP only."},
-        {line: "tls://dns.adguard-dns.com", words: "DNS over TLS (DoT) on port 853. Encrypted DNS needs the server's hostname, because the server's certificate is checked against it."},
-        {line: "https://dns.adguard-dns.com/dns-query", words: "DNS over HTTPS (DoH) on port 443. Copy the full URL, including the path, exactly as the DNS provider publishes it."},
+        {line: "tls://dns.adguard-dns.com", words: "DNS over TLS (DoT) on port 853. The hostname is needed to check the server's certificate."},
+        {line: "https://dns.adguard-dns.com/dns-query", words: "DNS over HTTPS (DoH) on port 443. Copy the full URL with its path from the DNS provider's website."},
         {line: "h3://dns.adguard-dns.com/dns-query", words: "DNS over HTTPS on HTTP/3 only (DoH3)."},
         {line: "quic://dns.adguard-dns.com", words: "DNS over QUIC (DoQ) on port 853."},
-        {line: "sdns://...", words: "A DNS stamp for unencrypted DNS, DoT, DoH or DoQ, as used in dnscrypt-proxy lists. DNSCrypt stamps cannot be tested."},
+        {line: "sdns://...", words: "A DNS stamp for unencrypted DNS, DoT, DoH or DoQ. The dnscrypt-proxy lists use this format. DNSCrypt stamps cannot be tested."},
         {line: "# a note", words: "A line that starts with # is a note. Blank lines are ignored too."}
     ]
 
@@ -145,18 +145,18 @@ Popup {
                 spacing: 10
                 Heading { eyebrow: "Resolver"; title: ed.editingId ? "Edit resolver" : "Add resolver"
                           helpTitle: "How do I write a server?"
-                          helpBody: "Write each server on its own line. Unencrypted DNS needs an IP address. DNS over TLS, HTTPS, HTTP/3 and QUIC need the server's hostname, because its certificate is checked against that name. Select Check supported protocols to see which protocols a server answers. Added resolvers are tested like the built-in ones." }
+                          helpBody: "Write each server on its own line. Unencrypted DNS needs an IP address. Encrypted DNS needs the server's hostname to check its certificate. The Check supported protocols button shows which protocols a server answers." }
                 Label { text: "Name" }
                 Field { id: nameField; maximumLength: 60; placeholderText: "PLDT DNS"; Accessible.name: "Resolver name" }
                 Label { text: "DNS provider" }
                 Field { id: operatorField; maximumLength: 60; placeholderText: "PLDT"; Accessible.name: "DNS provider" }
-                Para { small: true; text: "Give resolvers from the same DNS provider the same name here. Resolvent checks their servers together to detect a shared cache." }
+                Para { small: true; text: "Use the same name for every resolver of one DNS provider. Resolvent then checks whether their servers share a cache." }
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Label { text: "Servers, one per line" }
+                    Label { text: "Servers (one per line)" }
                     Btn { text: ed.showExamples ? "Hide examples" : "Show examples"; glyph: "\uE946"
-                          tip: ed.showExamples ? "" : "Every accepted format, with what each one tests"; onClicked: ed.showExamples = !ed.showExamples }
+                          tip: ed.showExamples ? "" : "Lists every accepted format and what it tests"; onClicked: ed.showExamples = !ed.showExamples }
                 }
                 Rectangle {
                     visible: ed.showExamples
@@ -167,7 +167,7 @@ Popup {
                         id: exCol
                         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
                         spacing: 8
-                        Para { small: true; text: "Select an example to add it to the list below, then replace the address with your server's." }
+                        Para { small: true; text: "Select an example to add it to the list below. Then replace the address with your server's." }
                         Repeater {
                             model: ed.examples
                             delegate: AbstractButton {
@@ -197,7 +197,7 @@ Popup {
                 }
                 TextBox {
                     id: linesBox
-                    label: "Servers, one per line"
+                    label: "Servers (one per line)"
                     rows: 5
                     placeholder: "94.140.14.140\ntls://dns.adguard-dns.com\nhttps://dns.adguard-dns.com/dns-query"
                     bad: ed.checked.lines.some(function (l) { return l.error !== "" })
@@ -217,11 +217,11 @@ Popup {
                         spacing: 6
                         Text { text: "Which protocols should I add?"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text)
                                font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                        Para { small: true; text: "Only the protocols the server supports, and the address alone does not show which those are. 1.1.1.1 answers all 6, while many servers answer only unencrypted DNS. The DNS provider's website usually lists its DoT, DoH and DoQ addresses. If it does not, write the address or hostname and select Check supported protocols." }
+                        Para { small: true; text: "Add the protocols the server supports. The DNS provider's website usually lists its DoT, DoH and DoQ addresses. If it does not, write the address or hostname here and select Check supported protocols." }
                         BtnRow {
                             Btn { text: ed.probing ? "Checking 6 protocols…" : "Check supported protocols"; glyph: "\uE721"
                                   enabled: !ed.probing && ed.checked.servers > 0 && ed.checked.errors === 0
-                                  tip: "Sends 1 lookup over UDP, TCP, DoT, DoH, DoH3 and DoQ to the first server in the list. Takes up to 10 seconds."
+                                  tip: "Sends 1 lookup over each of the 6 protocols to the first server in the list. This takes up to 10 seconds."
                                   onClicked: ed.check() }
                             Btn { visible: !!ed.probe && ed.probe.results.some(function (r) { return r.ok && ed.checked.protocols.indexOf(r.protocol) < 0 })
                                   text: "Add protocols that answered"; glyph: "\uE710"; tip: "Adds a line for each protocol that answered and is not in the list yet"
@@ -250,7 +250,7 @@ Popup {
                 }
 
                 Label { text: "Bootstrap addresses (optional)" }
-                Para { small: true; text: "IP addresses to use for an encrypted server's hostname, so the test does not depend on another DNS lookup first. Write the hostname, then its addresses, as the built-in resolvers do. For example: dns.quad9.net 9.9.9.9 149.112.112.112" }
+                Para { small: true; text: "IP addresses to use for an encrypted server's hostname. The test then needs no other DNS lookup first. Write the hostname and then its addresses. For example: dns.quad9.net 9.9.9.9 149.112.112.112" }
                 TextBox {
                     id: pinsBox
                     label: "Bootstrap addresses"

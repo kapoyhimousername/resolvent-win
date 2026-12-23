@@ -304,7 +304,7 @@ def test_networks_on_the_same_subnet_are_told_apart():
     assert networks.lock_state(snap(flint, router), "")[0]
     assert not networks.lock_state(snap(deco, adguard), "")[0]
     locked, why = networks.lock_state(snap("", adguard), "")
-    assert locked and "could not read" in why
+    assert locked and "could not be read" in why
     assert not networks.lock_state(snap("", adguard), "9299")[0]          # provider known: PLDT, not Converge
     assert networks.lock_state(snap("", router), "17639")[0]              # provider known: Converge
 

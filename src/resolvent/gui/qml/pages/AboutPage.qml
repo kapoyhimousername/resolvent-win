@@ -35,8 +35,8 @@ ScrollView {
             Layout.fillWidth: true
             Heading { eyebrow: "About"; title: pg.me.name + " " + pg.me.version
                       helpTitle: "Does Resolvent collect any data?"
-                      helpBody: "No. Resolvent has no account, sends no usage data, and does not check for updates. Test results stay in your Documents folder. The user manual is in the docs folder on GitHub." }
-            Para { text: "Resolvent measures how fast and reliable DNS resolvers are on the network this PC uses, and recommends DNS servers for each of your devices." }
+                      helpBody: "No. Resolvent has no account and sends no usage data. It does not check for updates. Test results stay in your Documents folder." }
+            Para { text: "Resolvent measures how fast and reliable DNS servers are on this PC's network. It recommends DNS servers for each of your devices." }
             Para { text: "Made by " + pg.me.author + "." }
             Para { small: true; text: pg.me.copyright }
         }
@@ -44,7 +44,7 @@ ScrollView {
             Layout.fillWidth: true
             Heading { eyebrow: "Contact"; title: "Contact the author"
                       helpTitle: "What should a problem report include?"
-                      helpBody: "Include the test folder, so the result can be checked. To find it, open Results, select the test, and choose Open test folder." }
+                      helpBody: "Attach the test folder. To find it, open Results, select the test, and select Open test folder." }
             GridLayout {
                 id: contact
                 // Labels beside their buttons when both fit the card, otherwise each label above its button.

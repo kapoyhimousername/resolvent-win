@@ -81,9 +81,13 @@ async def _framed_session(state: ResolverState, reader: asyncio.StreamReader,
             decision = state.decide(wire, transport)
             if decision.drop or decision.response is None:
                 continue
-            await asyncio.sleep(decision.delay_s)
-            writer.write(struct.pack("!H", len(decision.response)) + decision.response)
-            await writer.drain()
+            frame = struct.pack("!H", len(decision.response)) + decision.response
+            if state.behavior.in_order:
+                await asyncio.sleep(decision.delay_s)
+                writer.write(frame)
+            else:
+                asyncio.get_running_loop().call_later(
+                    decision.delay_s, lambda f=frame: None if writer.is_closing() else writer.write(f))
     except (asyncio.IncompleteReadError, ConnectionError):
         pass
     finally:

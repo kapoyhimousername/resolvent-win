@@ -84,7 +84,7 @@ ScrollView {
                 eyebrow: "Network"
                 title: pg.net ? pg.net.name : "Detecting network\u2026"
                 helpTitle: "How does Resolvent recognize a network?"
-                helpBody: "By the router's hardware (MAC) address, and whether this PC uses Wi-Fi or a cable. On a phone hotspot or a mobile adapter, the internet provider counts too, because another SIM is another network. When the MAC address cannot be read, Resolvent uses the router's IP address, the DNS servers it hands out and the internet provider together. The network number (ASN) and the public IP address are not used, because Philippine internet providers often change both for the same home, and tests on one network should stay together."
+                helpBody: "Resolvent uses the router's hardware (MAC) address and whether this PC is on Wi-Fi or a cable. On a phone hotspot it also uses the internet provider, because another SIM is another network. If the MAC address cannot be read, it uses the router's IP address, its DNS servers and the internet provider. The public IP address is not used because internet providers often change it."
             }
             Flow {
                 Layout.fillWidth: true
@@ -116,11 +116,11 @@ ScrollView {
                          return kind && kind !== a.name ? kind + " (" + a.name + ")" : a.name })(pg.snap.adapter),
                      tip: "The network connection Windows uses for internet access"},
                     {glyph: "\uE968", title: pg.snap.hotspot || "Router", sub: pg.snap.gateway + (pg.snap.gateway_mac ? "\n" + pg.snap.gateway_mac.toUpperCase() : ""),
-                     tip: "The router's IP address, and its hardware (MAC) address, which identifies this network"},
+                     tip: "The router's IP address and hardware (MAC) address. The MAC address identifies this network."},
                     {glyph: "\uE774", title: "Internet provider", sub: pg.net.provider && pg.net.provider.shown ? pg.net.provider.shown : "Not known",
-                     tip: "Identified from your public IP address and its network number (ASN). An internet provider can move your connection between several of its network numbers, and Resolvent treats them as one provider."},
+                     tip: "Identified from your public IP address and its network number (ASN). A provider can have several network numbers. Resolvent treats them as one provider."},
                     {glyph: "\uE8F1", title: "Automatic DNS", sub: (pg.snap.network_dns || []).join(", ") || "None given",
-                     tip: "The DNS servers your router gives devices when they connect. Resolvent tests them as Automatic DNS, the result to compare every other server with."}]
+                     tip: "The DNS servers your router gives devices when they connect. Resolvent tests them as Automatic DNS. Every other server is compared with them."}]
             }
             Rectangle {   // mobile data is metered: say how much the chosen test uses
                 visible: !!pg.net && pg.net.kind === "mobile" && !pg.net.locked
@@ -132,11 +132,11 @@ ScrollView {
                     Glyph { code: "\uE7BA"; size: 18; color: theme.c.amb; Layout.alignment: Qt.AlignTop }
                     Para { id: meteredText
                            text: "Mobile data connection. " + (pg.est ? "The selected test uses about " + pg.est.data_mb + " MB of data. " : "")
-                                 + "Tests on mobile data use lower speed limits to leave room for other traffic on the connection." }
+                                 + "Tests on mobile data send fewer lookups per second to leave room for other traffic." }
                 }
             }
             BtnRow {
-                Btn { text: "Detect again"; glyph: "\uE72C"; tip: "Read the connection again, for example after you switch networks"
+                Btn { text: "Detect again"; glyph: "\uE72C"; tip: "Reads the connection again after you switch networks"
                       onClicked: { pg.app.detected = null; pg.app.detect() } }
                 Btn { visible: !!pg.net; text: "Edit network"; glyph: "\uE70F"
                       tip: "Name, connection type and peak hours"
@@ -153,12 +153,12 @@ ScrollView {
                 eyebrow: "DNS settings"
                 title: "Manual DNS servers set in Windows"
                 helpTitle: "Do manual DNS servers affect the test?"
-                helpBody: "No. Resolvent sends each test lookup directly to the server being tested. Automatic DNS is tested with the servers your router gives devices, because your phones and other devices use those."
+                helpBody: "No. Resolvent sends each lookup directly to the server being tested. Automatic DNS is tested with the servers your router gives devices, because your phones and other devices use those."
             }
             Para { text: pg.snap && pg.snap.adapter ? "This PC uses " + pg.snap.dns.join(", ") + ". "
-                       + (pg.snap.adapter.dns_dhcp.length ? "Your router gives devices " + pg.snap.adapter.dns_dhcp.join(", ") + ", and these are tested as Automatic DNS."
-                                                          : "The servers your router gives devices could not be read, so Automatic DNS is tested with the servers this PC uses.") : "" }
-            Btn { text: "Open network settings"; glyph: "\uE701"; tip: "Windows Settings, Network & internet. DNS servers are set in each connection's properties."
+                       + (pg.snap.adapter.dns_dhcp.length ? "Your router gives devices " + pg.snap.adapter.dns_dhcp.join(", ") + ". These are tested as Automatic DNS."
+                                                          : "The servers your router gives devices could not be read. Automatic DNS is tested with the servers this PC uses.") : "" }
+            Btn { text: "Open network settings"; glyph: "\uE701"; tip: "Opens Windows Settings > Network & internet. DNS servers are set in each connection's properties."
                   onClicked: backend.openSettings(pg.snap && pg.snap.adapter && pg.snap.adapter.kind === "ethernet" ? "ethernet" : "wifi") }
         }
 
@@ -170,13 +170,13 @@ ScrollView {
                 eyebrow: "Wi-Fi"
                 title: pg.wifi && pg.wifi.access === "denied" ? "Wi-Fi details unavailable" : "Wi-Fi connection"
                 helpTitle: "Why are Wi-Fi details shown?"
-                helpBody: "A weak signal or a crowded channel makes every server slower at random moments, so these details help explain unusual results. They are recorded with each test and do not change any score. Windows shows them only to apps with location access."
+                helpBody: "A weak signal or a crowded channel slows every server at random moments. These details help explain unusual results. They are saved with each test and change no score. Windows shows them only to apps with location access."
             }
             Para {
                 visible: !!pg.wifi && pg.wifi.access === "denied"
-                text: "To show signal strength, band and channel, turn on Let desktop apps access your location in Windows Settings. Testing works without it."
+                text: "To show signal strength, band and channel, turn on Let desktop apps access your location in Windows Settings. Tests run without it."
             }
-            Btn { visible: !!pg.wifi && pg.wifi.access === "denied"; text: "Open location settings"; glyph: "\uE81D"; tip: "Windows Settings, Privacy & security, Location"
+            Btn { visible: !!pg.wifi && pg.wifi.access === "denied"; text: "Open location settings"; glyph: "\uE81D"; tip: "Opens Windows Settings > Privacy & security > Location"
                   onClicked: backend.openSettings("location") }
             Flow {
                 visible: !!pg.wifi && pg.wifi.access === "ok"
@@ -199,7 +199,7 @@ ScrollView {
                 eyebrow: "Test"
                 title: "Test settings"
                 helpTitle: "Which test length should I use?"
-                helpBody: "Use Standard for most tests. A recommendation needs 4 Standard or Thorough tests on the same network: 2 during peak hours and 2 off-peak, on at least 2 different days. Quick shows early results in a few minutes but does not count toward a recommendation. Thorough adds more cached and uncached lookups and tests every address of each resolver over UDP, DoT and DoH, which helps when Standard results are close. Overnight runs a short round every hour for 8 hours to show how servers change through the night, and does not count toward a recommendation either."
+                helpBody: "Use Standard for most tests. A recommendation needs 4 Standard or Thorough tests on the same network: 2 at peak hours and 2 off-peak, on at least 2 different days. Thorough tests every address of each resolver over UDP, DoT and DoH. Use it when Standard results are close. Quick gives early results in a few minutes. Overnight runs a short round every hour for 8 hours. Quick and Overnight do not count toward a recommendation."
             }
             Text { text: "Test length"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold }
             // Four tiles in a row when there is room, otherwise two by two (never three and one), all the
@@ -246,8 +246,8 @@ ScrollView {
                             Text { text: pg.estimates[pb.modelData.name] ? "About " + pg.minutes(pg.estimates[pb.modelData.name].total_s) : "Estimating…"
                                    color: theme.c.tx; font.pixelSize: Math.round(17 * theme.text); font.weight: Font.Bold; Layout.fillWidth: true; wrapMode: Text.Wrap }
                             Text { text: pb.modelData.title; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold }
-                            Text { text: pb.modelData.rounds > 1 ? pb.modelData.rounds + " rounds, 1 every " + pb.modelData.round_interval_min + " minutes, not counted toward a recommendation"
-                                         : pb.modelData.name === "quick" ? "Early results, not counted toward a recommendation" : "Counts toward a recommendation"
+                            Text { text: pb.modelData.rounds > 1 ? pb.modelData.rounds + " rounds with 1 every " + pb.modelData.round_interval_min + " minutes. Not counted toward a recommendation"
+                                         : pb.modelData.name === "quick" ? "Early results. Not counted toward a recommendation" : "Counts toward a recommendation"
                                    color: theme.c.tx2; font.pixelSize: Math.round(12 * theme.text); Layout.fillWidth: true; wrapMode: Text.Wrap }
                             Item { Layout.fillHeight: true }   // top-aligned, so the four titles line up whatever wraps below them
                         }
@@ -284,14 +284,15 @@ ScrollView {
                         id: cbText
                         wrapMode: Text.Wrap; color: theme.c.tx2; font.pixelSize: Math.round(12 * theme.text)
                         text: "<b>Custom</b>, " + (pg.estimates.custom ? "about " + pg.minutes(pg.estimates.custom.total_s) : "estimating…")
-                              + ". Does not count toward a recommendation, because its length can differ from test to test."
+                              + ". It does not count toward a recommendation because its length can change."
                         textFormat: Text.StyledText
                     }
                 }
                 Para { visible: !customRow.prof; small: true; Layout.fillWidth: true
-                       text: "For a test length of your own, set up a Custom test in Settings. Custom tests can be compared with other tests, but they do not count toward a recommendation, because their length can differ from test to test." }
+                       text: "Settings has a Custom test for a length of your own. Custom tests can be compared with other tests. They do not count toward a recommendation because their length can change." }
                 Btn { id: customBtn; text: customRow.prof ? "Edit Custom test" : "Set up Custom test"; glyph: "\uE713"
-                      tip: "Opens Settings, Limits and scoring"; onClicked: pg.app.openSettings("limits") }
+                      tip: "Opens Settings > Limits and scoring"; onClicked: pg.app.openSettings("limits") }
+                Item { visible: !customRow.prof; Layout.fillWidth: true }
             }
             Text { text: "Protocols"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold; Layout.topMargin: 6 }
             Flow {
@@ -319,9 +320,9 @@ ScrollView {
                 Layout.fillWidth: true
                 spacing: 8
                 Repeater {
-                    model: [{id: "ipv4", name: "IPv4 only", tip: "Test the IPv4 address of each server. Recommended for most networks."},
-                            {id: "ipv6", name: "IPv6 only", tip: "Test the IPv6 address of each server"},
-                            {id: "both", name: "IPv4 and IPv6", tip: "Test both addresses, to see whether one is faster on this network. Takes about twice as long."}]
+                    model: [{id: "ipv4", name: "IPv4 only", tip: "Tests the IPv4 address of each server. Recommended for most networks."},
+                            {id: "ipv6", name: "IPv6 only", tip: "Tests the IPv6 address of each server"},
+                            {id: "both", name: "IPv4 and IPv6", tip: "Tests both addresses to see which is faster on this network. This takes about twice as long."}]
                     delegate: CheckChip {
                         required property var modelData
                         title: modelData.name
@@ -342,7 +343,7 @@ ScrollView {
                 eyebrow: "Selection"
                 title: "Resolvers (" + pg.picked.length + " selected)"
                 helpTitle: "Which resolvers are tested?"
-                helpBody: "Each selected resolver is tested over every protocol it supports from the ones selected above. Keep Automatic DNS, the servers your router gives devices, selected. Every other server is compared with it, and without it the results cannot say how much a change would gain."
+                helpBody: "Each selected resolver is tested over the selected protocols it supports. Automatic DNS is the set of servers your router gives devices. Keep it selected. Without it, the results cannot say how much a change would gain."
             }
             BtnRow {
                 Btn { text: "Select defaults"; tip: "Automatic DNS and 11 widely used public resolvers"; onClicked: { pg.picked = pg.cat.resolvers.filter(function (r) { return r["default"] }).map(function (r) { return r.id }); pg.refresh() } }
@@ -376,24 +377,24 @@ ScrollView {
             Heading {
                 eyebrow: "Preparation"; title: "Before you test"
                 helpTitle: "Why prepare the PC?"
-                helpBody: "Downloads, streaming and updates use the same connection as the test, so they make every server look slower at random moments. The buttons open the matching Windows settings. They do not change anything by themselves."
+                helpBody: "Downloads, streaming and updates share the connection with the test and slow every server at random moments. The buttons open the matching Windows settings. They change nothing by themselves."
             }
-            Para { text: "Keep the PC awake and plugged in, pause downloads and Windows Update, and close apps that stream or sync files. When you start, Resolvent also checks for antivirus web protection, VPNs, ad blockers and DNS apps." }
+            Para { text: "Keep the PC awake and plugged in. Pause downloads and Windows Update. Close apps that stream or sync files. Resolvent checks for antivirus web protection, VPNs, ad blockers and DNS apps when you start." }
             BtnRow {
                 Btn { text: "Power and sleep"; glyph: "\uE7E8"
-                      tip: "Set sleep to Never while plugged in, so the PC stays awake for the whole test"
+                      tip: "Opens the sleep settings. The PC stays awake during a test when sleep is set to Never."
                       onClicked: backend.openSettings("power") }
                 Btn { text: "Windows Update"; glyph: "\uE777"
                       tip: "Pause updates so that a download does not start during the test"
                       onClicked: backend.openSettings("update") }
                 Btn { text: pg.snap && pg.snap.adapter && pg.snap.adapter.kind === "ethernet" ? "Ethernet settings" : "Wi-Fi settings"
                       glyph: pg.snap && pg.snap.adapter && pg.snap.adapter.kind === "ethernet" ? "\uE839" : "\uE701"
-                      tip: "This connection's properties, including its DNS servers"
+                      tip: "Opens this connection's properties and DNS servers"
                       onClicked: backend.openSettings(pg.snap && pg.snap.adapter && pg.snap.adapter.kind === "ethernet" ? "ethernet" : "wifi") }
                 Btn { text: "Network adapters"; glyph: "\uE968"
-                      tip: "Every network adapter on this PC and its DNS settings"
+                      tip: "Lists every network adapter on this PC and its DNS settings"
                       onClicked: backend.openSettings("adapters") }
-                Btn { text: "VPN"; glyph: "\uE705"; tip: "Disconnect any VPN, so the test measures this network"
+                Btn { text: "VPN"; glyph: "\uE705"; tip: "Opens the VPN settings. Disconnect any VPN before the test."
                       onClicked: backend.openSettings("vpn") }
                 Btn { text: "Windows Security"; glyph: "\uEA18"; tip: "Shows which antivirus is active"
                       onClicked: backend.openSettings("security") }

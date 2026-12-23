@@ -21,7 +21,7 @@ ScrollView {
     }
     // why a test does not count toward a recommendation (decide.not_counted_why)
     function whyText(r) {
-        return ({imported: "imported from 1.2.0", stopped: "stopped test", custom: "Custom test"})[r.why]
+        return ({imported: "imported from 1.2.0", stopped: "stopped test", custom: "Custom test", method: "measured before 2.1.0"})[r.why]
                || (r.profile_title || r.profile) + " test"
     }
     // Used by the layout check: pick the first n tests.
@@ -90,7 +90,7 @@ ScrollView {
             Layout.fillWidth: true
             Heading { eyebrow: "Compare"; title: "Tests to compare (" + cv.picked.length + " selected)"
                       helpTitle: "How does Compare work?"
-                      helpBody: "Select 2 or more tests. Each server gets one row and each test one column, with the oldest test on the left. Tests from different networks can be compared, but each score describes its own network." }
+                      helpBody: "Select 2 or more tests. Each server gets one row and each test gets one column. The oldest test is on the left. A score describes the network it was measured on." }
 Item { visible: cv.runs.length < 2; Layout.fillWidth: true; Layout.preferredHeight: 96
                    DecoField { anchors.fill: parent; fade: Math.max(width * 0.35, 80); clipRadius: 8 } }
             Para { visible: cv.runs.length < 2; text: "Comparing needs at least 2 tests. Run another test, or import results from Resolvent 1.2.0 on the One test view." }
@@ -114,7 +114,7 @@ Item { visible: cv.runs.length < 2; Layout.fillWidth: true; Layout.preferredHeig
         }
         BtnRow {
             visible: cv.runs.length >= 2
-            Btn { text: "Select counted tests"; tip: "Completed Standard and Thorough tests on the network of the newest test. These are the tests a recommendation uses."
+            Btn { text: "Select counted tests"; tip: "Selects the completed Standard and Thorough tests on the network of the newest test. A recommendation uses these tests."
                   // only tests with a saved network count (decide.decision skips the rest), so a test without one never matches
                   onClicked: { var newest = cv.runs.filter(function (r) { return r.network && r.network.id && r.counted })[0]
                                var net = newest ? newest.network.id : ""
@@ -129,16 +129,16 @@ Item { visible: cv.runs.length < 2; Layout.fillWidth: true; Layout.preferredHeig
             Layout.fillWidth: true
             Heading { eyebrow: "Networks"; title: cv.result && cv.result.same_network ? "One network: " + cv.result.networks[0] : "Different networks"
                       helpTitle: "How does Resolvent recognize a network?"
-                      helpBody: "By the router's hardware (MAC) address, and whether this PC uses Wi-Fi or a cable. On a phone hotspot or a mobile adapter, the internet provider counts too, because another SIM is another network. When the MAC address cannot be read, Resolvent uses the router's IP address, the DNS servers it hands out and the internet provider together. The network number (ASN) and the public IP address are not used, because Philippine internet providers often change both for the same home, and tests on one network should stay together." }
+                      helpBody: "Resolvent uses the router's hardware (MAC) address and whether this PC is on Wi-Fi or a cable. On a phone hotspot it also uses the internet provider, because another SIM is another network. If the MAC address cannot be read, it uses the router's IP address, its DNS servers and the internet provider. The public IP address is not used because internet providers often change it." }
             Para { small: true; visible: !!cv.result && !cv.result.same_network
                    text: !cv.result ? "" : cv.result.networks.length > 1
-                         ? "These tests come from " + cv.result.networks.length + " networks (" + cv.result.networks.join(", ") + "). Each score describes its own network, so a difference can come from the network rather than the server."
-                         : "Some of these tests have no saved network, so Resolvent cannot tell whether they all come from " + cv.result.networks[0] + "." }
+                         ? "These tests come from " + cv.result.networks.length + " networks (" + cv.result.networks.join(", ") + "). A difference in score can come from the network instead of the server."
+                         : "Some of these tests have no saved network. They may not all come from " + cv.result.networks[0] + "." }
             Para { small: true; visible: !!cv.result && cv.result.same_network && cv.result.provider_numbers.length > 1
-                   text: cv.result ? "The internet provider's network number changed between these tests (" + cv.result.provider_numbers.join(", ") + "). The internet provider moved the line between its own networks, so the tests still describe one network." : "" }
+                   text: cv.result ? "The internet provider's network number changed between these tests (" + cv.result.provider_numbers.join(", ") + "). The internet provider moved the line between its own networks. The tests still describe one network." : "" }
             Para { small: true; visible: !!cv.result && cv.result.runs.some(function (r) { return r.warm })
                    text: cv.result ? "Router cache may be warm for " + cv.result.runs.filter(function (r) { return r.warm }).map(function (r) { return cv.label(r) + " (" + Math.round(r.gap_minutes) + " min after the previous test)" }).join(", ")
-                         + ". A test that starts within 6 hours of the previous one on the same network can get answers from the router's cache, which makes Automatic DNS look faster than usual." : "" }
+                         + ". A test that starts within 6 hours of the previous one can get answers from the router's cache. Automatic DNS then looks faster than usual." : "" }
             Para { small: true; visible: !!cv.result && cv.result.runs.some(function (r) { return !r.counted })
                    text: cv.result ? "Not counted toward a recommendation: " + cv.result.runs.filter(function (r) { return !r.counted }).map(function (r) { return cv.label(r) + " (" + cv.whyText(r) + ")" }).join(", ") + ". These tests can still be compared." : "" }
         }
@@ -150,7 +150,7 @@ Item { visible: cv.runs.length < 2; Layout.fillWidth: true; Layout.preferredHeig
             order: 0
             Heading { level: 3; eyebrow: "Trend"; title: "Scores across tests"
                       helpTitle: "How do I read this chart?"
-                      helpBody: "The 4 servers ranked highest across the selected tests, and Automatic DNS, with the oldest test on the left. A line that stays low in every test belongs to a server that is fast at every time of day. A line that jumps points to a brief slowdown or a busy time of day." }
+                      helpBody: "The lines are the 4 highest ranked servers across the selected tests and Automatic DNS. The oldest test is on the left. A line that stays low is fast at every time of day. A jump is a brief slowdown or a busy time of day." }
             LineChart {
                 fromZero: false         // scores across tests differ by a few ms: start the axis near them
                 revealKey: cv.result ? cv.result.runs.map(function (r) { return r.run_id }).join(",") : undefined
@@ -163,7 +163,7 @@ Item { visible: cv.runs.length < 2; Layout.fillWidth: true; Layout.preferredHeig
             Layout.fillWidth: true
             Heading { eyebrow: "Time of day"; title: "Peak and off-peak scores"
                       helpTitle: "Why compare peak and off-peak?"
-                      helpBody: "Each bar is a server's average score in the selected tests at peak hours or off-peak. Prefer a server that stays fast at peak hours, because that is when the household uses the internet most." }
+                      helpBody: "Each bar is a server's average score in the selected tests at peak hours or off-peak. Most households use the internet at peak hours. The peak bar therefore matters more." }
             Flow { Layout.fillWidth: true; spacing: 14
                    Row { spacing: 6; Rectangle { width: 10; height: 10; radius: 3; color: theme.c.s1; anchors.verticalCenter: parent.verticalCenter }
                          Text { text: "Peak"; color: theme.c.tx2; font.pixelSize: Math.round(11 * theme.text) } }
@@ -203,7 +203,7 @@ Item { visible: cv.runs.length < 2; Layout.fillWidth: true; Layout.preferredHeig
             Layout.fillWidth: true
             Heading { eyebrow: "Side by side"; title: "Score by server"
                       helpTitle: "How do I read this table?"
-                      helpBody: "Each cell is a server's score in one test, with its rank. Lower is better. A highlighted score was tied with the fastest in that test. A dash means the server was not in that test. Not ranked means it failed too often or gave wrong answers. Point to the cell for the reason." }
+                      helpBody: "Each cell shows a server's score and rank in one test. Lower is better. A highlighted score was tied with the fastest in that test. A dash means the server was not in that test. Point to a Not ranked cell to see the reason." }
             Para { visible: cv.error !== ""; text: cv.error; color: theme.c.red }
             Para { visible: !cv.result && cv.error === ""; text: "Comparing the selected tests…" }
             // The table scrolls sideways when there are more tests than fit.

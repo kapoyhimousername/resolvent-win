@@ -307,11 +307,11 @@ def save(net: Network, saved: dict[str, dict[str, Any]] | None = None, named: bo
 
 
 LOCK_REASON = ("This is the Converge network with the Flint 2 router. Its DNS is tested with the Linux version of "
-               "Resolvent on the ThinkBook, so testing is turned off here.")
+               "Resolvent on the ThinkBook. Testing is turned off here.")
 
 
-UNSURE_REASON = ("This network uses the same router address as the Converge and Flint 2 network, and Resolvent "
-                 "could not read the router's MAC address or the internet provider to tell them apart. Testing "
+UNSURE_REASON = ("This network uses the same router address as the Converge and Flint 2 network. The router's MAC "
+                 "address and the internet provider, which tell them apart, could not be read. Testing "
                  "stays off until it can. Select Detect again in a moment.")
 
 

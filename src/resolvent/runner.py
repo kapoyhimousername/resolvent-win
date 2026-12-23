@@ -69,6 +69,7 @@ class UnitState:
     excused: int = 0          # failures on names that several other units also failed
     retries: int = 0          # dropped connections retried once on a new connection
     resent: int = 0           # UDP queries that needed the second send
+    bad_burst: tuple = ()     # the last burst that had a failure (round, number)
     fail_times: list = field(default_factory=list)
     recent: deque = field(default_factory=lambda: deque(maxlen=200))
 
@@ -109,7 +110,8 @@ class Runner:
         self.started = 0.0
         self.total_planned = plan.estimate.get("queries", 0)
         b = self.budget
-        self.global_bucket = Bucket(b.total_qps, burst=1.0)   # never more than total_qps in any second
+        # total_qps on average. A burst of 8 goes out at once and is then paid back before the next lookup.
+        self.global_bucket = Bucket(b.total_qps, burst=1.0)
         self.zone_buckets = {z.zone: Bucket(b.per_zone_uncached_qps) for z in cfg.zones}
         self.units: dict[str, UnitState] = {}
         for u in plan.units:
@@ -183,6 +185,8 @@ class Runner:
             rec["resent"] = True
         if r.http_version:
             rec["hv"] = r.http_version
+        if task.burst:
+            rec["burst"] = task.burst
         self._w(self._raw, rec)
 
     # ------------------------------------------------------------ monitors
@@ -330,6 +334,12 @@ class Runner:
         except Exception:  # noqa: BLE001  (includes the timeout: the socket is dropped either way)
             pass
 
+    async def _reset(self, us: UnitState, conn: Any) -> None:
+        try:
+            await asyncio.wait_for(us.transport.reset(conn), 3.0)
+        except Exception:  # noqa: BLE001
+            pass
+
     async def _execute(self, us: UnitState, task: Task) -> None:
         t_start = time.time()
         try:
@@ -341,7 +351,7 @@ class Runner:
                 # handles by reconnecting and asking again. Do the same once, and mark the query as a
                 # reconnect so its latency is not mixed with reused-connection latency.
                 if not r.ok and r.error == "eof" and us.unit.protocol in ("doh", "dot", "tcp", "doh3", "doq"):
-                    await self._close(us)
+                    await self._reset(us, r.conn)
                     r = await self._bounded(us.transport.query(task.qname, task.rdtype))
                     r.reconnected = True
                     r.extra["retry"] = "eof"
@@ -371,7 +381,14 @@ class Runner:
             us.failed += 1
             us.fail_times.append(t_start)
             self.counts["errors"] += 1
-            us.consecutive_fail += 1
+            # Lookups sent together fail together, so a burst counts once toward pausing the server
+            same_burst = bool(task.burst) and us.bad_burst == (self.round, task.burst)
+            if task.burst:
+                us.bad_burst = (self.round, task.burst)
+            if same_burst:
+                excused = True
+            else:
+                us.consecutive_fail += 1
             self._network_check()
             if us.consecutive_fail >= MAX_CONSECUTIVE_FAIL and not us.disabled:
                 us.strikes += 1
@@ -442,11 +459,11 @@ class Runner:
         if failing / len(live) >= 0.5:
             now = time.time()
             self.pause_until = time.monotonic() + 30
-            self.disturbed.append((now - 20, now + 30, "most servers failed at once, which points to a network problem"))
+            self.disturbed.append((now - 20, now + 30, "most servers failed at once. The cause was the network"))
             for u in live:
                 u.consecutive_fail = 0
                 u.backoff.cancel_recent(30)  # the errors that paused it were the network's
-            self.event("Network problem, pausing 30 seconds", f"{failing} of {len(live)} servers failed at the same "
+            self.event("Network problem. Pausing for 30 seconds", f"{failing} of {len(live)} servers failed at the same "
                        "time. Lookups from that time are excluded for every server.", "warn")
 
     def _eligible(self, us: UnitState, now: float) -> int | None:
@@ -530,6 +547,17 @@ class Runner:
             us, i = random.choices(choices, weights=[len(c[0].queue) for c in choices])[0]
             task = us.queue[i]
             del us.queue[i]
+            if task.burst and us.transport.parallel:
+                # the rest of the burst stands right behind its first lookup in the queue
+                while i < len(us.queue) and us.queue[i].burst == task.burst:
+                    extra = us.queue[i]
+                    del us.queue[i]
+                    self.global_bucket.take()
+                    us.bucket.take()
+                    us.inflight += 1
+                    pending.add(asyncio.create_task(self._execute(us, extra)))
+            else:
+                task.burst = 0      # a server that answers in turn gets them one at a time
             self.global_bucket.take()
             us.bucket.take()
             if task.kind == "uncached" and task.zone in self.zone_buckets:

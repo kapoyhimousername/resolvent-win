@@ -10,7 +10,7 @@ Use this page when you receive a new Resolvent installer during development. It 
 
 ## 1. Install
 
-1. Run `Resolvent-2.0.0-win-x64-setup.exe`.
+1. Run `Resolvent-2.1.0-win-x64-setup.exe`.
 2. Until the installer is signed, Windows warns that the publisher is unknown. Click **More info**, then **Run anyway**.
 3. Keep **Only for me** selected and finish the installer.
 
@@ -32,7 +32,7 @@ A good result:
 
 A bad result: `"passed": false`, or any check with `"status": "fail"`. Send the whole output.
 
-## 3. Run a Quick test (5 to 7 minutes)
+## 3. Run a Quick test (3 to 5 minutes)
 
 In the same PowerShell window, paste:
 
@@ -48,7 +48,7 @@ A good result:
 - The log names the network, lists any security software it found, and shows a progress line every 10 seconds.
 - After the DNS queries, the log shows two short phases: checking how near the answers are, and looking up network owners.
 - The result ends with `"ok": true`, `"code": 0`, and `"ranked"` above 0.
-- A line starting with `The fastest server is` names the fastest server, and the line after it ends with `tied with it, because the difference is within the 95% range or too small to notice.` when other servers are tied with it.
+- A line starting with `The fastest server is` names the fastest server, and the line after it names the servers tied with it, if there are any.
 
 Other results:
 
@@ -90,10 +90,10 @@ Do these on each PC you will use Resolvent on. Each step says what a good result
 5. With transparency effects on, maximize the window, restore it, and maximize it again. Good: no box or strip of another shade anywhere, including in the sidebar.
 6. In Resolvent's Settings > Appearance and files, try Automatic, Light, and Dark. Good: the whole window and the title bar follow.
 7. Look at the Test page, then Results (One test, Compare, Decide) and About. Good: each part of a page sits on a glass card with a soft shadow under it and a light top edge, and each of these screens has one feature card with a stronger rim and an accent tint (Test settings, the fastest server, Scores across tests, the first network in Decide, the logo on About). Settings has no feature card. On a PC that draws with the software renderer, the shadows are missing, which is expected.
-8. Switch between pages, and open a test on the Results page. Good: a page fades in and rises slightly, the cards of the test enter one after another, the large number counts up, and the bars, rings, and charts grow into place. Within about a second, everything settles and nothing keeps moving except the radar sweep while a test runs.
+8. Switch between pages, and open a test on the Results page. Good: a page fades in and rises slightly, the cards of the test enter one after another, the large number counts up, and the bars, rings, and charts grow into place. Within about a second, the cards settle. The light behind them keeps drifting slowly, and the radar sweeps while a test runs.
 9. Settings > Accessibility > Visual effects: turn Animation effects off, with Resolvent open, then repeat step 8. Good: pages and cards only fade, with no rising, counting up, growing, or sweeping. Turn Animation effects on again afterwards.
 
-### 4.5 A test through the window (about 6 minutes, PLDT Wi-Fi)
+### 4.5 A test through the window (about 5 minutes, PLDT Wi-Fi)
 
 1. On the Test page, choose **Quick**, keep the default resolvers and protocols, and click **Start test**.
 2. Safety check 1 is red and names Bitdefender. In Bitdefender, open Protection, click Settings in the Online Threat Prevention panel, and turn off **Encrypted web scan**. Click **Check again**. Good: no red box about decrypted HTTPS. Select the confirmation box and click **Continue**.
@@ -101,8 +101,8 @@ Do these on each PC you will use Resolvent on. Each step says what a good result
 4. While the test runs, switch to another window. Good: Resolvent's taskbar button shows a green progress bar, and it flashes when the test ends.
 5. Turn **Encrypted web scan** on again.
 6. While it runs. Good: a radar dial with tick marks fills and sweeps as the test goes, with "m:ss of m:ss" and "About N min left" in the middle, and 4 tiles beside it (Lookups, Failed, Excluded time, Pace). The radar scope in the sidebar sweeps too.
-7. Click **View results**. Good: the cards enter one after another and settle within about a second. From the top: the **Fastest server** card with the radar scope beside it, a large number that counts up with a line such as "5 ms faster per lookup than Automatic DNS (13%)", 2 bars (the fastest server against Automatic DNS), and the **Evidence** ring with its note. Then **Main results**, **Servers for each device** (try **Same DNS provider**), **Score by server** (try the protocol filter and the sorting, then click a row: the **Details** card shows its score split in 3 colors), **Lookup times during the test** with the router ping chart (hover over one: a crosshair and the values show), **Consistency**, **Fastest server for each protocol**, **Lookup time by domain** (hover over a cell), **All servers** (click **Show table**, sort a column, then **Copy table** and paste into Excel: the values land in separate cells, with more columns than the window shows), and **Not ranked** and **Notes on this result** when they apply. The window title names the test.
-8. Click **Open report**. Good: the same cards in your browser, with the radar, the charts and the grid, a **Score parts by server** section, and "Made with Resolvent 2.0.0 by Vince Retutal." at the bottom. Click **DoH** above the ranking: only DoH rows stay. Press Ctrl+P. Good: every details section is open, no row is split between pages, and the colors show in the preview.
+7. Click **View results**. Good: the cards enter one after another and settle within about a second. From the top: the **Fastest server** card with the radar scope beside it, a large number that counts up with a line such as "5 ms faster per lookup than Automatic DNS (13%)", 2 bars (the fastest server against Automatic DNS), and the **Evidence** ring with its note. Then **Main results**, **Servers for each device** (try **Same DNS provider**), **Score by server** (try the protocol filter and the sorting, then click a row: the **Details** card shows its score split into its parts), **Lookup times during the test** with the router ping chart (hover over one: a crosshair and the values show), **Consistency**, **Fastest server for each protocol**, **Lookup time by domain** (hover over a cell), **All servers** (click **Show table**, sort a column, then **Copy table** and paste into Excel: the values land in separate cells, with more columns than the window shows), and **Not ranked** and **Notes on this result** when they apply. The window title names the test.
+8. Click **Open report**. Good: one page in your browser with the fastest server at the top, a floating bar that becomes a small button when you scroll down, and "Resolvent 2.1.0" at the bottom. Click **DoH** above the ranking: only DoH rows stay. Click a column title in the table of all servers: the rows sort. Click the round button in the bar: light and dark change. Press Ctrl+P. Good: every details section is open and the colors show in the preview.
 9. Click **Compare**, then **Select counted tests**. Good: a **Networks** card titled "One network: PLDT Deco", **Scores across tests** (a line chart from test to test), **Peak and off-peak scores** bars when both kinds of test are selected, and the **Score by server** table with rank changes such as "#3 → #1". A test that started within 6 hours after the one before is marked "router cache may be warm".
 10. Click **Decide**. Good: the 3 tiles (Peak hours, Off-peak, Days) with rings and counts such as "1 test, 2 needed", the verdict, a line with the test to run next, one decision per device whose verdict gives the count (such as "It was tied with the fastest in 2 of 2 tests."), a row of dots with a line such as "Tests where the first server tied with the fastest: 2 of 2 needed", a line comparing the first pick with Automatic DNS, and the **Results by test** grid (green, gray, red cells with ranks). The **Tied with the fastest, by server** list runs from the most ties to the fewest.
 
@@ -112,7 +112,7 @@ Do these on each PC you will use Resolvent on. Each step says what a good result
 2. On a built-in resolver, click **Show servers**, then **Copy**. Good: the editor opens with its server lines and bootstrap addresses, and the name ends with "(my copy)". Cancel.
 3. **Hide** a resolver, then **Show** it. Good: it leaves and returns on the Test page.
 4. **Domains**: **Edit** a list, add a line `not a name!` and a line `https://Example.ORG/page`. Good: the first is red and **Save list** is off, the second is accepted as example.org. Remove the bad line, click **Clean up**, then **Cancel**.
-5. **Limits and scoring**: under **Home and office internet**, type 13 in "Total lookups per second". Good: red, "Enter a value from 0.5 to 12 per second.", and **Save limits** stays off. Beside the name, the tags "Worth adjusting" and "Medium impact" show, and under the field the default (10 per second) and a Higher and a Lower line. Type 0.5: allowed. Click **Discard changes**. In **Custom test**, set Rounds to 30. Good: red. Set it to 2: "Minutes between rounds" appears. Click **Show Custom on Test page**. Good: the Test page shows a Custom row under the 4 lengths. Click **Remove Custom** afterwards.
+5. **Limits and scoring**: under **Home and office internet**, type 25 in "Total lookups per second". Good: red, "Enter a value from 0.5 to 24 per second.", and **Save limits** stays off. Beside the name, the tags "Worth adjusting" and "Medium impact" show, and under the field the default (20 per second) and a Higher and a Lower line. Type 0.5: allowed. Click **Discard changes**. In **Custom test**, set Rounds to 30. Good: red. Set it to 2: "Minutes between rounds" appears. Click **Show Custom on Test page**. Good: the Test page shows a Custom row under the 4 lengths. Click **Remove Custom** afterwards.
 6. **Devices**: **Edit** "TP-Link Deco XE75 Pro", choose a server it uses now in "Pick a server it uses" (for example "Cloudflare 1.1.1.1 (UDP)"), click **Add**, and click **Save devices**. Good: the Deco's decision in Decide now counts the tests that suggested a change ("Tests that suggested a change: …") and speaks of keeping or changing the servers it uses now. Click **Restore built-in devices** afterwards.
 7. Results > **Import 1.2.0 results** (under the list of tests): choose the folder with your 13 runs. Good: "Imported 13 tests.", and they appear in the list as "Imported from 1.2.0" and in Compare.
 

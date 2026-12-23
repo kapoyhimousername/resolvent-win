@@ -25,7 +25,7 @@ Card {
     visible: bestPer.length > 0
     Heading { eyebrow: "By protocol"; title: "Fastest server for each protocol"
               helpTitle: "Why compare protocols?"
-              helpBody: "Devices support different protocols. A router may support only unencrypted DNS, and a phone only DNS over TLS (DoT) or DNS over HTTPS (DoH). This shows the fastest server for each protocol in this test. Encrypted protocols usually take a few more milliseconds, in return for privacy from your internet provider." }
+              helpBody: "Devices support different protocols. Many routers support only unencrypted DNS. Phones support DNS over TLS (DoT) or DNS over HTTPS (DoH). Encrypted DNS takes longer because it has to open connections. It hides lookups from the internet provider." }
     Repeater {
         model: pc.bestPer
         delegate: GridLayout {
@@ -72,7 +72,7 @@ Card {
     Text { visible: pc.sites.length > 0; text: "Website response at each server's answer"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text)
            font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap; Layout.topMargin: 6 }
     Para { visible: pc.sites.length > 0; small: true
-           text: "Time to the first byte over HTTPS, in milliseconds, from the website address each server returned. A server that sends you to a distant website server makes every page from that site slower, even when its lookups are fast." }
+           text: "Milliseconds until the first byte over HTTPS from the address each server returned. An answer that points to a distant website server makes every page from that site slower." }
     GridLayout {
         visible: pc.sites.length > 0
         Layout.fillWidth: true
