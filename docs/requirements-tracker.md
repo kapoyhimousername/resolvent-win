@@ -240,4 +240,11 @@ Last checked: 6 December 2026, during Stage 1. The engine's share of each "In pr
 | Changes documented in the repository | `CHANGELOG.md`, `docs/release-notes/2.1.0.md`, section 13 of the manual | Done |
 | Exact release steps | `docs/releasing.md` | Done |
 
-The owner tested the build of commit `43f9a57` on 23 December 2026 and confirmed all points: the icon on every start, the report on desktop and phone, and tests from 2.0.0. He asked to keep the smaller scale of the layout (`docs/DESIGN.md`, "Scale"). The signed release follows `docs/releasing.md`.
+The owner tested the build of commit `43f9a57` on 23 December 2026 and confirmed all points: the icon on every start, the report on desktop and phone, and tests from 2.0.0. He asked to keep the smaller scale of the layout (`docs/DESIGN.md`, "Scale"). He published the signed release on 23 December 2026 at 11:11 (Philippine time).
+
+| Release 2.1.0 | |
+| --- | --- |
+| Tag | `v2.1.0` on `main`, commit `28bd7ba` (pull request 1) |
+| Installer | `Resolvent-2.1.0-win-x64-setup.exe`, 66,352,824 bytes |
+| SHA-256 | `1de8e441505f08b41d86fa461623ba2381740bd3037b82e771773cf262c005c6` |
+| Signature | Same certificate as 2.0.0, with a DigiCert timestamp of 23 December 2026, 03:03:41 UTC |

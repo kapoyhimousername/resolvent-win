@@ -100,7 +100,6 @@ A good result: the [Releases page](https://github.com/kapoyhimousername/resolven
 
 - In Downloads, delete `resolvent-app-2.1.0`, the two zip files, and the unsigned test installer. Two installers with the same name are easy to confuse.
 - Delete the `resolvent-win-old-...` folder in Documents when nothing in it is needed.
-- On the [Branches page](https://github.com/kapoyhimousername/resolvent-win/branches), delete `lab/icon-first-start` and `lab/qps`. They were test branches for 2.1.0.
 
 ## For the next version
 
