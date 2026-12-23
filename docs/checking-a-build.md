@@ -32,7 +32,7 @@ A good result:
 
 A bad result: `"passed": false`, or any check with `"status": "fail"`. Send the whole output.
 
-## 3. Run a Quick test (5 to 7 minutes)
+## 3. Run a Quick test (3 to 5 minutes)
 
 In the same PowerShell window, paste:
 
@@ -48,7 +48,7 @@ A good result:
 - The log names the network, lists any security software it found, and shows a progress line every 10 seconds.
 - After the DNS queries, the log shows two short phases: checking how near the answers are, and looking up network owners.
 - The result ends with `"ok": true`, `"code": 0`, and `"ranked"` above 0.
-- A line starting with `The fastest server is` names the fastest server, and the line after it ends with `tied with it, because the difference is within the 95% range or too small to notice.` when other servers are tied with it.
+- A line starting with `The fastest server is` names the fastest server, and the line after it names the servers tied with it, if there are any.
 
 Other results:
 
@@ -90,10 +90,10 @@ Do these on each PC you will use Resolvent on. Each step says what a good result
 5. With transparency effects on, maximize the window, restore it, and maximize it again. Good: no box or strip of another shade anywhere, including in the sidebar.
 6. In Resolvent's Settings > Appearance and files, try Automatic, Light, and Dark. Good: the whole window and the title bar follow.
 7. Look at the Test page, then Results (One test, Compare, Decide) and About. Good: each part of a page sits on a glass card with a soft shadow under it and a light top edge, and each of these screens has one feature card with a stronger rim and an accent tint (Test settings, the fastest server, Scores across tests, the first network in Decide, the logo on About). Settings has no feature card. On a PC that draws with the software renderer, the shadows are missing, which is expected.
-8. Switch between pages, and open a test on the Results page. Good: a page fades in and rises slightly, the cards of the test enter one after another, the large number counts up, and the bars, rings, and charts grow into place. Within about a second, everything settles and nothing keeps moving except the radar sweep while a test runs.
+8. Switch between pages, and open a test on the Results page. Good: a page fades in and rises slightly, the cards of the test enter one after another, the large number counts up, and the bars, rings, and charts grow into place. Within about a second, the cards settle. The light behind them keeps drifting slowly, and the radar sweeps while a test runs.
 9. Settings > Accessibility > Visual effects: turn Animation effects off, with Resolvent open, then repeat step 8. Good: pages and cards only fade, with no rising, counting up, growing, or sweeping. Turn Animation effects on again afterwards.
 
-### 4.5 A test through the window (about 6 minutes, PLDT Wi-Fi)
+### 4.5 A test through the window (about 5 minutes, PLDT Wi-Fi)
 
 1. On the Test page, choose **Quick**, keep the default resolvers and protocols, and click **Start test**.
 2. Safety check 1 is red and names Bitdefender. In Bitdefender, open Protection, click Settings in the Online Threat Prevention panel, and turn off **Encrypted web scan**. Click **Check again**. Good: no red box about decrypted HTTPS. Select the confirmation box and click **Continue**.

@@ -45,7 +45,7 @@ When the user chooses Linux, the installer offers two choices:
 
 **What it needs:**
 
-- Sources with a licence that allows this use and a format that stays stable. Candidates to check: the Tranco list for domains, and the public resolver lists of the dnscrypt-proxy project and AdGuard.
+- Sources with a license that allows this use and a format that stays stable. Candidates to check: the Tranco list for domains, and the public resolver lists of the dnscrypt-proxy project and AdGuard.
 - A fixed copy per test. A list that changes between tests makes them impossible to compare, so each test has to save the version it used, and a recommendation may only add up tests with the same list.
 - A check of what is downloaded: size, valid names, and no execution of anything in it.
 - A clear switch, off by default. Resolvent makes no request of its own today, and the manual's privacy section says so.
@@ -62,14 +62,6 @@ When the user chooses Linux, the installer offers two choices:
 
 **To settle first:** how much of a long test belongs in the PDF.
 
-## 5. Taskbar icon on the first start from the installer (delivered in 2.1.0, waiting for confirmation)
-
-**Asked for (10 December 2026):** when Resolvent is started from the installer's last page, its taskbar button sometimes shows a blank icon. Every later start shows the Resolvent icon.
-
-**What was found:** 2.0.0 named the icon as `Resolvent.exe,0`. Microsoft's format for an icon inside an exe is `,-<resource number>`. Test installers with the old value, the correct value and no value all showed the correct icon, on the PC where the fault had appeared and on Windows Server 2025 and Windows 11 in GitHub's runners. About 120 installs of the real 2.0.0 on Windows Server 2025 did not show the fault either. It therefore depends on timing.
-
-**In 2.1.0:** the icon has the correct address, and the window sends its icon to the taskbar again 1.5, 5 and 15 seconds after it opens (`winshell.refresh_window_icon`). This entry goes away when several installs on the user's PCs have shown the correct icon.
-
 ## How this file is kept
 
-When a later request is moved here, it gets its own numbered section with the same four parts: what was asked, what the current release does, what is needed, and what has to be settled first. When a release delivers an entry, the entry moves to that release's notes in `docs/MANUAL.md`.
+When a later request is moved here, it gets its own numbered section with the same four parts: what was asked, what the current release does, what is needed, and what has to be settled first. When a release delivers an entry, the entry moves to `CHANGELOG.md` and to that release's notes in `docs/MANUAL.md`.

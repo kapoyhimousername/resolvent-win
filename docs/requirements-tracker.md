@@ -226,14 +226,18 @@ Last checked: 6 December 2026, during Stage 1. The engine's share of each "In pr
 
 | Requirement | Decision | Status |
 | --- | --- | --- |
-| Find and fix flaws in the test method | Comparison by name, same uncached zones for every server, resent lookups counted in full, shared packet loss set aside (`docs/METHOD.md`) | Built, waiting for the owner's test |
-| Results closer to real use | Bursts of 8, cost of new encrypted connections, 12 fresh connections per server | Built, waiting for the owner's test |
-| Faster tests | 20 lookups a second in total after a comparison with 10. The limit per server stays at 2 | Built, waiting for the owner's test |
-| Tests from 2.0.0 | They stay viewable and do not count toward a recommendation | Built |
-| Taskbar icon on the first start from the installer | Correct icon address, and the icon is sent again after the window opens. The fault depends on timing and never appeared on a build server | Waiting for the owner's installs |
-| Texts without machine-written patterns, shorter tips | `docs/WRITING.md`, `tools/check_writing.py`, one sentence per line | Built |
-| Keep glass, light and motion, and make them cheaper | Light field at a third of the size and 15 frames a second, highlights only under the pointer, pages built in steps | Built |
-| Contrast, spacing and text width | Text colors raised in dark mode, notes stop at a readable width | Built |
-| New report layout with all data | Skill's layout and fonts with Resolvent's colors and logo, phone layout, no purple ID tags | Built |
-| Project can continue without any chat | `AGENTS.md`, `docs/METHOD.md`, `docs/DESIGN.md`, `docs/WRITING.md` | Built |
+| Find and fix flaws in the test method | Comparison by name, same uncached zones for every server, resent lookups counted in full, shared packet loss set aside (`docs/METHOD.md`) | Done |
+| Results closer to real use | Bursts of 8, cost of new encrypted connections, 12 fresh connections per server | Done |
+| Faster tests | 20 lookups a second in total after a comparison with 10. The limit per server stays at 2 | Done |
+| Tests from 2.0.0 | They stay viewable and do not count toward a recommendation | Done |
+| Taskbar icon on the first start from the installer | Correct icon address, and the icon is sent again after the window opens. The fault depends on timing and never appeared on a build server. The owner saw the correct icon on every start | Done |
+| Texts without machine-written patterns, shorter tips | `docs/WRITING.md`, `tools/check_writing.py`, one sentence per line | Done |
+| Keep glass, light and motion, and make them cheaper | Light field at a third of the size and 15 frames a second, highlights only under the pointer, pages built in steps | Done |
+| Contrast, spacing and text width | Text colors raised in dark mode, notes stop at a readable width | Done |
+| New report layout with all data | Skill's layout and fonts with Resolvent's colors and logo, phone layout, no purple ID tags | Done |
+| Project can continue without any chat | `AGENTS.md`, `docs/METHOD.md`, `docs/DESIGN.md`, `docs/WRITING.md` | Done |
 | Online domain and resolver lists, PDF export | Deferred to `docs/future-releases.md` | Deferred |
+| Changes documented in the repository | `CHANGELOG.md`, `docs/release-notes/2.1.0.md`, section 13 of the manual | Done |
+| Exact release steps | `docs/releasing.md` | Done |
+
+The owner tested the build of commit `43f9a57` on 23 December 2026 and confirmed all points: the icon on every start, the report on desktop and phone, and tests from 2.0.0. He asked to keep the smaller scale of the layout (`docs/DESIGN.md`, "Scale"). The signed release follows `docs/releasing.md`.

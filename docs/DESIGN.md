@@ -32,7 +32,7 @@ These rules describe the look and behavior of the window and the report. They co
 - Spacing follows a 4 px grid: 4, 8, 12, 16, 24, 32, 48.
 - A heading sits closer to its content than to the block above it.
 - Text stops at about 72 characters per line. Each sentence of a note starts on its own line (`Para`, `theme.lines()`).
-- Nothing goes under 11 px in the report.
+- Scale: the report uses 14 px for body text, 12 px for tables and controls, and 11 px for labels. Nothing goes under 11 px. The owner approved this compact scale on 23 December 2026, on desktop and phone. More information fits on a screen, and there is less to scroll. Do not enlarge it.
 - Cards beside each other have similar heights. An empty area of more than 24 px beside a taller card is filled with a companion card or avoided with another pairing.
 
 ## Material and light

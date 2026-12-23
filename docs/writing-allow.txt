@@ -8,3 +8,4 @@ X ms
 Limits and scoring: under Home and office internet, type 25 in
 Home and office internet and Mobile data
 Resolvent is made by Vince Andrei B. Retutal.
+Switch between pages, and open a test on the Results page.

@@ -564,7 +564,7 @@ These are not in 2.1.0. Each is described, with what has to be settled first, in
 - Tests send up to 20 lookups a second instead of 10. A test takes about half as long. Each server still gets at most 2 a second on average.
 - Half of the common domains are looked up in bursts of 8.
 - Every server gets the same zones for uncached lookups. Before, the zones differed from server to server, and in the 8 long tests the slowest zone took about three times as long as the fastest.
-- 12 lookups per server open a new connection instead of 4.
+- More lookups open a new connection: 12 per encrypted server and round in a Standard test instead of 4.
 - DNS over HTTPS is timed at the connection itself, without the work around it.
 
 **Scoring**
@@ -580,7 +580,7 @@ These are not in 2.1.0. Each is described, with what has to be settled first, in
 - The report has a new layout and more numbers.
 - A test opens in about a quarter of the time, and an idle window draws a quarter of the frames.
 - Tips and notes are shorter, with one sentence per line. Text in dark mode has more contrast.
-- The taskbar button gets its icon again a few seconds after the window opens. A blank icon on the first start from the installer is then replaced.
+- The taskbar button gets its icon again a few seconds after the window opens. This replaces the blank icon that 2.0.0 sometimes showed on the first start from the installer.
 
 ## About
 

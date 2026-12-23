@@ -52,6 +52,8 @@ A good result lists the thumbprint and the subject `CN=Vince Retutal, ...`. Dele
 
 ## 4. Sign a release (every release, about 5 minutes)
 
+For a release, follow [releasing.md](releasing.md). It contains this step together with the merge and the publishing. The repository copy on the PC must be the one of the version you sign, because the installer takes its version number from there.
+
 1. Open the CI run that built the release. Under **Artifacts**, download `resolvent-app-folder`. You need to be signed in to GitHub.
 2. Unzip it, for example to `Downloads\resolvent-app-folder`. It contains `Resolvent.exe` and an `_internal` folder.
 3. In Windows PowerShell:

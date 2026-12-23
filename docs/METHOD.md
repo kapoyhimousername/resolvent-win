@@ -66,7 +66,7 @@ A name that one server failed to answer is filled in with that server's own typi
 
 Failures came in clusters from single providers and favored neither speed. This test ran in a data center. A slow home line can behave differently, and the mobile limits stay at 5 a second for that reason.
 
-**Uncached zones (2.1.0).** In the same eight home tests, the slowest zone took 2.1 to 3.4 times as long as the fastest. Before 2.1.0 each server got a random choice of zones, which moved scores without any difference between the servers.
+**Uncached zones (2.1.0).** In the same eight home tests, the slowest zone took 2.1 to 3.4 times as long as the fastest. Before 2.1.0 the zones were assigned in turn. Servers got different ones, and that moved scores without any difference between the servers.
 
 **Resent packets.** In these tests, 0.8% to 5.5% of UDP lookups needed the second packet. At 2%, the wait adds 20 ms to the mean. That is more than the difference between most good servers.
 

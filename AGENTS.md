@@ -14,7 +14,8 @@ Resolvent measures DNS resolvers from the PC it runs on, and recommends which DN
 | `docs/WRITING.md` | How every text is written |
 | `docs/requirements-tracker.md` | What was asked for, version by version, with the decisions |
 | `docs/future-releases.md` | What is planned, and what has to be settled first |
-| `docs/checking-a-build.md`, `docs/signing.md` | What the owner does with a finished build |
+| `CHANGELOG.md`, `docs/release-notes/` | What each version added, changed and fixed |
+| `docs/checking-a-build.md`, `docs/releasing.md`, `docs/signing.md` | What the owner does with a finished build |
 
 ## Where things are
 
@@ -49,9 +50,9 @@ The window also starts on Linux, for work on the layout. Run `tools/build_resour
 5. Add or change tests with the code. A test server for all six protocols is in `tests/fakenet`.
 6. Run `python tools/check_all.py`. After a change to the window, add `--with-layout`. After a change to any text, run `python tools/check_writing.py`.
 7. Look at pictures of what you changed, in light and dark mode, narrow and wide, and with large text. `RESOLVENT_SHOTS=<folder>` makes the layout check save them.
-8. Update the manual, and the tracker when a requirement or a decision changed.
+8. Update the manual and `CHANGELOG.md`. Update the tracker when a requirement or a decision changed.
 9. Push to `dev` and follow the workflow in `.github/workflows/build.yml` to its end. It builds the installer, installs it, runs a real test and uninstalls it.
-10. The owner tests the installer on a real PC, signs it and publishes the release.
+10. The owner tests the installer on a real PC. Prepare `docs/releasing.md` and a file in `docs/release-notes` for the version. The owner then follows `docs/releasing.md`.
 
 A pull request or a report says which checks were run and which were only thought through. A check that did not run is never described as passed.
 
