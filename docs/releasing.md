@@ -35,7 +35,7 @@ if (Test-Path resolvent-win) { Rename-Item resolvent-win ("resolvent-win-old-" +
 Invoke-WebRequest -UseBasicParsing https://github.com/kapoyhimousername/resolvent-win/archive/refs/heads/main.zip -OutFile "$HOME\Downloads\resolvent-win-main.zip"
 Expand-Archive "$HOME\Downloads\resolvent-win-main.zip" . -Force
 Rename-Item resolvent-win-main resolvent-win
-Select-String 'define AppVersion' .\resolvent-win\installer\resolvent.iss
+(Select-String 'define AppVersion' .\resolvent-win\installer\resolvent.iss).Line
 ```
 
 A good result: the last line shows `#define AppVersion "2.1.0"`. If it shows another version, the merge in step 1 did not happen. If the rename fails because a file is in use, close the windows that have the folder open and paste the block again.
