@@ -62,6 +62,78 @@ When the user chooses Linux, the installer offers two choices:
 
 **To settle first:** how much of a long test belongs in the PDF.
 
+## 5. Public launch
+
+**Asked for (23 December 2026):** a blueprint of what has to change before Resolvent is promoted to anyone, anywhere. Today it is shared with friends and family in the Philippines, and nothing here is needed for them. The owner agreed with every change below and placed them in a much later version.
+
+**In 2.1.0:** the app works for the owner's home and for the Philippines. The table lists what does not fit other people.
+
+| What | Where | Effect on others |
+| --- | --- | --- |
+| The network lock names the owner's Converge and Flint 2 network. It also applies to any Converge customer whose router uses 192.168.254.1 | `networks.py` (`lock_state` and its messages) | They cannot test, and the message describes a network that is not theirs |
+| 54 of the 167 domains in the built-in tests are for the Philippines or Southeast Asia. So are the zone `gov.ph` and 2 of the 18 test websites | `defaults/domains.toml` (`ph-local`, `app-backends`, `cdn`), `defaults/targets.toml` | The score measures websites they do not use |
+| The list `adult-misc` (11 domains) is on in the built-in tests | `defaults/domains.toml` | A test at work or school looks up adult and torrent websites without a notice |
+| The device list has the TP-Link Deco XE75 Pro and the ASUS ZenWiFi BT8 | `defaults/resolvent.toml` | Recommendations for devices they do not own |
+| Examples and help texts name PLDT, Globe, Converge and the Philippines | `ResolverEditor.qml`, `NamesSection.qml`, `docs/MANUAL.md` | Low. The examples look foreign |
+| DNS servers and provider families of Philippine internet providers are built in | `defaults/resolvers.toml`, `providers.py` | None. The servers are off by default, and other providers are named from the public registry |
+| Router addresses and network details of the owner's home are in the code, tests and documents | `networks.py`, `tests/test_windows_detection.py`, `docs/checking-a-build.md`, `docs/requirements-tracker.md`, section 1 of this file | None for others. This concerns the owner's privacy |
+| The repository has no license file | | Others have no clear permission to reuse or change the code |
+
+These parts already work anywhere: network names (built from Windows' network name and the provider, or typed by the user), provider detection, and peak hours (7 to 11 PM on the PC's own clock, editable for each network).
+
+### Step 1: Change the app
+
+1. **Replace the lock with a check for intercepted DNS.** Before a test, the app sends an unencrypted lookup to an address that runs no DNS server. An answer means that the network redirects port 53. Unencrypted results (UDP and TCP) are then marked as not measurable on this network, and encrypted DNS is still tested. The lock, its messages and the router address are removed. This replaces the lock of section 1 for every network. The rest of section 1 (router guards, the router's own DNS tiers) stays a separate project.
+2. **Make the domain lists regional.** A worldwide list is the default. Regional lists are options, and the current Philippine lists become the first one. The app can suggest the region from the country that the registry gives for the provider. The user confirms it. The test websites and zones need the same split.
+3. **Turn `adult-misc` off by default**, with its description in Settings.
+4. **Use general devices:** "Router (unencrypted DNS only)" and "Router with DoT or DoH" beside Windows, Android and iPhone. A user adds real models in Settings > Devices. The owner's saved devices stay on his PCs.
+5. **Use neutral examples** in the window and the manual.
+
+New default domains can make new tests incomparable with older ones. Decide with `docs/METHOD.md` whether `METHOD` in `plan.py` has to go up. Existing settings and tests have to survive the update, so the current Philippine setup needs a migration that keeps it for people who already use it.
+
+### Step 2: Choose a license
+
+Nothing is chosen yet. The options:
+
+| Option | What others may do |
+| --- | --- |
+| MIT | Use, change and sell the code, also inside closed products. They keep the copyright notice |
+| GPL-3.0 | Use and change it. Whoever distributes a changed version has to publish its source under the same license |
+| All rights reserved | Use the app under terms the owner writes. The code can be read on GitHub and not reused |
+
+Check before the choice, if needed with someone who knows software licenses:
+
+- PySide6 and Qt are LGPL-3.0 (or GPL). The installer has to carry their license texts and keep the conditions for replacing the library.
+- certifi is MPL-2.0. The other Python packages are MIT, BSD, ISC, PSF or Apache-2.0. The report's fonts are under the SIL Open Font License, and their texts are in `reportkit/fonts`.
+- The app needs a page or file with all these notices, whichever license it gets.
+
+### Step 3: Clean the documents and tests
+
+1. Replace real router addresses, network names and PC names with made-up ones in the tests and the build checklist.
+2. Move the owner's home details out of `docs/requirements-tracker.md`, `docs/checking-a-build.md` and section 1 of this file.
+3. The owner's name, email, city and Discord name stay. He confirmed on 23 December 2026 that they may be public.
+
+### Step 4: Remove the home details from the history
+
+The owner agreed to a full removal at that time. Old commits, the installers of 2.0.0 and 2.1.0, and every release before the launch contain them. Copies that people already downloaded cannot be recalled. Two ways:
+
+| Way | Steps | Result |
+| --- | --- | --- |
+| A new repository (suggested) | Make this repository private. Create a new public one from the cleaned files, with one first commit | Nothing old is reachable. Stars, links, build runs and pull requests start again |
+| Rewrite this one | Run `git filter-repo` with a replacement list, force-push all branches and tags, and delete the old releases and build runs. Ask GitHub Support to remove cached views and the references of pull requests | The address stays. Support removes only data it considers sensitive, so old commits may stay reachable by their number |
+
+Make a full private backup first. Links to old commits in `CHANGELOG.md`, the tracker and `docs/releasing.md` stop working in both cases.
+
+### Step 5: Prepare the launch
+
+1. Test on networks and providers outside the Philippines, with at least a few people in other countries.
+2. Decide what a stranger sees first: the README with pictures of the window and the report, and a short privacy text that lists every server the app contacts (from the manual).
+3. Set up a place for questions and faults (GitHub Issues with a form), and a way to report security problems.
+4. Decide about the self-signed certificate. Windows warns strangers about an unknown publisher. A certificate from a public authority or a signing service costs money and needs an identity check. Look up the current offers then.
+5. Publish the first public version through `docs/releasing.md`.
+
+**To settle first:** the license, the region lists for the first launch, and which way to clean the history.
+
 ## How this file is kept
 
 When a later request is moved here, it gets its own numbered section with the same four parts: what was asked, what the current release does, what is needed, and what has to be settled first. When a release delivers an entry, the entry moves to `CHANGELOG.md` and to that release's notes in `docs/MANUAL.md`.

@@ -248,3 +248,11 @@ The owner tested the build of commit `43f9a57` on 23 December 2026 and confirmed
 | Installer | `Resolvent-2.1.0-win-x64-setup.exe`, 66,352,824 bytes |
 | SHA-256 | `1de8e441505f08b41d86fa461623ba2381740bd3037b82e771773cf262c005c6` |
 | Signature | Same certificate as 2.0.0, with a DigiCert timestamp of 23 December 2026, 03:03:41 UTC |
+
+## Later versions
+
+| Requirement | Decision | Status |
+| --- | --- | --- |
+| Public launch: nothing tied to one home, provider or country (23 December 2026) | Blueprint in `docs/future-releases.md`, section 5. No change now, because the app is shared with friends and family in the Philippines | Deferred |
+| License | Options listed in the same section. None chosen | Deferred |
+| Name, email, city and Discord name in the app and documents | The owner agrees that they are public | Done |

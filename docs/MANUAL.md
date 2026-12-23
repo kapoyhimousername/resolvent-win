@@ -556,6 +556,7 @@ These are not in 2.1.0. Each is described, with what has to be settled first, in
 - One installer for Windows and Linux.
 - Domain and resolver lists from the internet.
 - Saving a report as a PDF.
+- A version for people outside the Philippines, with domain lists for each region.
 
 ## 13. Changes in 2.1.0
 
