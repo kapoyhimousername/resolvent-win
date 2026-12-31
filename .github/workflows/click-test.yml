@@ -1,0 +1,45 @@
+name: Click test
+on:
+  push:
+    branches: [dev]
+    paths: [".github/workflows/click-test.yml"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  clicks:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        start: [over, clean]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install uiautomation pillow
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v2.1.0 --repo $env:GITHUB_REPOSITORY --pattern "*-setup.exe" --dir old
+          gh run download 52935643701 --repo $env:GITHUB_REPOSITORY -n resolvent-windows-build -D new
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          $a = '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER','/TASKS=""'
+          $exe = "$env:LOCALAPPDATA\Programs\Resolvent\Resolvent.exe"
+          if ('${{ matrix.start }}' -eq 'over') {
+            Start-Process (Get-Item old\*.exe).FullName -ArgumentList $a -Wait
+            $p = Start-Process $exe -PassThru; Start-Sleep 25; $p.CloseMainWindow(); Start-Sleep 5; Get-Process Resolvent -ErrorAction SilentlyContinue | Stop-Process -Force
+            Get-ChildItem "$env:LOCALAPPDATA\Programs\Resolvent\_internal\resolvent\gui\qml\pages\*.qml" | Select-Object Name, LastWriteTimeUtc
+          }
+          Start-Process (Get-ChildItem new -Recurse -Filter *-setup.exe | Select-Object -First 1).FullName -ArgumentList $a -Wait
+          Get-ChildItem "$env:LOCALAPPDATA\Programs\Resolvent\_internal\resolvent\gui\qml\pages\*.qml" | Select-Object Name, LastWriteTimeUtc
+          Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter *.qmlc -ErrorAction SilentlyContinue | Group-Object DirectoryName | Select-Object Count, Name
+          python tools/click_check.py $exe shots
+          exit 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: clicks-${{ matrix.start }}
+          path: shots/
