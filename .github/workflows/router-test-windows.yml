@@ -22,8 +22,11 @@ jobs:
       - name: Print what happens
         env:
           PYTHONUTF8: "1"
+          NO_COLOR: "1"
           QT_QPA_PLATFORM: offscreen
         run: |
           python -c "p='tests/test_router.py'; s=open(p,encoding='utf-8').read(); a='monkeypatch.setattr(e, \u0022send\u0022, events.append)'; assert s.count(a)==1; s=s.replace(a,'t0=time.time(); monkeypatch.setattr(e, \u0022send\u0022, lambda m: print(round(time.time()-t0,1), str(m)[:700], flush=True))'); s='import time\n'+s if s.startswith('import') else s.replace('\nimport ','\nimport time\nimport ',1); open(p,'w',encoding='utf-8').write(s)"
-          foreach ($i in 1..4) { python -m pytest -q -s --timeout=300 --durations=2 tests/test_router.py -k whole_router 2>&1 | Out-File -Encoding utf8 "o$i.txt"; Select-String "s call|passed|failed" "o$i.txt" }
-          foreach ($i in 1..4) { Write-Host "=== $i"; Get-Content "o$i.txt" | Select-Object -First 160 }
+          python -m pytest -v -s -p no:cacheprovider --timeout=240 --durations=15 2>&1 | Out-File -Encoding utf8 o.txt
+          $n = (Select-String "test_a_whole_router_test" o.txt | Select-Object -First 1).LineNumber
+          Get-Content o.txt | Select-Object -Skip ([math]::Max(0, $n - 30)) -First 260
+          Get-Content o.txt -Tail 30
