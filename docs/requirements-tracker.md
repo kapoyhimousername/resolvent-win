@@ -356,5 +356,6 @@ The owner tested the packages on Windows and on Fedora, reported no fault, and p
 | Requirement | Decision | Status |
 | --- | --- | --- |
 | Public launch: nothing tied to one home, provider or country (23 December 2026) | Blueprint in `docs/future-releases.md`, section 2. No change now, because the app is shared with friends and family in the Philippines | Deferred |
+| My router: the protected time for the modem's power cut ends at 4:45 instead of 4:40 (1 January 2027) | Placed in a later release by the owner. Described in `docs/future-releases.md`, section 4 | Deferred |
 | License | GPL-3.0, chosen on 31 December 2026 for 3.0.0 | Done |
 | Name, email, city and Discord name in the app and documents | The owner agrees that they are public | Done |

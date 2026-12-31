@@ -72,6 +72,20 @@ Make a full private backup first. Links to old commits in `CHANGELOG.md`, the tr
 
 **In 3.0.0:** decided against, on 31 December 2026 (`docs/decisions.md`). The lists stay built in and grew by hand. The entry stays here so that nobody plans it again without the reasons.
 
+## 4. A longer protected time for the modem's power cut
+
+**Asked for (1 January 2027):** the time that **My router** keeps free for the daily power cut of the modem has to end at 4:45. The owner placed the change in a later release.
+
+**In 3.0.0:** the time is 4:28 to 4:40 (`DEFAULT_MODEM` in `src/resolvent/router/section.py`). The smart plug has two entries: off at 4:30, and off again at 4:40 with power back at 4:41, in case the first entry is late. The router's log of 27 to 31 December 2026 shows the internet back at about 4:42 on each of the five days. The second cut starts when the protected time ends. A test at that moment runs into an outage, which the guard then waits out. The owner can already type 4:45 under **To** on the My router page.
+
+**What it needs:**
+
+1. Set `DEFAULT_MODEM` to 4:28 and 4:45.
+2. Change the time that a PC already saved. `set_up` writes the default into the setup, so a new default does not reach a PC that is set up. Replace a saved 4:28 to 4:40 by the new time once. Leave every other saved time as it is.
+3. Change the same times in `tests/test_router.py`, `src/resolvent/gui/sampledata.py` and `docs/router-test.md`. Add a test for the saved time.
+
+**To settle first:** nothing. If the plug's schedule changes before that release, take the times from the new schedule.
+
 ## How this file is kept
 
 When a later request is moved here, it gets its own numbered section with the same four parts: what was asked, what the current release does, what is needed, and what has to be settled first. When a release delivers an entry, the entry moves to `CHANGELOG.md` and to that release's notes in `docs/MANUAL.md`.
