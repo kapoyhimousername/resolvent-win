@@ -48,11 +48,13 @@ GlassDialog {
                 NumberAnimation { target: off; property: "x"; to: -6; duration: 80 }
                 NumberAnimation { target: off; property: "x"; to: 0; duration: 120; easing.type: Easing.OutBack }
             }
-            // The digits go into this field. The drops above it only show how many there are.
+            // The digits go into this field. The drops above it only show how many there are. It is see-through instead of
+            // having no opacity, because a screen reader does not find an item without opacity.
             TextInput {
                 id: pin
                 anchors.fill: parent
-                opacity: 0
+                color: "transparent"; selectionColor: "transparent"; selectedTextColor: "transparent"
+                cursorDelegate: Item {}
                 maximumLength: 6
                 echoMode: TextInput.Password
                 inputMethodHints: Qt.ImhDigitsOnly | Qt.ImhSensitiveData
