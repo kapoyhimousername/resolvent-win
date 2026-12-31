@@ -202,15 +202,20 @@ class FakeResolver:
                                       create_protocol=_doq_protocol_factory(self.state))
         self._closers.append(doq_server)
 
-        doh_port = free_port(socket.SOCK_STREAM)
-        await self._start_doh(doh_port)
+        for _ in range(10):     # DoH and DoH3 share one number, which has to be free for TCP and for UDP
+            doh_port = free_port(socket.SOCK_STREAM)
+            if await self._start_doh(doh_port):
+                break
+        else:
+            raise RuntimeError("the fake DoH server did not start")
 
         self.endpoints = Endpoints(
             udp=udp_port, tcp=tcp.sockets[0].getsockname()[1], dot=dot.sockets[0].getsockname()[1],
             doh=doh_port, doh3=doh_port, doq=doq_port, ca_path=self.trust_ca)
         return self.endpoints
 
-    async def _start_doh(self, port: int) -> None:
+    async def _start_doh(self, port: int) -> bool:
+        """False when another program holds this port."""
         from hypercorn.asyncio import serve
         from hypercorn.config import Config
 
@@ -224,18 +229,21 @@ class FakeResolver:
         config.errorlog = None
         config.graceful_timeout = 0.2
         task = asyncio.create_task(serve(_doh_app(self.state), config, shutdown_trigger=self._shutdown.wait))
-        self._tasks.append(task)
-        # Wait until the TCP side accepts connections.
-        for _ in range(100):
+        for _ in range(100):        # until the TCP side accepts connections
+            if task.done():         # it could not take its ports
+                task.exception()
+                return False
             try:
-                _, writer = await asyncio.open_connection(HOST, port)
-                writer.close()
-                await writer.wait_closed()
-                break
-            except OSError:
+                _, writer = await asyncio.wait_for(asyncio.open_connection(HOST, port), 0.5)
+            except OSError:         # a TimeoutError is one too. Windows takes 2 seconds to say "refused"
                 await asyncio.sleep(0.05)
-        else:
-            raise RuntimeError("the fake DoH server did not start")
+                continue
+            writer.close()
+            await writer.wait_closed()
+            self._tasks.append(task)
+            return True
+        task.cancel()
+        return False
 
     async def stop(self) -> None:
         self._shutdown.set()

@@ -64,8 +64,8 @@ async def test_an_outage_pauses_the_test_and_every_lost_lookup_is_asked_again(fa
     result = json.loads((s.outdir / "run.json").read_text(encoding="utf-8"))["result"]
     assert result["stop_reason"] == "" and result["held_s"] > 1.5
     raw = [json.loads(x) for x in (s.outdir / "raw.jsonl").read_text(encoding="utf-8").splitlines()]
-    (a, b, why), = result["disturbed"]
-    assert "internet connection was gone" in why
+    # A busy build computer can add a short pause of its own, which is noted beside the outage.
+    (a, b), = [(a, b) for a, b, why in result["disturbed"] if "internet connection was gone" in why]
     outside = [r for r in raw if not a <= r["t"] <= b]
     lost = [r for r in raw if a <= r["t"] <= b and not r["ok"]]
     assert lost, "the outage must have cost lookups, or this test shows nothing"
