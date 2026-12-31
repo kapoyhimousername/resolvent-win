@@ -133,6 +133,7 @@ class Runner:
         self.can_check = False                    # the check works on this network (tried once at the start)
         self.holding = False
         self.offline_since: float | None = None   # wall time, while the internet is gone
+        self.wait_kind, self.wait_since = "", 0.0       # what it waits for now, and since when
         self.waiting_for: dict[str, str] = {}     # reasons from outside to wait, such as "link" or "router"
         self.held_s = 0.0
         self.server_pauses = 0
@@ -322,27 +323,28 @@ class Runner:
                 return
             await self._wait_for_internet()
         finally:
-            self.holding, self.offline_since = False, None
+            self.holding, self.offline_since, self.wait_kind = False, None, ""
 
     async def _wait_for_internet(self) -> None:
         t0, self.offline_since, before = time.monotonic(), time.time(), self.last_online
-        why = next(iter(self.waiting_for.values()), "The internet connection is gone.")
-        self.event("Test paused", f"{why} The test goes on by itself when the connection is stable again.", "warn")
-        self.emit({"type": "offline", "since": self.offline_since, "why": why})
+        self._say_why()
         good = 0
         while not self.stop and good < self.STABLE_CHECKS:
             if time.monotonic() - t0 > HOLD_LIMIT_S:
                 self.request_stop(f"the connection did not come back within {span_text(HOLD_LIMIT_S)}")
                 break
             await self._nap(self.RETRY_EVERY_S)
+            self._say_why()
             good = good + 1 if not self.waiting_for and (not self.can_check or await self._check_online()) else 0
+        reason = self.wait_kind
         # Lookups sent before the pause still wait for an answer. They must be recorded inside the pause.
         limit = time.monotonic() + self._hard_limit()
         while any(u.inflight for u in self.units.values()) and time.monotonic() < limit:
             await asyncio.sleep(0.1)
         end, gone = time.time(), time.monotonic() - t0
         start = min([t for t, _, _ in self.lost if t >= before] + [self.offline_since]) - 0.05
-        self.disturbed.append((start, end, "the internet connection was gone"))
+        self.disturbed.append((start, end, "the internet connection was gone" if reason == "internet" else
+                               "the router was not in its normal state"))
         self.held_s += gone
         self.emit({"type": "online", "offline_s": round(gone, 1)})
         if self.stop:
@@ -352,8 +354,20 @@ class Runner:
             return
         n = self._ask_again(start, end)
         await self._reopen()
-        self.event("Test resumed", f"The connection was gone for {span_text(gone)}. That time counts for no server. "
+        self.event("Test resumed", f"The pause took {span_text(gone)}. That time counts for no server. "
                    f"{count(n, 'lost lookup is', 'lost lookups are')} asked again.")
+
+    def _say_why(self) -> None:
+        """Tell the user what the test waits for, once per reason. A planned pause (schedule) can turn into a
+        real outage, for example when the modem does not come back in time."""
+        kind, why = next(iter(self.waiting_for.items()), ("internet", "The internet connection is gone."))
+        if self.wait_kind == kind:
+            return
+        if self.wait_kind and kind == "internet" and time.time() - self.last_online < 10:
+            return              # the reason is over and the internet is there: only waiting for it to be stable
+        self.wait_kind, self.wait_since = kind, time.time()
+        self.event("Test paused", f"{why} The test goes on by itself.", "warn")
+        self.emit({"type": "offline", "since": self.wait_since, "kind": kind, "why": why})
 
     async def _reopen(self) -> None:
         """New connections after an outage, so that no server's first lookup carries a dead connection."""
@@ -799,7 +813,7 @@ class Runner:
                 # seconds of the test set aside so far (the PC paused, or most resolvers failed at once)
                 "set_aside_s": round(covered_s([(a, min(b, time.time())) for a, b, _ in self.disturbed]
                                                + ([(self.offline_since, time.time())] if self.offline_since else [])), 1),
-                "offline_s": round(time.time() - self.offline_since) if self.offline_since else 0}
+                "waiting": {"kind": self.wait_kind, "s": round(time.time() - self.wait_since)} if self.wait_kind else None}
             if time.monotonic() - last_board >= 5:
                 last_board = time.monotonic()
                 board = []

@@ -4,12 +4,10 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../parts"
 
-ScrollView {
+Page {
     id: pg
     property var app: null
     readonly property var me: backend.identity()
-    contentWidth: availableWidth
-    clip: true
     ColumnLayout {
         width: Math.min(pg.availableWidth - 48, 720)
         x: (pg.availableWidth - width) / 2

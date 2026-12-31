@@ -4,7 +4,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../parts"
 
-ScrollView {
+Page {
     id: pg
     objectName: "runningPage"
     property var app: null
@@ -14,9 +14,7 @@ ScrollView {
     property string state: "idle"        // idle | running | stopping | finished | failed
     property string detail: ""
     property var headline: []
-    contentWidth: availableWidth
     readonly property real inner: Math.min(availableWidth - 48, 1100) - 40   // the width inside a card
-    clip: true
 
     Connections {
         target: backend

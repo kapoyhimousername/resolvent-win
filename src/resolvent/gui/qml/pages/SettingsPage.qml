@@ -8,7 +8,7 @@ import QtQuick.Layouts
 import "../parts"
 import "settings"
 
-ScrollView {
+Page {
     id: pg
     objectName: "settingsPage"
     property var app: null
@@ -45,8 +45,6 @@ ScrollView {
     function show(id) { section = id }
     onVisibleChanged: if (visible && app && app.catalog) load()
     Connections { target: resolverEditor; function onSaved() { pg.load() } }
-    contentWidth: availableWidth
-    clip: true
     ColumnLayout {
         width: Math.min(pg.availableWidth - 48, 960)
         x: (pg.availableWidth - width) / 2

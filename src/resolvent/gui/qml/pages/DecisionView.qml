@@ -5,14 +5,12 @@ import QtQuick.Layouts
 import "../parts"
 import "results"
 
-ScrollView {
+Page {
     id: dv
     objectName: "decisionView"
     property var app: null
     property var networks: null
     property string error: ""
-    contentWidth: availableWidth
-    clip: true
     // The width inside a card (the page column is at most 1000 wide).
     readonly property real inner: Math.min(availableWidth - 32, 1000) - 40
     // Peak hours as set in Settings, for example "7 PM to 11 PM" (theme.hours, as everywhere else).

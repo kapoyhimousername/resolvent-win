@@ -16,7 +16,7 @@ import asyncio
 import dataclasses
 import json
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -198,6 +198,9 @@ class Session:
                              network_dns=snap.get("network_dns") or snap.get("dns", []), emit=self.emit,
                              ping=ping, online=online)
         self.runner.came_back = self._other_provider
+        # Set by the router test: what runs beside the test, and what is added to the records before the results.
+        self.beside: Callable[[], Coroutine[Any, Any, None]] | None = None
+        self.collect: Callable[[Path], Awaitable[None]] | None = None
 
     async def _other_provider(self) -> str:
         """After an outage: "" when the internet comes from the same provider as before, or a reason to stop. A
@@ -227,7 +230,13 @@ class Session:
         meta = dict(self.prepared.meta)
         write_json(self.outdir / "run.json", meta)
         self.emit({"type": "started", "run_dir": str(self.outdir), "estimate": meta["plan"]["estimate"]})
+        beside = asyncio.create_task(self.beside()) if self.beside else None
         result = await self.runner.run()
+        if beside:
+            beside.cancel()
+            await asyncio.gather(beside, return_exceptions=True)
+        if self.collect:
+            await self.collect(self.outdir)
         meta["result"] = result
         if result["held_s"] > 600 and result["answered_by_hour"]:
             # A long wait can move most of the test out of the hours in which it started.

@@ -4,7 +4,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../parts"
 
-ScrollView {
+Page {
     id: cv
     objectName: "compareView"
     property var app: null
@@ -12,8 +12,6 @@ ScrollView {
     property var picked: []
     property var result: null
     property string error: ""
-    contentWidth: availableWidth
-    clip: true
 
     function label(r) {
         var when = r.started ? new Date(r.started * 1000).toLocaleString(Qt.locale(), "d MMM, HH:mm") : r.run_id

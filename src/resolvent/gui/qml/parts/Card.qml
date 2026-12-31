@@ -4,8 +4,8 @@
 //
 // Motion (none with reduced motion, and none when motion is off for the layout check):
 // - Entrance. When a page or section comes into view (motion.epoch) its cards rise into place from the
-//   top down, each from a little deeper than the one above. A card below the fold waits and enters when it
-//   is scrolled into view. When a page shows new data it sets `revealKey` and numbers its cards with
+//   top down, each from a little deeper than the one above. A card below the fold is simply there, so fast
+//   scrolling never meets an empty place. When a page shows new data it sets `revealKey` and numbers its cards with
 //   `order`, and they enter again in that order.
 // - Parallax. The motifs in `deco` drift against the scroll, so they seem to lie deeper than the content.
 // - Light. The glass catches a highlight where the pointer is (GlassSurface.light).
@@ -52,7 +52,6 @@ Rectangle {                         // a Rectangle on purpose: the layout check 
     // ---- where the card is in its scrolling page
     property Item view: null                        // the page's Flickable, found once
     property real parallax: 0
-    property bool waiting: false                    // below the fold, waiting to be scrolled into view
     function findView() {
         for (var p = card.parent; p; p = p.parent)
             if (p.contentY !== undefined && p.contentItem !== undefined && p.flicking !== undefined) return p
@@ -69,18 +68,12 @@ Rectangle {                         // a Rectangle on purpose: the layout check 
             var mid = place() + height / 2 - view.height / 2
             parallax = Math.max(-18, Math.min(18, -mid * 0.06))
         } else if (parallax !== 0) parallax = 0
-        if (waiting && inView()) { waiting = false; play(Math.max(0, Math.min(3, Math.floor(place() / 140)))) }
     }
     Connections {
         target: card.view
-        enabled: card.view !== null && card.visible && (card.waiting || decoLayer.children.length > 0)
+        enabled: card.view !== null && card.visible && decoLayer.children.length > 0
         function onContentYChanged() { card.track() }
         function onHeightChanged() { card.track() }
-    }
-    Timer {                                         // a waiting card that came into view without a scroll
-        interval: 300; repeat: true                 // (a section above it closed, the window grew)
-        running: card.waiting && card.visible
-        onTriggered: card.track()
     }
 
     // ---- entrance
@@ -97,13 +90,13 @@ Rectangle {                         // a Rectangle on purpose: the layout check 
     function epochEnter() {                         // the page or section came into view
         if (!motion.on || !visible) return
         if (!view) view = findView()
-        if (!inView()) { waiting = true; opacity = 0; return }
+        if (!inView()) return
         play(order >= 0 ? order : Math.floor(Math.max(0, place()) / 140))
     }
     Connections { target: motion; function onEpochChanged() { card.epochEnter() } }
     Component.onCompleted: { view = findView(); track() }
     onRevealKeyChanged: enter()
-    onVisibleChanged: if (!visible) { entrance.complete(); waiting = false; opacity = 1 }   // never left half shown
+    onVisibleChanged: if (!visible) { entrance.complete(); opacity = 1 }   // never left half shown
     SequentialAnimation {
         id: entrance
         PropertyAction { target: card; property: "opacity"; value: 0 }
