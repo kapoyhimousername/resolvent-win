@@ -27,8 +27,8 @@ jobs:
           $env:PYTHONUTF8 = "1"
           $p = Start-Process python -ArgumentList '-m','resolvent.cli','--ui-test','--out',"$PWD\uitest.json" -PassThru -RedirectStandardError err.txt -RedirectStandardOutput out.txt
           $n = 0
-          while (-not $p.HasExited -and $n -lt 24) { Start-Sleep 10; $n++ }
-          Write-Host "after $($n * 10) s, ended: $($p.HasExited)"
+          while (-not $p.HasExited -and $n -lt 60) { Start-Sleep 5; $n++ }
+          Write-Host "after $($n * 5) s, ended: $($p.HasExited)"
           if (-not $p.HasExited) {
             Get-CimInstance Win32_Process -Filter "name like 'python%'" | ForEach-Object {
               Write-Host "===== $($_.ProcessId) $($_.CommandLine)"

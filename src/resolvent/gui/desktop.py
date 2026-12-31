@@ -47,6 +47,11 @@ class Progress:
     def __init__(self) -> None:
         self._taskbar = winfx.TaskbarProgress()
 
+    @property
+    def ok(self) -> bool:
+        """Windows only: the taskbar took the first value."""
+        return self._taskbar.ok
+
     def set(self, window: Any, value: float | None, state: str) -> bool:
         if WINDOWS:
             return self._taskbar.set(int(window.winId()), value, state)

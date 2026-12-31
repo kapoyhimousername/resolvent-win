@@ -294,3 +294,43 @@ def test_the_ui_test_clicks_labels_the_window_has():
 
     qml = "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "src/resolvent/gui/qml").rglob("*.qml"))
     assert [x for x in uitest.CONFIRMS + uitest.BUTTONS if f'"{x}"' not in qml] == []
+
+
+def test_an_error_in_an_unattended_command_ends_with_a_report(tmp_path, monkeypatch):
+    """The packaged Windows app would otherwise show a message box and wait for a click."""
+    import json
+
+    from resolvent import selftest
+
+    def broken(_out):
+        raise AttributeError("no such part")
+
+    monkeypatch.setattr(selftest, "run", broken)
+    out = tmp_path / "report.json"
+    assert main(["--self-test", "--out", str(out)]) == 1
+    assert "no such part" in json.loads(out.read_text(encoding="utf-8"))["error"]
+    assert main(["--self-test"]) == 1
+    assert main(["--self-test", "--out", str(tmp_path / "missing" / "report.json")]) == 1
+
+
+def test_an_error_in_the_window_test_is_a_failed_step(tmp_path):
+    """Runs in its own process, because the window test ends its process itself."""
+    import json
+    import subprocess
+    import sys
+
+    out = tmp_path / "ui.json"
+    code = ("import resolvent.gui.app as a, resolvent.gui.uitest as u\n"
+            "make = a.MainWindow\n"
+            "a.MainWindow = lambda start_engine: make(start_engine=False)\n"
+            "u._drive = lambda *_: 1 / 0\n"
+            f"u.run({str(out)!r})\n")
+    assert subprocess.run([sys.executable, "-c", code], timeout=120, check=False).returncode == 1
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert not report["passed"] and "ZeroDivisionError" in report["steps"][-1]["detail"]
+
+
+def test_taskbar_progress_says_whether_it_worked():
+    from resolvent.gui import desktop
+
+    assert desktop.Progress().ok is False       # nothing was shown yet

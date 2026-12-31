@@ -10,7 +10,9 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
+import traceback
 from collections.abc import Sequence
 
 from resolvent import identity
@@ -44,6 +46,32 @@ def main(argv: Sequence[str] | None = None) -> int:
         from resolvent.engine.main import run as run_engine
 
         return run_engine(args.link)
+    if args.ui_test or args.layout_check or args.test or args.self_test or args.version:
+        try:
+            return _unattended(args)
+        except Exception:  # noqa: BLE001
+            # The packaged Windows app would show a message box for this and wait for a click that never comes.
+            _write_error(args.out)
+            return 1
+    from resolvent.gui.app import run_gui
+
+    return run_gui()
+
+
+def _write_error(out: str | None) -> None:
+    text = traceback.format_exc()
+    if sys.stderr is not None:
+        sys.stderr.write(text)
+    if out:
+        try:
+            with open(out, "w", encoding="utf-8") as handle:
+                json.dump({"passed": False, "error": text}, handle, indent=1)
+        except OSError:
+            pass
+
+
+def _unattended(args: argparse.Namespace) -> int:
+    """The commands that run without a person: CI, the installer, and scripts use them."""
     if args.ui_test:
         from resolvent.gui.uitest import run as run_ui_test
 
@@ -61,17 +89,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         from resolvent.selftest import run as run_selftest
 
         return run_selftest(args.out)
-    if args.version:
-        text = f"{identity.APP_NAME} {identity.VERSION}\n"
-        if args.out:
-            with open(args.out, "w", encoding="utf-8") as handle:
-                handle.write(text)
-        elif sys.stdout is not None:
-            sys.stdout.write(text)
-        return 0
-    from resolvent.gui.app import run_gui
-
-    return run_gui()
+    text = f"{identity.APP_NAME} {identity.VERSION}\n"
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as handle:
+            handle.write(text)
+    elif sys.stdout is not None:
+        sys.stdout.write(text)
+    return 0
 
 
 if __name__ == "__main__":

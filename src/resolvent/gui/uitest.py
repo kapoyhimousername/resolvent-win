@@ -12,6 +12,8 @@ import json
 import os
 import sys
 import time
+import traceback
+from collections.abc import Callable
 from typing import Any
 
 from PySide6.QtCore import QMetaObject, QObject
@@ -91,6 +93,15 @@ def run(out_path: str | None = None) -> int:
         _wait(app, 0.3)
         os._exit(0 if passed else 1)
 
+    # An error ends in the report too. Without this the packaged app shows a message box and waits for a click.
+    try:
+        return _drive(app, main, step, finish)
+    except Exception:  # noqa: BLE001
+        step("the test runs without an error", False, traceback.format_exc())
+        return finish()
+
+
+def _drive(app: Any, main: Any, step: Callable[..., bool], finish: Callable[[], int]) -> int:
     w = main.window
     step("the taskbar button takes its icon and name from the window",
          app.desktopFileName() == identity.DESKTOP_ID if sys.platform.startswith("linux")
