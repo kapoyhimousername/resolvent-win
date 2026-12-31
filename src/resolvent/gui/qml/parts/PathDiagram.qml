@@ -15,7 +15,7 @@ GridLayout {
     onRevealKeyChanged: if (motion.on && revealKey !== undefined) sendTimer.restart()
     Timer { id: sendTimer; interval: 250; onTriggered: path.sendPacket() }
     // Side by side only when each box has room for a provider's full name on a few lines.
-    readonly property bool narrow: width < (nodes.length * 180 + (nodes.length - 1) * 28) * theme.text
+    readonly property bool narrow: width < (nodes.length * 150 + (nodes.length - 1) * 28) * theme.text
     Layout.fillWidth: true
     columns: narrow ? 1 : Math.max(1, nodes.length * 2 - 1)
     columnSpacing: 0; rowSpacing: 0
@@ -60,7 +60,7 @@ GridLayout {
             }
             Glyph {
                 visible: !cell.isNode
-                code: path.narrow ? "\uE70D" : "\uE76C"     // ChevronDown, ChevronRight
+                code: path.narrow ? "down" : "right"     // ChevronDown, ChevronRight
                 size: 10; color: theme.c.tx3
                 x: path.narrow ? 25 - size / 2 : parent.width - size
                 y: path.narrow ? parent.height - size : parent.height / 2 - size / 2
@@ -70,9 +70,9 @@ GridLayout {
                 visible: cell.isNode
                 width: parent.width
                 implicitHeight: row.implicitHeight + 16
-                radius: 8
-                color: theme.c.well
-                border.color: theme.c.stroke
+                radius: 10
+                color: hover.hovered ? theme.c.well : "transparent"     // no box: the card around it is one already
+                Behavior on color { enabled: motion.on; ColorAnimation { duration: motion.fast } }
                 HoverHandler { id: hover }
                 ToolTip.visible: hover.hovered && !!cell.node && (cell.node.tip || "") !== ""
                 ToolTip.text: cell.node ? (cell.node.tip || "") : ""
@@ -82,14 +82,14 @@ GridLayout {
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 8 }
                     spacing: 8
                     Rectangle {                 // the icon tile, lit from the top
-                        Layout.preferredWidth: 32; Layout.preferredHeight: 32; radius: 8
+                        Layout.preferredWidth: 36; Layout.preferredHeight: 36; radius: 11
                         Layout.alignment: Qt.AlignTop
                         gradient: Gradient {
                             GradientStop { position: 0; color: Qt.alpha(theme.c.acc, theme.dark ? 0.30 : 0.18) }
                             GradientStop { position: 1; color: Qt.alpha(theme.c.cy, theme.dark ? 0.14 : 0.10) }
                         }
                         border.width: 1; border.color: Qt.alpha(theme.c.acc, 0.35)
-                        Glyph { anchors.centerIn: parent; code: cell.node ? cell.node.glyph : ""; size: 16; color: theme.c.acc }
+                        Glyph { anchors.centerIn: parent; code: cell.node ? cell.node.glyph : ""; size: 18; color: theme.c.acc }
                         DecoEcho {
                             id: nodeEcho
                             x: 16; y: 16; tint: theme.c.cy; reach: 30

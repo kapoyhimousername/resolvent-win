@@ -240,4 +240,111 @@ Last checked: 6 December 2026, during Stage 1. The engine's share of each "In pr
 | Changes documented in the repository | `CHANGELOG.md`, `docs/release-notes/2.1.0.md`, section 13 of the manual | Done |
 | Exact release steps | `docs/releasing.md` | Done |
 
-The owner tested the build of commit `43f9a57` on 23 December 2026 and confirmed all points: the icon on every start, the report on desktop and phone, and tests from 2.0.0. He asked to keep the smaller scale of the layout (`docs/DESIGN.md`, "Scale"). The signed release follows `docs/releasing.md`.
+The owner tested the build of commit `43f9a57` on 23 December 2026 and confirmed all points: the icon on every start, the report on desktop and phone, and tests from 2.0.0. He asked to keep the smaller scale of the layout (`docs/DESIGN.md`, "Scale"). He published the signed release on 23 December 2026 at 11:11 (Philippine time).
+
+| Release 2.1.0 | |
+| --- | --- |
+| Tag | `v2.1.0` on `main`, commit `28bd7ba` (pull request 1) |
+| Installer | `Resolvent-2.1.0-win-x64-setup.exe`, 66,352,824 bytes |
+| SHA-256 | `1de8e441505f08b41d86fa461623ba2381740bd3037b82e771773cf262c005c6` |
+| Signature | Same certificate as 2.0.0, with a DigiCert timestamp of 23 December 2026, 03:03:41 UTC |
+
+## Version 3.0.0 (requests of 31 December 2026)
+
+Status values are the ones above. "Done" needs a test, a build that ran, or the owner's own check. "Built, waiting for your check" means that the tests pass and that a real network, router, desktop or eye has to confirm it. `docs/continue.md` says where the work stands, and `docs/decisions.md` gives the reasons.
+
+### Base
+
+| ID | Requirement | Status | Checked with |
+| --- | --- | --- | --- |
+| A01 | One code base for Windows and Fedora. Packages: an installer for Windows, an RPM and a tar.gz for Linux, built the way Molt does it | Done | CI builds, installs, tries and removes all three packages |
+| A02 | The Linux app has everything of the Windows app. Gaps of 1.2.0 that 2.1.0 closed stay closed, and gaps of 2.1.0 that 1.2.0 had closed are closed again | Done | `test_linux_network.py`, the window tests on Fedora. The lists of gaps are in `CHANGELOG.md` and `router-test.md` |
+| A03 | Google Sans Flex in the window, Google Sans Code for addresses and logs | Done | Self-test (fonts) |
+| A04 | Icons are part of the app on both systems and no longer come from a Windows font | Done | Self-test and `missing_icons()` |
+| A05 | The dock and taskbar icon is Resolvent's own on Windows and on Linux, with a check on both. 1.2.0 used the stock icon `network-workgroup` | Built, waiting for your check | CI: the window names its menu entry on Wayland, and the icon of that entry is installed. Windows: self-test. A real GNOME dock needs your eyes |
+| A06 | The newest dnspython that works, in both packages | Done | 2.9.2 in `pyproject.toml` and in the RPM |
+| A07 | No network is locked any more. The redirect check replaces the lock | Done | The lock is gone from code and texts |
+| A08 | Redirect check: several packets to several addresses, IPv4 and IPv6 each, and a check for networks that redirect only known servers | Done | `test_netcheck.py`, and the real answers on a GitHub computer |
+| A09 | A network that silently drops port 53, 853 or 443 is noticed before the test. The affected protocols are skipped with the reason | Done | `test_netcheck.py` |
+| A10 | The message about redirected DNS names the PC as a possible cause (a DNS app) | Done | `test_netcheck.py` |
+| A11 | IPv6 is tested with real lookups. The choices are gray only when those fail | Built, waiting for your check | `test_netcheck.py`. No build computer has IPv6, so a line with IPv6 has to show it |
+| A12 | Internet loss during a test: wait until the connection is stable, then ask the lost lookups again. Limit: 4 hours. Then the test ends and keeps what it has | Built, waiting for your check | `test_outage.py`, with a made-up network. Part 4 of `checking-a-build.md` tries it for real |
+| A13 | After 10 minutes without internet, a dialog with a red tint appears over a blurred window. It interrupts nothing, can be closed, and leaves by itself when the internet returns | Built, waiting for your check | Layout check. Part 4 of `checking-a-build.md` |
+| A14 | License GPL-3.0 | Done | `LICENSE`, `THIRD_PARTY_NOTICES.md` |
+
+### Window
+
+| ID | Requirement | Status | Checked with |
+| --- | --- | --- | --- |
+| B01 | Molt as the reference for layout and polish. The graphics, light, glass and motion of Resolvent stay and get better | Built, waiting for your check | Pictures in light, dark, narrow and with large text |
+| B02 | Test page: plain rows, folded choices, and a fixed panel at the right with one main button. About 240 px wide, a floating glass bar below 1060 px | Built, waiting for your check | Layout check at 29 window sizes |
+| B03 | About: a smaller logo beside the version, contact details as rows | Built, waiting for your check | Layout check |
+| B04 | Results: views inside a result with a header that stays in place | Built, waiting for your check | Layout check |
+| B05 | Smaller borders and boxes, no boxes inside boxes | Built, waiting for your check | Pictures |
+| B06 | One wheel handler for every page. Cards below the fold no longer wait invisibly | Built, waiting for your check | `parts/Wheel.qml`. How a wheel feels needs a real mouse |
+| B07 | The compact scale of 2.1.0 stays | Done | The scale did not change |
+
+### Lists
+
+| ID | Requirement | Status | Checked with |
+| --- | --- | --- | --- |
+| C01 | No lists from the internet. Larger built-in lists, each name picked by hand and checked | Done | `test_lists.py`, `tools/verify_domains.py` |
+| C02 | Existing domains stay unchanged. New lists: Philippine services, popular in the Philippines, regional, global | Done | `test_lists.py`. 0 names removed, 95 added |
+| C03 | Servers behind phone apps are researched separately | Done | Umbrella ranking of 31 December 2026, `METHOD.md` |
+| C04 | Gambling sites get a list of their own. It is on | Done | `gambling`, 10 names. `playtime.ph` stays where it was, in `ph-local` |
+| C05 | Every built-in list is on, except `legacy` | Done | `test_lists.py` |
+| C06 | More resolvers and providers. Each address has a source and a real check for UDP, TCP, DoT, DoH, DoH3 and DoQ, IPv4 and IPv6 | Built, waiting for your check | Every IPv4 entry answered on 31 December 2026. IPv6 comes from the providers and waits for a line with IPv6 |
+| C07 | The owner approves the final resolver list before the release | Done | Approved on 31 December 2026, with Quad9 unfiltered with ECS and Gcore selected from the start (F01) |
+
+### My router
+
+| ID | Requirement | Status | Checked with |
+| --- | --- | --- | --- |
+| D01 | A section for the owner's Flint 2 that stays hidden. Seven presses on the version in About open a glass dialog for a PIN | Built, waiting for your check | `--ui-test` with real mouse events, `tools/click_check.py` with the mouse of Windows. See F06 |
+| D02 | The PIN does not appear in the code, tests, documents or commit messages. The code holds a salted scrypt hash | Built, waiting for your check | A test compares every 6-digit number in the repository with the hash |
+| D03 | First setup: the router's key fingerprint, compared by the owner, then the passwords. No password is sent before the key matches | Built, waiting for your check | Real SSH against a made-up router |
+| D04 | The section closes with the app. Seven presses and the PIN open it again with everything as it was | Built, waiting for your check | `test_router.py` |
+| D05 | "Lock and forget" deletes the passwords, the key and the setup | Built, waiting for your check | `test_router.py` |
+| D06 | Passwords are kept in Windows Credential Manager or the Linux keyring. One entry is enough for all tests. A refused password is never repeated by itself | Built, waiting for your check | `test_router.py`. The self-test tries the password store of the PC |
+| D07 | One SSH connection for the whole test. It reconnects by itself and survives internet loss, because the router stays reachable | Built, waiting for your check | `test_router.py`, with a cut connection |
+| D08 | Upstreams, ports, schedule and state are read from the router before each test | Built, waiting for your check | `test_router.py`, with the output of your router |
+| D09 | Tiers: AdGuard Home on port 53 and SmartDNS on port 5335 | Built, waiting for your check | `test_router.py` |
+| D10 | Guards: outage flag, 10 minutes after a boot, speed switches, reboot, restarts of the 3 services, an editable time for the modem's power cut | Built, waiting for your check | `test_router.py` |
+| D11 | IPv4 (A) lookups only, because the router answers AAAA and HTTPS lookups itself | Built, waiting for your check | `test_router.py` |
+| D12 | Names that AdGuard Home blocks count neither as failures nor toward speed | Built, waiting for your check | `test_judging.py`, `test_router.py` |
+| D13 | The race of all upstreams, each swap, one server more and one fewer | Built, waiting for your check | `test_judging.py`, `test_router.py` |
+| D14 | The same options as a normal test. What the router blocks is gray with the reason | Built, waiting for your check | `test_router.py`, layout check |
+| D15 | Own settings: resolvers, domains, websites, limits, choices. They are separate from normal tests and survive a restart | Built, waiting for your check | `test_router.py` |
+| D16 | With the section open on this router, the normal Test page is gray and links to My router. Before that, nothing is gray | Built, waiting for your check | Layout check |
+| D17 | A test does not start while a VPN carries the traffic | Built, waiting for your check | `test_router.py` |
+| D18 | Reminder: a small glass bubble without words near About, and a shimmer on the version that starts by itself. Seldom, never during a test, gone while the section is open. Changed after F06: the shimmer runs whenever About is open, and the drop comes every 3 minutes | Built, waiting for your check | Pictures, `--ui-test` |
+
+### Work
+
+| ID | Requirement | Status | Checked with |
+| --- | --- | --- | --- |
+| E01 | Everything is recorded in the repository, so any person or language model can continue | Done | `AGENTS.md`, `continue.md`, `decisions.md`, `files.md` |
+| E02 | Every file has a row in `docs/files.md`, and a test checks it | Done | `test_files.py` |
+| E03 | Tests cover faults and abnormal cases besides normal ones | Done | Outages, blocked and redirected ports, missing tools, damaged files, wrong passwords, another router |
+| E04 | Every document is current at the release | Done | `tools/check_writing.py` reads every document. `test_files.py` follows every link between them |
+| E05 | No regression from 2.1.0 or from the router test of 1.2.0 | Built, waiting for your check | All tests of 2.1.0 still run. `router-test.md` lists what came from 1.2.0 |
+
+### Approval of 31 December 2026, 20:37
+
+| ID | Requirement | Status | Checked with |
+| --- | --- | --- | --- |
+| F01 | Quad9 unfiltered with ECS and Gcore are selected from the start | Done | `test_lists.py`, `test_app_and_engine.py` (saved selections get them too) |
+| F02 | Testing, data and calculations are right | Done | `tests/recount.py` calculates every result again without code of the app: 0 differences. `tests/test_truth.py` measures made-up servers with known delays and faults. Two faults found and fixed: a server with too few checked answers got a distance of 0 ms, and the decision about a shared cache used too few random draws |
+| F03 | The report has the fonts and the layout of the window. Existing reports need no new version | Built, waiting for your check | `test_results_views.py`, pictures at 9 widths in light and dark, print, without scripts |
+| F04 | No regressions, then the exact steps to sign and release | Done | All earlier tests still run. `docs/releasing.md` |
+| F05 | Settings > Resolvers shows 36 resolvers. If more exist, they have to be visible | Done | 36 is the whole list. The page now says so, and `--ui-test` compares it with the catalog |
+| F06 | Pressing the version in About did nothing, and the shimmer was not visible. Fix both and keep them from coming back | Built, waiting for your check | The effect on the owner's PC could not be reproduced: with the same installer, the dialog opened on a GitHub computer. The button was only as high as its text, lost presses that slid, and gave no sign. It is now 44 px high, counts when the button goes down, and answers every press. The checks press with a real mouse |
+| F07 | Every check and fix on Windows and on Linux | Done | GitHub runs them on Windows, Fedora 44, Fedora 45 and Ubuntu 22.04 |
+
+## Later versions
+
+| Requirement | Decision | Status |
+| --- | --- | --- |
+| Public launch: nothing tied to one home, provider or country (23 December 2026) | Blueprint in `docs/future-releases.md`, section 2. No change now, because the app is shared with friends and family in the Philippines | Deferred |
+| License | GPL-3.0, chosen on 31 December 2026 for 3.0.0 | Done |
+| Name, email, city and Discord name in the app and documents | The owner agrees that they are public | Done |

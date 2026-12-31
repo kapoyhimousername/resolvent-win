@@ -1,13 +1,15 @@
 # PyInstaller build file for Resolvent (one-folder build).
-# Run from the repository root after tools/build_resources.py and tools/make_version_file.py:
+# Run from the repository root after tools/build_resources.py, and on Windows also tools/make_version_file.py:
 #     pyinstaller --noconfirm resolvent.spec
-# Output: dist/Resolvent/Resolvent.exe
+# Output: dist/Resolvent/Resolvent.exe, on Linux dist/Resolvent/Resolvent (packaging/linux/build.sh)
 
+import sys
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_submodules, copy_metadata
 
 ROOT = Path(SPECPATH)
+WINDOWS = sys.platform == "win32"
 
 a = Analysis(
     [str(ROOT / "src" / "resolvent" / "__main__.py")],
@@ -19,7 +21,9 @@ a = Analysis(
     datas=[(str(ROOT / "src" / "resolvent" / "defaults"), "resolvent/defaults"),
            (str(ROOT / "src" / "resolvent" / "reportkit"), "resolvent/reportkit"),
            (str(ROOT / "src" / "resolvent" / "gui" / "qml"), "resolvent/gui/qml"),
-           *copy_metadata("aioquic"), *copy_metadata("dnspython")],
+           (str(ROOT / "src" / "resolvent" / "gui" / "fonts"), "resolvent/gui/fonts"),
+           (str(ROOT / "LICENSE"), "."), (str(ROOT / "THIRD_PARTY_NOTICES.md"), "."),
+           *copy_metadata("aioquic"), *copy_metadata("dnspython"), *copy_metadata("keyring")],
     hiddenimports=[
         "resolvent.gui.resources_rc",
         "resolvent.gui.app",
@@ -30,6 +34,9 @@ a = Analysis(
         *collect_submodules("dns.rdtypes"),     # dnspython loads record types by name at run time
         *collect_submodules("aioquic"),
         "h2", "hpack", "hyperframe",            # HTTP/2 for DoH (httpx loads them on demand)
+        *collect_submodules("asyncssh"),        # My router
+        *collect_submodules("keyring.backends"),    # the password store: Windows Credential Manager, Secret Service
+        *([] if WINDOWS else ["secretstorage", "jeepney", "PySide6.QtDBus"]),
         # Qt Quick: the hooks for these modules also bring the QML modules the window imports (QtQuick,
         # Controls with the Basic style, Layouts, Effects for the blur, Window).
         "PySide6.QtQml", "PySide6.QtQuick", "PySide6.QtQuickControls2",
@@ -45,8 +52,8 @@ exe = EXE(
     exclude_binaries=True,
     name="Resolvent",
     console=False,
-    icon=str(ROOT / "assets" / "icons" / "Resolvent.ico"),
-    version=str(ROOT / "build" / "version_info.txt"),
+    icon=str(ROOT / "assets" / "icons" / "Resolvent.ico") if WINDOWS else None,
+    version=str(ROOT / "build" / "version_info.txt") if WINDOWS else None,
     upx=False,
 )
 coll = COLLECT(exe, a.binaries, a.datas, name="Resolvent", upx=False)

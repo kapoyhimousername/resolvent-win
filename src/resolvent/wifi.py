@@ -4,7 +4,7 @@
 Since Windows 11 24H2, Windows answers the connection query only for apps that may use location.
 When "Let desktop apps access your location" is off, Windows returns "access denied" and this module
 reports access "denied", so the app can offer a button to the Location settings page. Nothing else in
-Resolvent depends on these details.
+Resolvent depends on these details. On Linux they come from NetworkManager and `iw` (linnet.py).
 """
 
 from __future__ import annotations
@@ -185,7 +185,12 @@ def _info_windows() -> WifiInfo:
 
 def info() -> WifiInfo:
     if not IS_WINDOWS:
-        return WifiInfo(detail="Wi-Fi details are read on Windows only.")
+        from . import linnet
+
+        try:
+            return WifiInfo(**linnet.wifi_info())
+        except Exception as e:  # noqa: BLE001  (telemetry must never break a run)
+            return WifiInfo(access="error", detail=f"{type(e).__name__}: {e}"[:160])
     try:
         return _info_windows()
     except Exception as e:  # noqa: BLE001  (telemetry must never break a run)

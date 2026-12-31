@@ -19,7 +19,81 @@ from resolvent.engine.link import EngineProcess
 def test_version_flag_writes_the_version(tmp_path):
     out = tmp_path / "v.txt"
     assert main(["--version", "--out", str(out)]) == 0
-    assert out.read_text().strip() == f"Resolvent {identity.VERSION}"
+    commit, date = identity.build()
+    assert out.read_text().strip() == f"Resolvent {identity.VERSION}" + (f" (build {commit} of {date})" if commit else "")
+
+
+def test_about_names_the_build(monkeypatch):
+    """A test build and the release have the same version number. The commit tells them apart."""
+    from resolvent.gui.bridge import Backend
+
+    monkeypatch.setattr(identity, "build", lambda: ("8d8ba06", "2026-12-31"))
+    assert Backend.identity(None)["build"] == "Build 8d8ba06 of 31 December 2026"
+    monkeypatch.setattr(identity, "build", lambda: ("", ""))
+    assert Backend.identity(None)["build"] == ""
+
+
+def test_a_new_default_resolver_joins_the_kept_selection():
+    """What was selected last time stays. A resolver that became a default since then is selected too, and one that the
+    person took out stays out."""
+    from PySide6.QtQml import QJSEngine
+
+    from resolvent.gui.app import QML_DIR, create_application
+
+    create_application(["test"])
+    page = (QML_DIR / "pages" / "TestPage.qml").read_text(encoding="utf-8")
+    body = page[page.index("function restored("):page.index("onNetChanged:")]
+    js = QJSEngine()
+    restored = js.evaluate(f"({body.strip()})")
+    assert restored.isCallable()
+    catalog = [{"id": f"r{i}", "default": i < 14} for i in range(20)]
+
+    def ask(kept):
+        return restored.call([js.toScriptValue(kept), js.toScriptValue(catalog)]).toVariant()
+
+    now, before = [f"r{i}" for i in range(14)], [f"r{i}" for i in range(12)]
+    assert ask(None) == now
+    assert ask({"picked": before}) == now                                               # the first test builds of 3.0.0
+    assert ask({"picked": before, "defaults": before}) == now                           # two new defaults
+    assert ask({"picked": ["r3", "r17"], "defaults": before}) == ["r3", "r17", "r12", "r13"]
+    assert ask({"picked": before[1:], "defaults": now}) == before[1:]                   # taken out, and it stays out
+    assert ask({"picked": ["r3", "gone"], "defaults": now}) == ["r3"]
+
+
+def test_the_presses_of_the_window_test_need_a_button_that_can_be_reached():
+    """hands.py finds a covered button and one that is switched off, and it presses a free one."""
+    from PySide6.QtCore import QObject, QUrl
+    from PySide6.QtQml import QQmlApplicationEngine
+
+    from resolvent.gui import hands
+    from resolvent.gui.app import create_application
+
+    qapp = create_application(["test"])
+    engine = QQmlApplicationEngine()
+    engine.loadData(b"""import QtQuick
+import QtQuick.Controls.Basic
+Window { width: 300; height: 200; visible: true
+    AbstractButton { objectName: "free"; property int n: 0; width: 100; height: 40; onClicked: n += 1 }
+    AbstractButton { objectName: "covered"; y: 60; width: 100; height: 40 }
+    MouseArea { y: 60; width: 200; height: 40 }
+    AbstractButton { objectName: "off"; y: 120; width: 100; height: 40; enabled: false } }""", QUrl())
+    window = engine.rootObjects()[0]
+    qapp.processEvents()
+
+    def press(name):
+        return hands.click(qapp, window, window.findChild(QObject, name))
+
+    assert press("free") == "" and window.findChild(QObject, "free").property("n") == 1
+    assert "another item lies over it" in press("covered") and "nothing takes the press" in press("off")
+    window.close()
+
+
+def test_the_settings_page_says_how_many_resolvers_there_are():
+    """The list is complete, and the page says so. The owner took a list of 36 for a part of a longer one."""
+    from resolvent.gui.app import QML_DIR
+
+    text = (QML_DIR / "pages" / "settings" / "ResolversSection.qml").read_text(encoding="utf-8")
+    assert "This is the whole list: " in text and "None is hidden." in text
 
 
 def test_engine_flag_without_link_is_refused():
@@ -98,7 +172,7 @@ def test_engine_commands_config_estimate_runs_and_watch(tmp_path, monkeypatch):
         assert est["estimate"]["units"] == 4 and est["estimate"]["total_s"] > 0
         assert engine.call("runs") == []
         watch = engine.call("watch")
-        assert watch["watching"] is (sys.platform == "win32")
+        assert watch["watching"] is True
         with pytest.raises(RuntimeError):
             engine.call("summary", run_id="does-not-exist")
         first = engine.call("detect", timeout=60)["network"]
@@ -294,3 +368,43 @@ def test_the_ui_test_clicks_labels_the_window_has():
 
     qml = "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "src/resolvent/gui/qml").rglob("*.qml"))
     assert [x for x in uitest.CONFIRMS + uitest.BUTTONS if f'"{x}"' not in qml] == []
+
+
+def test_an_error_in_an_unattended_command_ends_with_a_report(tmp_path, monkeypatch):
+    """The packaged Windows app would otherwise show a message box and wait for a click."""
+    import json
+
+    from resolvent import selftest
+
+    def broken(_out):
+        raise AttributeError("no such part")
+
+    monkeypatch.setattr(selftest, "run", broken)
+    out = tmp_path / "report.json"
+    assert main(["--self-test", "--out", str(out)]) == 1
+    assert "no such part" in json.loads(out.read_text(encoding="utf-8"))["error"]
+    assert main(["--self-test"]) == 1
+    assert main(["--self-test", "--out", str(tmp_path / "missing" / "report.json")]) == 1
+
+
+def test_an_error_in_the_window_test_is_a_failed_step(tmp_path):
+    """Runs in its own process, because the window test ends its process itself."""
+    import json
+    import subprocess
+    import sys
+
+    out = tmp_path / "ui.json"
+    code = ("import resolvent.gui.app as a, resolvent.gui.uitest as u\n"
+            "make = a.MainWindow\n"
+            "a.MainWindow = lambda start_engine: make(start_engine=False)\n"
+            "u._drive = lambda *_: 1 / 0\n"
+            f"u.run({str(out)!r})\n")
+    assert subprocess.run([sys.executable, "-c", code], timeout=120, check=False).returncode == 1
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert not report["passed"] and "ZeroDivisionError" in report["steps"][-1]["detail"]
+
+
+def test_taskbar_progress_says_whether_it_worked():
+    from resolvent.gui import desktop
+
+    assert desktop.Progress().ok is False       # nothing was shown yet

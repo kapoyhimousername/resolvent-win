@@ -85,7 +85,8 @@ Item {
                 readonly property bool on: seg.current === modelData.id
                 TextMetrics { id: tm; text: sb.modelData.name; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold }
                 implicitWidth: Math.ceil(tm.advanceWidth) + 28
-                implicitHeight: Math.max(30, Math.ceil(tm.height) + 12)
+                width: Math.min(implicitWidth, flow.width)      // a long name wraps when even one button has no room
+                implicitHeight: Math.max(30, label.implicitHeight + 12)
                 hoverEnabled: true
                 focusPolicy: Qt.StrongFocus     // reachable with Tab, activated with Space
                 Accessible.role: Accessible.RadioButton
@@ -99,6 +100,8 @@ Item {
                     FocusRing { control: sb; round: height / 2 }
                 }
                 contentItem: Text {
+                    id: label
+                    wrapMode: Text.Wrap
                     text: sb.modelData.name; color: sb.on ? theme.c.acc : theme.c.tx2
                     font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold
                     horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter

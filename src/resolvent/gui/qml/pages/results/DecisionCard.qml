@@ -53,7 +53,7 @@ Rectangle {
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
-            Glyph { visible: dcd.change; code: "\uE72A"; size: 16; color: theme.c.ember; Layout.alignment: Qt.AlignTop; Layout.topMargin: 3 }
+            Glyph { visible: dcd.change; code: "forward"; size: 16; color: theme.c.ember; Layout.alignment: Qt.AlignTop; Layout.topMargin: 3 }
             Text { text: dcd.d ? dcd.d.verdict : ""; color: theme.c.tx; font.pixelSize: Math.round(17 * theme.text); font.weight: Font.Bold
                    Layout.fillWidth: true; wrapMode: Text.Wrap }
         }

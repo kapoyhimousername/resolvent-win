@@ -33,7 +33,7 @@ Card {
     readonly property var ev: tally && tally.evidence ? tally.evidence
                               : {tied: 0, runs: 0, total: 4, recommended: false, note: hc.dec ? notCounted : noCounted}
     readonly property string notCounted: "This server was not in any test on this network that counts toward a recommendation."
-    readonly property string noCounted: "No tests on this network count toward a recommendation yet. A recommendation needs 4 Standard or Thorough tests: 2 at peak hours and 2 off-peak, on at least 2 different days. Tests from before version 2.1.0 do not count, because they were measured differently."
+    readonly property string noCounted: "No tests on this network count toward a recommendation yet. A recommendation needs 4 Standard or Thorough tests: 2 at peak hours and 2 off-peak, on at least 2 different days. Tests from before version 3.0.0 do not count, because they were measured differently."
     // A stable bearing for each server (from its id), so a server sits at the same place in every test.
     function bearing(uid) {
         var h = 2166136261
@@ -79,7 +79,7 @@ Card {
                 format: function (v) { return Math.round(v).toString() }
                 color: hc.baseTied ? theme.c.tx2 : hc.delta < 0 ? theme.c.grn : theme.c.amb
                 font.pixelSize: Math.round(44 * (1 + (theme.text - 1) * 0.5)); font.weight: Font.DemiBold
-                font.family: Qt.platform.os === "windows" ? "Segoe UI Variable Display" : Qt.application.font.family
+                font.family: theme.display
             }
             Text {
                 width: Math.min(implicitWidth, parent.width)
@@ -150,7 +150,7 @@ Card {
     Flow {
         Layout.fillWidth: true; spacing: 6
         Layout.rightMargin: hc.narrow ? 0 : radar.width + 20
-        Tag { visible: !!hc.s && !!hc.s.previous_on_network && hc.s.previous_on_network.warm; tone: "warn"; glyph: "\uE7BA"
+        Tag { visible: !!hc.s && !!hc.s.previous_on_network && hc.s.previous_on_network.warm; tone: "warn"; glyph: "warn"
               text: "Router cache may be warm"
               tip: hc.s && hc.s.previous_on_network && hc.s.previous_on_network.gap_minutes != null ? "This test started " + Math.round(hc.s.previous_on_network.gap_minutes) + " min after the previous test on this network. The router may still hold answers from it. Automatic DNS then looks faster than usual." : "" }
         Tag { visible: !!hc.s && !!hc.s.network && !!hc.s.network.provider && !!hc.s.network.provider.label; tone: "mute"
@@ -161,9 +161,9 @@ Card {
     }
     BtnRow {
         Layout.rightMargin: hc.narrow ? 0 : radar.width + 20
-        Btn { text: "Open report"; glyph: "\uE8A5"; tip: "Opens the report in your browser. It is one page with every result (report.html)."
+        Btn { text: "Open report"; glyph: "page"; tip: "Opens the report in your browser. It is one page with every result (report.html)."
               onClicked: backend.openFolder(hc.current.path + "/report.html") }
-        Btn { text: "Open test folder"; glyph: "\uE838"; tip: "Opens the folder with the results as CSV and text and every lookup sent"
+        Btn { text: "Open test folder"; glyph: "folder"; tip: "Opens the folder with the results as CSV and text and every lookup sent"
               onClicked: backend.openFolder(hc.current.path) }
     }
 }

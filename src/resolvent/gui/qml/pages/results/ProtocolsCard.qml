@@ -22,7 +22,7 @@ Card {
     // As many of the best addresses as fit beside the site names (one at least).
     readonly property var siteCols: ranked.slice(0, Math.max(1, Math.min(4, Math.floor((width - 40 - 150 * theme.text) / (56 * theme.text + 8)))))
     Layout.fillWidth: true
-    visible: bestPer.length > 0
+    visible: !hide && (bestPer.length > 0)
     Heading { eyebrow: "By protocol"; title: "Fastest server for each protocol"
               helpTitle: "Why compare protocols?"
               helpBody: "Devices support different protocols. Many routers support only unencrypted DNS. Phones support DNS over TLS (DoT) or DNS over HTTPS (DoH). Encrypted DNS takes longer because it has to open connections. It hides lookups from the internet provider." }
@@ -50,7 +50,7 @@ Card {
                             id: badgeRow
                             anchors.centerIn: parent
                             spacing: 4
-                            Glyph { visible: parent.parent.enc; code: "\uE72E"; size: 10; color: theme.c.cy; anchors.verticalCenter: parent.verticalCenter }
+                            Glyph { visible: parent.parent.enc; code: "lock"; size: 10; color: theme.c.cy; anchors.verticalCenter: parent.verticalCenter }
                             Text { text: pc.protoNames[modelData.p]; color: parent.parent.enc ? theme.c.cy : theme.c.tx2
                                    font.pixelSize: Math.round(11 * theme.text); font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
                         }

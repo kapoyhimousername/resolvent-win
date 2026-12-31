@@ -1,7 +1,6 @@
 """Colors and type for the window, taken from the approved mockup.
 
-The window follows the Windows light or dark setting (Settings > Personalization > Colors) unless you pick
-Light or Dark in Resolvent's settings. QML reads `theme.c.<name>` for colors, `theme.dark`, and `theme.mica`.
+The window follows the light or dark mode of the system unless you pick Light or Dark in Resolvent's settings. QML reads `theme.c.<name>` for colors, `theme.dark`, and `theme.mica`.
 CSS rgba() values from the mockup are written here as #AARRGGBB.
 """
 
@@ -94,6 +93,7 @@ SURFACE_DARK: dict[str, dict[str, Any]] = {
            "wash": _rgba(0, 0, 0, 0), "shadow": _rgba(0, 0, 0, .50), "y": 18, "blur": 40, "spread": -8, "radius": 12},
 }
 MODES = ("auto", "light", "dark")
+SANS, DISPLAY, MONO = "Resolvent Sans", "Resolvent Display", "Resolvent Code"
 
 
 _SENTENCE_END = re.compile(r"(?<=[a-z0-9)%\"][.?!]) (?=[A-Z0-9%])")
@@ -148,7 +148,7 @@ class Theme(QObject):
         return self._surface
 
     def reload_text(self) -> None:
-        """Read the Windows text size again (it was changed in Settings while the window was open)."""
+        """Read the text size of the system again (it was changed in Settings while the window was open)."""
         new = text_scale()
         if new != self._text:
             self._text = new
@@ -206,14 +206,18 @@ class Theme(QObject):
     mode = Property(str, _get_mode, notify=changed)
     mica = Property(bool, _get_mica, notify=changed)
     micaOverlay = Property(float, _get_mica_overlay, notify=changed)  # noqa: N815  (QML naming)
-    text = Property(float, _get_text, notify=changed)   # Windows "Text size" (Accessibility), 1.0 to 2.25
+    text = Property(float, _get_text, notify=changed)   # text size of the system, 1.0 to 2.25
     surface = Property(QObject, _get_surface, constant=True)            # glass by elevation
+    # The app's own fonts (gui/fonts, made by tools/make_fonts.py). They are loaded in app.py.
+    sans = Property(str, lambda s: SANS, constant=True)
+    display = Property(str, lambda s: DISPLAY, constant=True)           # headlines and large numbers
+    mono = Property(str, lambda s: MONO, constant=True)                 # addresses and domain names
 
 
 
 def text_scale() -> float:
-    """The "Text size" slider in Settings > Accessibility (100% to 225%), which Windows apps apply to text on
-    top of the display scaling. RESOLVENT_TEXT_SCALE overrides it (used by the layout checks)."""
+    """The text size of the system (Windows: Settings > Accessibility > Text size, GNOME: Large text), from 1.0
+    to 2.25, on top of the display scaling. RESOLVENT_TEXT_SCALE overrides it (used by the layout checks)."""
 
     env = os.environ.get("RESOLVENT_TEXT_SCALE", "")
     if env:
@@ -221,11 +225,6 @@ def text_scale() -> float:
             return min(2.25, max(1.0, float(env)))
         except ValueError:
             pass
-    try:
-        import winreg
+    from resolvent.gui import desktop
 
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Accessibility") as k:
-            value, _ = winreg.QueryValueEx(k, "TextScaleFactor")
-        return min(2.25, max(1.0, int(value) / 100))
-    except (ImportError, OSError, ValueError, TypeError):
-        return 1.0
+    return desktop.text_scale()

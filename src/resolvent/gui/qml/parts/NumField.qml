@@ -93,7 +93,7 @@ ColumnLayout {
            Layout.fillWidth: true; wrapMode: Text.Wrap; lineHeight: 1.3 }
     // what raising and lowering it does, as two short lines with arrows
     Repeater {
-        model: nf.guide ? [{g: "\uE70E", t: "Higher: " + nf.guide.higher}, {g: "\uE70D", t: "Lower: " + nf.guide.lower}] : []
+        model: nf.guide ? [{g: "up", t: "Higher: " + nf.guide.higher}, {g: "down", t: "Lower: " + nf.guide.lower}] : []
         delegate: RowLayout {
             required property var modelData
             Layout.fillWidth: true

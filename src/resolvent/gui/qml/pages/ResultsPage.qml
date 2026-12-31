@@ -20,6 +20,8 @@ Item {
     Timer { id: steps; interval: 40; repeat: true; onTriggered: { pg.stage++; if (pg.stage >= 4) stop() } }
     property string error: ""
     property string view: "tests"        // tests, compare, decide
+    property string part: "overview"     // overview, charts, table: the views of one test
+    onPartChanged: detail.contentY = 0
     property string importNote: ""
     readonly property bool narrow: width < 860
 
@@ -55,16 +57,18 @@ Item {
                                 FocusRing { control: parent.parent; round: 6 } }
         contentItem: ColumnLayout {
             spacing: 2
+            Item { Layout.fillHeight: true }
             Clip { text: pg.runName(parent.parent.modelData)
                    color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold; Layout.fillWidth: true; leftPadding: 8 }
             Clip { text: pg.runWhen(parent.parent.modelData)
-                   color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text); Layout.fillWidth: true; leftPadding: 8 }
+                   color: theme.c.tx3; font.pixelSize: Math.round(12 * theme.text); Layout.fillWidth: true; leftPadding: 8 }
+            Item { Layout.fillHeight: true }
         }
     }
     // Import sits with the list of tests (it adds tests to it), not in the toolbar, so a short window
     // keeps its height for the results.
     component ImportBtn: Btn {
-        text: "Import 1.2.0 results"; glyph: "\uE8B5"
+        text: "Import 1.2.0 results"; glyph: "load"
         tip: "Copies tests from Resolvent 1.2.0 for Linux and analyzes them with the current rules. The original files stay as they are. Imported tests do not count toward a recommendation."
         onClicked: importDialog.open()
     }
@@ -162,11 +166,12 @@ Item {
         Card {
             visible: !pg.narrow
             fill: true
-            Layout.preferredWidth: 300
+            Layout.fillWidth: false
+            Layout.preferredWidth: Math.round(270 * Math.min(1.3, theme.text))
             Layout.fillHeight: true
             Heading { eyebrow: "Results"; title: "Tests (" + pg.runs.length + ")"
                       helpTitle: "Where are tests saved?"
-                      helpBody: "Each test has its own folder in Documents\\Resolvent\\runs. Tests imported from Resolvent 1.2.0 are marked. They do not count toward a recommendation." }
+                      helpBody: "Each test has its own folder in " + backend.shortPaths.reports + ". Tests imported from Resolvent 1.2.0 are marked. They do not count toward a recommendation." }
             ListView {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -179,13 +184,39 @@ Item {
             BtnRow { ImportBtn {} }
         }
 
-        ScrollView {
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 12
+            // The header stays in place: which test this is, and the views of its results.
+            GridLayout {
+                id: resultHead
+                visible: !!pg.summary
+                Layout.fillWidth: true
+                columns: width >= part.implicitWidth + 200 * theme.text ? 2 : 1
+                columnSpacing: 16; rowSpacing: 6
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    Clip { text: pg.current ? pg.runName(pg.current) : ""; color: theme.c.tx; font.family: theme.display; font.pixelSize: Math.round(18 * theme.text); font.weight: Font.Bold; Layout.fillWidth: true }
+                    Clip { text: pg.current ? pg.runWhen(pg.current) : ""; color: theme.c.tx3; font.pixelSize: Math.round(12 * theme.text); Layout.fillWidth: true }
+                }
+                Seg {
+                    id: part
+                    current: pg.part
+                    items: [{id: "overview", name: "Overview", tip: "The recommendation and the ranking"},
+                            {id: "charts", name: "Charts", tip: "Speed over time, steadiness, protocols and domains"},
+                            {id: "table", name: "All numbers", tip: "Every server with every number, and notes about the test"}]
+                    onPicked: function (id) { pg.part = id }
+                }
+            }
+        Swap { target: detailBody; index: ["overview", "charts", "table"].indexOf(pg.part); vertical: false }
+        Page {
             id: detail
             Layout.fillWidth: true
             Layout.fillHeight: true
-            contentWidth: availableWidth
-            clip: true
             ColumnLayout {
+                id: detailBody
                 width: detail.availableWidth
                 spacing: 16
                 Card {    // narrow windows: which test is shown, and a button to pick another
@@ -193,9 +224,9 @@ Item {
                     Layout.fillWidth: true
                     Heading { eyebrow: "Results"; title: "Tests (" + pg.runs.length + ")"
                               helpTitle: "Where are tests saved?"
-                      helpBody: "Each test has its own folder in Documents\\Resolvent\\runs. Tests imported from Resolvent 1.2.0 are marked. They do not count toward a recommendation." }
+                      helpBody: "Each test has its own folder in " + backend.shortPaths.reports + ". Tests imported from Resolvent 1.2.0 are marked. They do not count toward a recommendation." }
                     Para { visible: !!pg.current; text: pg.current ? pg.runName(pg.current) + ", " + pg.runWhen(pg.current) : "" }
-                    BtnRow { Btn { text: "Choose another test"; glyph: "\uEA37"; onClicked: picker.open() }
+                    BtnRow { Btn { text: "Choose another test"; glyph: "list"; onClicked: picker.open() }
                              ImportBtn {} }
                 }
                 Card {
@@ -205,15 +236,15 @@ Item { visible: pg.runs.length === 0 && pg.error === ""; Layout.fillWidth: true;
                    DecoField { anchors.fill: parent; fade: Math.max(width * 0.35, 80); clipRadius: 8 } }
                     Para { text: pg.error !== "" ? pg.error : pg.runs.length ? "Loading results…" : "No tests yet. Results appear here when a test finishes." }
                     BtnRow { visible: pg.runs.length === 0 && pg.error === ""
-                             Btn { text: "Go to Test page"; accent: true; glyph: "\uEC4A"; onClicked: pg.app.page = "test" }
+                             Btn { text: "Go to Test page"; accent: true; glyph: "speed"; onClicked: pg.app.page = "test" }
                              ImportBtn { visible: pg.narrow } }
                 }
                 HeroCard {
-                    visible: !!pg.summary
+                    visible: !!pg.summary && pg.part === "overview"
                     s: pg.summary; ranked: pg.ranked; base: pg.base; baseUnranked: pg.baseUnranked; dec: pg.netDecision; current: pg.current
                 }
                 Card {
-                    visible: !!pg.summary && pg.summary.headline.length > 0
+                    visible: !!pg.summary && pg.part === "overview" && pg.summary.headline.length > 0
                     Layout.fillWidth: true
                     revealKey: pg.revealKey; order: 1
                     Heading { eyebrow: "Summary"; title: "Main results"
@@ -222,28 +253,30 @@ Item { visible: pg.runs.length === 0 && pg.error === ""; Layout.fillWidth: true;
                     Repeater { model: pg.summary ? pg.summary.headline : []
                                delegate: Para { required property var modelData; text: modelData } }
                 }
-                DevicesCard { s: pg.summary; revealKey: pg.revealKey; order: 2 }
+                DevicesCard { hide: pg.part !== "overview"; s: pg.summary; revealKey: pg.revealKey; order: 2 }
                 RankingCard {
                     revealKey: pg.revealKey; order: 3
-                    visible: pg.ranked.length > 0
+                    visible: pg.part === "overview" && pg.ranked.length > 0
                     units: pg.summary ? pg.summary.units : []
                     selected: pg.pickedUid
                     onPick: function (uid) { pg.pickedUid = pg.pickedUid === uid ? "" : uid }
                 }
                 DetailCard {
+                    hide: pg.part !== "overview"
                     u: pg.summary && pg.pickedUid ? pg.summary.units.filter(function (x) { return x.uid === pg.pickedUid })[0] || null : null
                     answers: pg.summary ? (pg.summary.answers || []) : []
                     https: pg.summary ? (pg.summary.https || []) : []
                 }
-                TimelineCard { s: pg.stage > 0 ? pg.summary : null; ranked: pg.stage > 0 ? pg.ranked : []; revealKey: pg.stage > 1 ? pg.revealKey : undefined; order: 1 }
-                ConsistencyCard { ranked: pg.stage > 0 ? pg.ranked : []; revealKey: pg.stage > 1 ? pg.revealKey : undefined; order: 2 }
-                ProtocolsCard { s: pg.stage > 1 ? pg.summary : null; ranked: pg.stage > 1 ? pg.ranked : []; revealKey: pg.stage > 2 ? pg.revealKey : undefined; order: 1 }
-                HeatmapCard { s: pg.stage > 2 ? pg.summary : null; ranked: pg.stage > 2 ? pg.ranked : [] }
-                TableCard { visible: !!pg.summary; units: pg.summary ? pg.summary.units : [] }
-                NotesCard { s: pg.stage > 3 ? pg.summary : null; part: "unranked" }
-                NotesCard { s: pg.stage > 3 ? pg.summary : null; part: "notes" }
+                TimelineCard { hide: pg.part !== "charts"; s: pg.stage > 0 ? pg.summary : null; ranked: pg.stage > 0 ? pg.ranked : []; revealKey: pg.stage > 1 ? pg.revealKey : undefined; order: 1 }
+                ConsistencyCard { hide: pg.part !== "charts"; ranked: pg.stage > 0 ? pg.ranked : []; revealKey: pg.stage > 1 ? pg.revealKey : undefined; order: 2 }
+                ProtocolsCard { hide: pg.part !== "charts"; s: pg.stage > 1 ? pg.summary : null; ranked: pg.stage > 1 ? pg.ranked : []; revealKey: pg.stage > 2 ? pg.revealKey : undefined; order: 1 }
+                HeatmapCard { hide: pg.part !== "charts"; s: pg.stage > 2 ? pg.summary : null; ranked: pg.stage > 2 ? pg.ranked : [] }
+                TableCard { visible: !!pg.summary && pg.part === "table"; units: pg.summary ? pg.summary.units : [] }
+                NotesCard { hide: pg.part !== "table"; s: pg.stage > 3 ? pg.summary : null; part: "unranked" }
+                NotesCard { hide: pg.part !== "table"; s: pg.stage > 3 ? pg.summary : null; part: "notes" }
                 Item { Layout.preferredHeight: 8 }
             }
+        }
         }
     }
     CompareView { app: pg.app; runs: pg.runs }

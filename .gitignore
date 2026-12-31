@@ -12,6 +12,7 @@ __pycache__/
 
 # Generated at build time
 /src/resolvent/gui/resources_rc.py
+/src/resolvent/build_info.py
 /assets/resources.qrc
 /build/
 /dist/

@@ -4,7 +4,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../parts"
 
-ScrollView {
+Page {
     id: cv
     objectName: "compareView"
     property var app: null
@@ -12,8 +12,6 @@ ScrollView {
     property var picked: []
     property var result: null
     property string error: ""
-    contentWidth: availableWidth
-    clip: true
 
     function label(r) {
         var when = r.started ? new Date(r.started * 1000).toLocaleString(Qt.locale(), "d MMM, HH:mm") : r.run_id
@@ -21,7 +19,7 @@ ScrollView {
     }
     // why a test does not count toward a recommendation (decide.not_counted_why)
     function whyText(r) {
-        return ({imported: "imported from 1.2.0", stopped: "stopped test", custom: "Custom test", method: "measured before 2.1.0"})[r.why]
+        return ({imported: "imported from 1.2.0", stopped: "stopped test", custom: "Custom test", method: "measured before 3.0.0"})[r.why]
                || (r.profile_title || r.profile) + " test"
     }
     // Used by the layout check: pick the first n tests.

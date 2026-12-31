@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__, analyze, paths, report
-from .config import Config
+from .config import Config, for_run
 from .plan import METHOD
 from .stats import count
 
@@ -56,6 +56,10 @@ def load_summary(run: Path, cfg: Config | None = None) -> dict[str, Any]:
 def _load_summary(run: Path, cfg: Config | None) -> dict[str, Any]:
     s = run / "summary.json"
     stale, rejudge = True, False
+    try:
+        cfg = for_run(json.loads((run / "run.json").read_text(encoding="utf-8")), cfg)
+    except (OSError, ValueError, TypeError):
+        pass
     scoring = analyze.scoring_of(cfg.analysis) if cfg else None
     if s.exists():
         try:
@@ -306,7 +310,7 @@ def _device_decisions(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 NO_COUNTED_NOTE = ("No tests on this network count toward a recommendation yet. A recommendation needs 4 Standard or "
                    "Thorough tests: 2 at peak hours and 2 off-peak, on at least 2 different days. Tests from before "
-                   "version 2.1.0 do not count, because they were measured differently.")
+                   "version 3.0.0 do not count, because they were measured differently.")
 
 
 def evidence(dec: dict[str, Any] | None, uid: str) -> dict[str, Any]:

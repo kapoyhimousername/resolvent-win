@@ -141,3 +141,19 @@ async def test_intercepted_certificate_fails_verification(fake_resolver, interce
     trusting_interceptor = replace(ep, ca_path=interceptor_certs.ca_path)
     response = await ask(protocol, trusting_interceptor, q("a." + OK_ZONE), timeout=3.0)
     assert first_address(response) == ANSWER_V4
+
+
+async def test_the_doh_server_takes_another_port_when_the_udp_side_is_in_use(fake_resolver, monkeypatch):
+    """DoH and DoH3 share a port number. Another program can hold it for UDP only."""
+    import socket
+
+    from tests.fakenet import servers
+
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as taken:
+        taken.bind((HOST, 0))
+        ports, real = [taken.getsockname()[1]], servers.free_port
+        monkeypatch.setattr(servers, "free_port", lambda kind: ports.pop() if kind == socket.SOCK_STREAM and ports else real(kind))
+        t0 = time.monotonic()
+        ep = await fake_resolver()
+        assert not ports and ep.doh != taken.getsockname()[1]
+        assert time.monotonic() - t0 < 10

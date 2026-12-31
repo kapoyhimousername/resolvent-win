@@ -1,8 +1,8 @@
 name: Build and test
 
-# Every push to dev or main runs the tests on Linux and the full Windows mock build:
-# tests, PyInstaller build, exe checks, installer, silent install, self-test (with one real query per
-# protocol), a real Quick test from the installed app, silent uninstall.
+# Every push to dev or main builds the three packages, installs each in a clean system, runs real tests with it and
+# removes it: the Windows installer (over the released 2.1.0), the Fedora package on Fedora 44 and 45 (X11 and Wayland),
+# and the Linux archive on Ubuntu 22.04.
 on:
   push:
     branches: [dev, main]
@@ -91,7 +91,18 @@ jobs:
       - name: Build the installer
         run: '& $env:ISCC installer\resolvent.iss'
 
-      - name: Install silently for the current user
+      - name: Install the released version 2.1.0 first, as on the owner's PCs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v2.1.0 --repo $env:GITHUB_REPOSITORY --pattern "*-setup.exe" --dir old
+          $old = Get-ChildItem old\*.exe | Select-Object -First 1
+          $p = Start-Process -FilePath $old.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER','/TASKS=""' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Setup of 2.1.0 exited with code $($p.ExitCode)" }
+          Write-Host "Installed: $((Get-Item "$env:LOCALAPPDATA\Programs\Resolvent\Resolvent.exe").VersionInfo.ProductVersion)"
+          Set-Content "$env:LOCALAPPDATA\Programs\Resolvent\_internal\left-over.txt" 'from 2.1.0'
+
+      - name: Install silently for the current user, over 2.1.0
         run: |
           $setup = Get-ChildItem installer\output\Resolvent-*-setup.exe | Select-Object -First 1
           $p = Start-Process -FilePath $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER',"/LOG=$PWD\install.log" -Wait -PassThru
@@ -104,7 +115,8 @@ jobs:
           $entry = Get-ItemProperty $key
           if ($entry.DisplayName -ne 'Resolvent') { throw "Installed apps name is '$($entry.DisplayName)'" }
           if ($entry.Publisher -ne 'Vince Retutal') { throw "Installed apps publisher is '$($entry.Publisher)'" }
-          if ($entry.DisplayVersion -ne '2.1.0') { throw "Installed apps version is '$($entry.DisplayVersion)'" }
+          if ($entry.DisplayVersion -ne '3.0.0') { throw "Installed apps version is '$($entry.DisplayVersion)'" }
+          if (Test-Path "$env:LOCALAPPDATA\Programs\Resolvent\_internal\left-over.txt") { throw "Files of 2.1.0 are still in the program folder" }
           $size = (Get-ChildItem "$env:LOCALAPPDATA\Programs\Resolvent" -Recurse -File | Measure-Object -Property Length -Sum).Sum
           $setupSize = (Get-Item $setup.FullName).Length
           Write-Host ("Installed size: {0:N1} MB. Installer size: {1:N1} MB." -f ($size / 1MB), ($setupSize / 1MB))
@@ -121,6 +133,13 @@ jobs:
           $report = Get-Content $out | ConvertFrom-Json
           $skipped = $report.checks | Where-Object { $_.status -eq 'skip' }
           if ($skipped) { throw "On the installed Windows app no check may be skipped: $($skipped.name -join ', ')" }
+
+      - name: The app folder names its build, read as in docs/releasing.md
+        run: |
+          $app = "$PWD\dist\Resolvent"
+          Start-Process "$app\Resolvent.exe" -ArgumentList '--version','--out',"`"$app.txt`"" -Wait
+          Get-Content "$app.txt"
+          if ((Get-Content "$app.txt") -notlike "Resolvent * (build $($env:GITHUB_SHA.Substring(0, 7)) of *)") { throw "This is not the build of $env:GITHUB_SHA" }
 
       - name: Run a real Quick test from the installed app (all six protocols)
         timeout-minutes: 15
@@ -159,6 +178,17 @@ jobs:
           if (-not (Test-Path $out)) { throw "The UI test wrote no report (exit code $($p.ExitCode))" }
           Get-Content $out
           if ($p.ExitCode -ne 0) { throw "The UI test failed with exit code $($p.ExitCode)" }
+
+      - name: Calculate the results of these tests a second time, with code that shares nothing with the app
+        run: python tests/recount.py (Get-ChildItem rvhome\reports\runs -Directory).FullName
+
+      - name: Use the installed app from outside, with the mouse of Windows (About, seven presses, PIN dialog)
+        timeout-minutes: 6
+        run: |
+          python -m pip install -q uiautomation pillow
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          $env:RESOLVENT_HOME = "$PWD\clickhome"
+          python tools/click_check.py "$env:LOCALAPPDATA\Programs\Resolvent\Resolvent.exe" "$PWD\desktop-shots"
 
       - name: Desktop screenshots of the installed app (Mica, transparency, maximize)
         timeout-minutes: 12
@@ -273,4 +303,154 @@ jobs:
             rvhome/reports/runs/
             rvhome/settings/engine*.log
           if-no-files-found: warn
+          retention-days: 14
+
+  fedora-package:
+    name: Fedora package
+    runs-on: ubuntu-24.04
+    container: fedora:44
+    timeout-minutes: 30
+    steps:
+      - run: dnf -y install git rpm-build python3-devel python3-pip desktop-file-utils python3-pyside6 pyside6-tools
+      - uses: actions/checkout@v4
+      - run: git config --global --add safe.directory "$PWD"
+      - run: packaging/fedora/build.sh
+      - name: The package is not tied to the Python of one release
+        run: |
+          rpm -qp --requires dist/*.rpm
+          if rpm -qp --requires dist/*.rpm | grep "python(abi)"; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: resolvent-fedora
+          path: dist/*.rpm
+          if-no-files-found: error
+          retention-days: 14
+
+  fedora-try:
+    name: Fedora ${{ matrix.release }}
+    needs: fedora-package
+    runs-on: ubuntu-24.04
+    container:
+      image: fedora:${{ matrix.release }}
+      options: --sysctl net.ipv4.ping_group_range="0 2147483647"
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        release: [44, 45]
+    env:
+      RESOLVENT_HOME: /tmp/rv
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: resolvent-fedora
+          path: dist
+      - run: dnf -y install xorg-x11-server-Xvfb xprop mesa-dri-drivers xcb-util-cursor weston dbus-daemon gtk-update-icon-cache xdotool git
+      - uses: actions/checkout@v4
+        with:
+          path: source
+      - name: Install the package the way the manual says
+        run: dnf -y install ./dist/resolvent-*.rpm
+      - name: Self-test
+        run: |
+          cd /tmp
+          resolvent --version | tee v.txt
+          rpm -q --qf '%{VERSION}\n' resolvent | xargs -I{} grep -F "Resolvent {}" v.txt
+          QT_QPA_PLATFORM=offscreen resolvent --self-test --out self.json || { cat self.json; exit 1; }
+          python3 -c "import json; [print(c['status'], c['name'], c.get('detail', '')) for c in json.load(open('self.json'))['checks']]"
+      - name: A second build of the same version replaces the first with dnf reinstall
+        run: |
+          sed -i 's/COMMIT = .*/COMMIT = "0000000"/' /usr/share/resolvent/resolvent/build_info.py
+          dnf -y install ./dist/resolvent-*.rpm | tail -n 3; echo "after install: $(resolvent --version)"
+          dnf -y reinstall ./dist/resolvent-*.rpm | tail -n 3; echo "after reinstall: $(resolvent --version)"
+          resolvent --version | grep -F "(build ${GITHUB_SHA:0:7} "
+      - name: A real Quick test over all six protocols
+        run: |
+          cd /tmp
+          resolvent --test --profile quick --resolvers cloudflare,google,quad9,adguard-unfiltered --protocols udp,tcp,dot,doh,doh3,doq --family ipv4 --out quick.json --log quick.log || { cat quick.log quick.json; exit 1; }
+          tail -n 4 quick.log
+          python3 - <<'PY'
+          import json, pathlib
+          r = json.load(open('/tmp/quick.json'))
+          s = json.loads((pathlib.Path(r['run_dir']) / 'summary.json').read_text())
+          ok = {u['protocol'] for u in s['units'] if u['eligible']}
+          print('protocols with a ranked result:', sorted(ok))
+          assert {'udp', 'tcp', 'dot', 'doh'} <= ok
+          PY
+      - name: A test through the window on X11 with the mouse of the X server, and the icon of the dock
+        run: |
+          cd /tmp
+          Xvfb :9 -screen 0 2560x1600x24 & sleep 2
+          export DISPLAY=:9
+          (resolvent > window.log 2>&1 & echo $! > pid; sleep 15
+           id=$(xprop -root _NET_CLIENT_LIST 2>/dev/null | grep -o '0x[0-9a-f]*' | tail -1)
+           for w in $id $(xwininfo -root -tree 2>/dev/null | grep -o '0x[0-9a-f]*'); do xprop -id "$w" WM_CLASS 2>/dev/null; done | sort -u | tee class.txt
+           kill "$(cat pid)") || true
+          RESOLVENT_MOUSE=xdotool dbus-run-session -- timeout 900 resolvent --ui-test --out ui.json || { cat ui.json; exit 1; }
+          python3 -c "import json; [print(s['step'], s['detail']) for s in json.load(open('/tmp/ui.json'))['steps']]"
+      - name: The same on Wayland. The window names the .desktop file, and that file has its icon
+        run: |
+          cd /tmp
+          export XDG_RUNTIME_DIR=/tmp/run; mkdir -p -m 700 $XDG_RUNTIME_DIR
+          (weston --backend=headless --renderer=gl --width=3840 --height=2160 --socket=rv --idle-time=0 > weston.log 2>&1 || weston --backend=headless --width=3840 --height=2160 --socket=rv --idle-time=0 > weston.log 2>&1) &
+          sleep 4
+          export WAYLAND_DISPLAY=rv QT_QPA_PLATFORM=wayland
+          WAYLAND_DEBUG=client dbus-run-session -- timeout 900 resolvent --ui-test --out wl.json 2> wayland.log || { cat wl.json weston.log; tail -n 40 wayland.log; exit 1; }
+          python3 -c "import json; print(len(json.load(open('/tmp/wl.json'))['steps']), 'steps passed on Wayland')"
+          id=$(grep -o 'set_app_id("[^"]*")' wayland.log | sort -u | sed 's/.*"\(.*\)".*/\1/'); echo "app id: $id"
+          test "$id" = io.github.kapoyhimousername.Resolvent
+          icon=$(sed -n 's/^Icon=//p' "/usr/share/applications/$id.desktop"); echo "icon: $icon"
+          test "$icon" != network-workgroup && ls /usr/share/icons/hicolor/*/apps/"$icon".png
+      - name: Calculate the results of these tests a second time, with code that shares nothing with the app
+        run: python3 source/tests/recount.py /tmp/rv/reports/runs/*/
+      - name: Layout at 125 and 150 percent on Wayland
+        run: |
+          cd /tmp
+          export XDG_RUNTIME_DIR=/tmp/run WAYLAND_DISPLAY=rv QT_QPA_PLATFORM=wayland RESOLVENT_SAMPLE_RUNS=1 RESOLVENT_HOME=/tmp/rvlayout
+          (weston --backend=headless --width=3840 --height=2160 --socket=rv --idle-time=0 > weston2.log 2>&1) & sleep 4
+          for s in 1.25 1.5; do
+            QT_SCALE_FACTOR=$s timeout 1500 resolvent --layout-check --out layout-$s.json || { cat layout-$s.json; exit 1; }
+            python3 -c "import json; r = json.load(open('/tmp/layout-$s.json')); print($s, len(r['problems']), 'problems')"
+          done
+      - name: Removal leaves nothing
+        run: |
+          dnf -y remove resolvent
+          if [ -e /usr/share/resolvent ] || [ -e /usr/bin/resolvent ]; then find /usr/share/resolvent | head -n 20; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fedora-${{ matrix.release }}-reports
+          path: |
+            /tmp/*.json
+            /tmp/*.log
+          if-no-files-found: warn
+
+  linux-archive:
+    name: Linux without a package
+    runs-on: ubuntu-22.04    # an old system library, so that the app also starts on older distributions
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: sudo apt-get update -q && sudo apt-get install -yq xvfb dbus-x11 libegl1 libopengl0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 libxcb-randr0 libxcb-render-util0 desktop-file-utils xdotool > /dev/null
+      - run: python -m pip install -q -e ".[build]"
+      - run: packaging/linux/build.sh
+      - name: Unpack, add to the menu, test, and remove
+        run: |
+          mkdir /tmp/place && tar -C /tmp/place -xzf dist/*.tar.gz && cd /tmp/place/Resolvent && ./install.sh
+          desktop-file-validate ~/.local/share/applications/io.github.kapoyhimousername.Resolvent.desktop
+          ls ~/.local/share/icons/hicolor/*/apps/io.github.kapoyhimousername.Resolvent.png
+          export RESOLVENT_HOME=/tmp/rv
+          QT_QPA_PLATFORM=offscreen ~/.local/bin/resolvent --self-test --out /tmp/self.json || { cat /tmp/self.json; exit 1; }
+          xvfb-run -a -s "-screen 0 2560x1600x24" env RESOLVENT_MOUSE=xdotool dbus-run-session -- timeout 900 ~/.local/bin/resolvent --ui-test --out /tmp/ui.json || { cat /tmp/ui.json; exit 1; }
+          python "$GITHUB_WORKSPACE/tests/recount.py" /tmp/rv/reports/runs/*/
+          ./install.sh --remove
+          test ! -e ~/.local/share/applications/io.github.kapoyhimousername.Resolvent.desktop && test ! -e ~/.local/bin/resolvent
+      - uses: actions/upload-artifact@v4
+        with:
+          name: resolvent-linux
+          path: dist/*.tar.gz
+          if-no-files-found: error
           retention-days: 14

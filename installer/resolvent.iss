@@ -6,7 +6,7 @@
 ; The AppId and the taskbar ID below must never change between versions.
 
 #define AppName "Resolvent"
-#define AppVersion "2.1.0"
+#define AppVersion "3.0.0"
 #define AppPublisher "Vince Retutal"
 #define AppExeName "Resolvent.exe"
 #define AppId "{{a6ce12dd-0642-445b-adda-65ae1f1db031}"
@@ -24,7 +24,7 @@ AppPublisher={#AppPublisher}
 AppPublisherURL=https://github.com/kapoyhimousername/resolvent-win
 AppSupportURL=https://github.com/kapoyhimousername/resolvent-win
 AppCopyright=© 2026 Vince Retutal
-VersionInfoVersion=2.1.0.0
+VersionInfoVersion=3.0.0.0
 VersionInfoCompany={#AppPublisher}
 VersionInfoDescription=Resolvent Setup
 VersionInfoProductName={#AppName}
@@ -68,6 +68,10 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 #ifdef PublisherCert
 Name: "trustcert"; Description: "Trust the publisher certificate on this PC (recommended). Windows then knows Resolvent comes from Vince Retutal and has not been changed. For an install only for you, Windows asks you to confirm."
 #endif
+
+; Libraries of an older version would stay beside the new ones. Settings and tests lie elsewhere.
+[InstallDelete]
+Type: filesandordirs; Name: "{app}\_internal"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

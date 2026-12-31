@@ -11,7 +11,9 @@ and {"event": "network", "data": {...}}.
 
 Commands: ping, config, resolver_list, resolver_save, resolver_remove, resolver_hide, names_get, names_save,
 detect, network_update, safety, estimate, start, stop, runs, summary, compare, decide, import,
-watch, probe, shutdown.
+watch, probe, shutdown, and router_* for the hidden section (router/section.py).
+
+A command with "scope": "router" works on the settings of that section instead of the normal ones.
 """
 
 from __future__ import annotations
@@ -40,6 +42,7 @@ from resolvent import (
     winnet,
 )
 from resolvent.engine.link import Conn, connect_from_engine, send
+from resolvent.router.section import Section
 
 SETTLE_S = 1.5
 
@@ -50,7 +53,8 @@ class Engine:
         self.loop = asyncio.new_event_loop()
         self.lock = threading.Lock()
         self.done = asyncio.Event()
-        self.cfg: rconfig.Config | None = None
+        self.cfgs: dict[str, rconfig.Config] = {}        # by scope (config.SCOPE)
+        self.router = Section(self)
         self.session: session.Session | None = None
         self.run_task: asyncio.Task | None = None
         self.watch_task: asyncio.Task | None = None
@@ -96,12 +100,13 @@ class Engine:
         self.send(out)
 
     def config(self) -> rconfig.Config:
-        if self.cfg is None:
-            self.cfg = rconfig.load()
-        return self.cfg
+        scope = rconfig.SCOPE.get()
+        if scope not in self.cfgs:
+            self.cfgs[scope] = rconfig.load()
+        return self.cfgs[scope]
 
     async def blocking(self, fn: Any, *args: Any) -> Any:
-        return await self.loop.run_in_executor(None, fn, *args)
+        return await asyncio.to_thread(fn, *args)       # keeps the scope of the command
 
     # ------------------------------------------------------------ commands
     async def handle(self, msg: dict[str, Any]) -> None:
@@ -114,6 +119,9 @@ class Engine:
             self.reply(msg, False, detail=f"unknown command {cmd!r}")
             return
         try:
+            if msg.get("scope") == "router":
+                self.router.require()
+                rconfig.SCOPE.set("router")             # each command runs in a task of its own, so this ends with it
             data = await handler(msg)
             self.reply(msg, True, data)
         except Exception as e:  # noqa: BLE001  (every failure goes back to the window as a reply)
@@ -130,7 +138,7 @@ class Engine:
 
     async def cmd_config(self, msg: dict[str, Any]) -> Any:
         if msg.get("reload"):
-            self.cfg = None
+            self.cfgs.clear()
         cfg = self.config()
         return catalog(cfg)
 
@@ -143,7 +151,7 @@ class Engine:
 
     def _save_user(self, user: dict[str, dict]) -> dict[str, Any]:
         rconfig.save_user(user)          # checks the whole configuration first, then writes
-        self.cfg = None
+        self.cfgs.pop(rconfig.SCOPE.get(), None)
         return catalog(self.config())
 
     async def cmd_resolver_list(self, msg: dict[str, Any]) -> Any:
@@ -160,7 +168,7 @@ class Engine:
             out.append({"id": rid, "name": r.get("name", rid), "operator": r.get("operator", rid),
                         "kind": r.get("kind", "public"), "filtering": r.get("filtering", "none"),
                         "source": "changed" if rid in built_in and rid in mine else "yours" if rid in mine else "built in",
-                        "hidden": rid in hidden, "protocols": [e.get("protocol") for e in r.get("endpoint", [])],
+                        "hidden": rid in hidden, "default": bool(r.get("default")), "protocols": [e.get("protocol") for e in r.get("endpoint", [])],
                         "resolver": r})
         return out
 
@@ -455,9 +463,7 @@ class Engine:
         return await self._save_then_settings(user)
 
     def _remove_user_file(self, fname: str) -> None:
-        from resolvent import paths
-
-        target = paths.settings_dir() / fname
+        target = rconfig.user_dir_of() / fname
         if target.exists():
             target.unlink()
 
@@ -470,11 +476,11 @@ class Engine:
         net = await networks.identify(self.snapshot, self.config().settings.get("peak_hours"))
         self.network = net
         w = await self.blocking(wifi.info)
-        return {"snapshot": self.snapshot.to_dict(), "network": net.to_dict(), "wifi": w.to_dict()}
+        return {"snapshot": self.snapshot.to_dict(), "network": net.to_dict(), "wifi": w.to_dict(),
+                "router": self.router.brief()}
 
     async def cmd_network_update(self, msg: dict[str, Any]) -> Any:
-        """Rename the current network, set its type (home or mobile data), or its peak hours, and save it.
-        The locked Converge and Flint 2 network keeps its lock whatever its name."""
+        """Rename the current network, set its type (home or mobile data), or its peak hours, and save it."""
         net = self.network
         if net is None:
             raise RuntimeError("the network has not been read yet")
@@ -516,8 +522,10 @@ class Engine:
         if self.network is None:
             await self.cmd_detect({})
         assert self.network is not None
-        if self.network.locked:
-            raise PermissionError(self.network.lock_reason)
+        if rconfig.SCOPE.get() == "router":
+            self.session = await self.router.prepare(msg, cfg)
+            self.run_task = self.loop.create_task(self._run_session())
+            return self._started(self.session)
         choices = plan.Choices(**msg["choices"])
         profile = msg.get("profile") or cfg.settings["default_profile"]
         prepared = await session.prepare(cfg, profile, choices, self.network, self.snapshot,
@@ -526,8 +534,12 @@ class Engine:
             raise ValueError("Nothing can be tested. Every selected resolver and protocol was skipped. The Test page lists the reasons.")
         self.session = session.Session(cfg, prepared, emit=lambda ev: self.send({"event": "run", "data": ev}))
         self.run_task = self.loop.create_task(self._run_session())
-        return {"run_dir": str(self.session.outdir), "estimate": prepared.plan.estimate,
-                "skipped": prepared.meta["plan"]["skipped"], "checks": prepared.meta["checks"]}
+        return self._started(self.session)
+
+    @staticmethod
+    def _started(s: session.Session) -> dict[str, Any]:
+        return {"run_dir": str(s.outdir), "estimate": s.prepared.plan.estimate,
+                "skipped": s.prepared.meta["plan"]["skipped"], "checks": s.prepared.meta["checks"]}
 
     async def _run_session(self) -> None:
         assert self.session is not None
@@ -595,7 +607,7 @@ class Engine:
         return {"watching": self.watching}
 
     async def _watch(self, started: asyncio.Event) -> None:
-        """Waits for Windows change notices, then reads the network again after a short settling time
+        """Waits for change notices of the system, then reads the network again after a short settling time
         (DHCP and DNS settle a moment after the link changes). Nothing is polled."""
         changed = asyncio.Event()
         watcher = winnet.ChangeWatcher(lambda: self.loop.call_soon_threadsafe(changed.set))
@@ -610,19 +622,51 @@ class Engine:
                 snap = await self.blocking(winnet.snapshot)
                 if snap.key() == last:
                     continue
+                running = bool(self.run_task and not self.run_task.done())
+                stopped = False
+                if running and self.session:
+                    state = self.session.link_changed(snap)
+                    if state == "other":
+                        # Settings can arrive one after the other when a connection returns: look once more.
+                        await asyncio.sleep(SETTLE_S * 3)
+                        snap = await self.blocking(winnet.snapshot)
+                        state = self.session.link_changed(snap)
+                    if state == "other":
+                        self.session.stop("the network changed during the test")
+                        stopped = True
                 last = snap.key()
                 self.snapshot = snap
                 self.network = None       # identify again before the next test
-                running = bool(self.run_task and not self.run_task.done())
-                if running and self.session:
-                    self.session.stop("the network changed during the test")
-                self.send({"event": "network", "data": {"snapshot": snap.to_dict(), "test_stopped": running}})
+                self.send({"event": "network", "data": {"snapshot": snap.to_dict(), "test_stopped": stopped,
+                                                        "test_running": running and not stopped}})
         finally:
             await self.blocking(watcher.stop)
 
     async def cmd_probe(self, msg: dict[str, Any]) -> Any:
         """One query per protocol to well-known resolvers: a quick check that every transport works here."""
         return await probe_protocols(self.config())
+
+    # ------------------------------------------------------------ the hidden section
+    async def cmd_router_state(self, msg: dict[str, Any]) -> Any:
+        return self.router.state()
+
+    async def cmd_router_unlock(self, msg: dict[str, Any]) -> Any:
+        return await self.router.unlock(str(msg.get("pin", "")))
+
+    async def cmd_router_key(self, msg: dict[str, Any]) -> Any:
+        return await self.router.read_key(str(msg.get("host", "")))
+
+    async def cmd_router_setup(self, msg: dict[str, Any]) -> Any:
+        return await self.router.set_up(msg)
+
+    async def cmd_router_check(self, msg: dict[str, Any]) -> Any:
+        return await self.router.check()
+
+    async def cmd_router_modem(self, msg: dict[str, Any]) -> Any:
+        return self.router.set_modem(msg.get("window") or ["", ""])
+
+    async def cmd_router_forget(self, msg: dict[str, Any]) -> Any:
+        return await self.router.forget()
 
     # ------------------------------------------------------------ main
     def run(self) -> int:
@@ -641,6 +685,7 @@ class Engine:
                 t.cancel()
             if pending:
                 self.loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
+            self.loop.run_until_complete(self.router.close())
             self.loop.close()
         return 0
 

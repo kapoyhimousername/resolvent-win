@@ -1,0 +1,45 @@
+name: Check the built-in lists
+
+# Asks every resolver of the catalog and the candidates over all six protocols, and looks up every built-in domain, from a
+# runner of GitHub (IPv4 only). It runs when the lists or the tools change, or by hand. The tables are in the log and in
+# the artifact.
+on:
+  push:
+    branches: [dev]
+    paths:
+      - "src/resolvent/defaults/resolvers.toml"
+      - "src/resolvent/defaults/domains.toml"
+      - "tools/resolver_candidates.toml"
+      - "tools/verify_resolvers.py"
+      - "tools/verify_domains.py"
+      - "tools/check_network.py"
+      - "src/resolvent/netcheck.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ask:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -e .
+      - name: What the network checks see here
+        run: python tools/check_network.py
+      - name: Resolvers
+        run: python tools/verify_resolvers.py --out resolvers.json | tee resolvers.md
+      - name: Domains
+        run: python tools/verify_domains.py --out names.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lists
+          path: |
+            resolvers.json
+            resolvers.md
+            names.json

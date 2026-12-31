@@ -1,6 +1,10 @@
 """report.html: the results of one test as one page, with the content of the Results page of the window and the
 numbers behind it.
 
+It is built like the window: a sidebar with the sections, and the name of the test with its three views (overview,
+charts, all numbers), which stay in place. A phone gets a floating bar instead. Without a script, and on paper, the
+three views follow each other.
+
 The page is self-contained: its style, script, fonts and logo (resolvent/reportkit) are inside the file, so it
 opens offline and can be sent as it is. Everything is in the HTML itself, so it reads and prints without a
 script. The script adds motion, the light and dark switch, tooltips, chart readouts, the protocol filter and
@@ -179,7 +183,6 @@ def _evidence(dec: dict[str, Any] | None, best: dict[str, Any], s: dict[str, Any
 
 def _hero(s: dict[str, Any], ranked: list[dict[str, Any]], base: dict[str, Any] | None, autos: list[dict[str, Any]],
           dec: dict[str, Any] | None) -> str:
-    net = (s.get("network") or {}).get("name") or "Unknown network"
     prov = (s.get("network") or {}).get("provider") or {}
     prev = s.get("previous_on_network") or {}
     tod = s.get("time_of_day") or ""
@@ -192,10 +195,8 @@ def _hero(s: dict[str, Any], ranked: list[dict[str, Any]], base: dict[str, Any] 
                      "The router may still hold answers from it. Automatic DNS then looks faster than usual.")
     ended = (f'<p class=warn>The test ended early because {e(s["stop_reason"])}. The results cover what was measured until then, '
              "and the test does not count toward a recommendation.</p>") if s.get("stop_reason") else ""
-    eye = f'<p class=eye>{e(net)}</p>'
-    when = " · ".join(x for x in (_when(s.get("started")) or str(s.get("run_id", "")), _length(s)) if x)
     if not ranked:
-        return (f'<section class=hero id=result><div class=grid>{_tile(f"""<div class=th>{eye}<h1>No server could be ranked</h1><p class=small>{e(when)}</p></div>{ended}"""
+        return (f'<section class=hero id=result><div class=grid>{_tile(f"""<div class=th><p class=eye>Result</p><h2 class=h1>No server could be ranked</h2></div>{ended}"""
                 + _say(*s.get("headline", [])) + f"<div class=tags>{tags}</div>")}</div></section>')
     best = ranked[0]
     lo, hi = ranked[0]["score"], ranked[min(9, len(ranked) - 1)]["score"]
@@ -210,16 +211,17 @@ def _hero(s: dict[str, Any], ranked: list[dict[str, Any]], base: dict[str, Any] 
             said = ('<p class=said>Automatic DNS was tied with it.</p>'
                     + _say("A change of servers would make no noticeable difference."))
         else:
-            said = f'<p class="said g">{fmt_ms(d)} ms faster per lookup than Automatic DNS ({100 * d / base["score"]:.0f}%)</p>'
-        versus = f"<div class=vs>{rows}</div>{said}"
+            said = (f'<p class="said big"><span class=num data-n="{d:.1f}" data-dec=1>{fmt_ms(d)}</span> <span>ms faster per lookup than Automatic DNS '
+                    f'({100 * d / base["score"]:.0f}%)</span></p>')
+        versus = f"{said}<div class=vs>{rows}</div>"
     elif base:
         versus = "<p class=said>This is Automatic DNS, the server this network already gives its devices.</p>"
     elif autos:
         versus = _say("Automatic DNS was in this test but failed the reliability checks.", "It is listed under Not ranked, and the scores are not compared with it.")
     else:
         versus = _say("Automatic DNS was not in this test.", "Include it in the next test to compare these scores with the DNS this network uses now.")
-    answer = _tile(f'{radar_svg(blips)}<div class=in><div class=th>{eye}<h1>{e(best["label"])}</h1><p class=sub>The fastest server in this test. {e(when)}</p></div>'
-                   f'{ended}{versus}{_evidence(dec, best, s)}<div class=tags>{tags}</div></div>', "w8", "answer fillh")
+    answer = _tile(f'{radar_svg(blips)}<div class=in><div class=th><p class=eye>Fastest server</p><h2 class=h1>{e(best["label"])}</h2></div>'
+                   f'{ended}{versus}{_evidence(dec, best, s)}<div class=tags>{tags}</div></div>', "w8", "answer feature fillh")
     # ---- four numbers
     units = s.get("units", [])
     tied = sum(1 for u in ranked if u.get("tied_best"))
@@ -342,9 +344,6 @@ def _speed(s: dict[str, Any], ranked: list[dict[str, Any]], base: dict[str, Any]
                   f'<i class=q9 style="--l:{100 * p9 / cmax:.1f}%;--w:{100 * max(0, min(p99, cmax) - p9) / cmax:.1f}%"></i>'
                   f'<i class=q5 style="--l:{100 * p5 / cmax:.1f}%;--w:{max(0.6, 100 * (p9 - p5) / cmax):.1f}%"></i><i class=q0 style="--l:{100 * p5 / cmax:.1f}%"></i></div></td>'
                   f'<td class=n>{p5:.0f} / {p9:.0f} / {p99:.0f}</td></tr>')
-    lane_tile = _tile('<div class=th><h3>Consistency</h3>' + _say("Lookups of common domains. The dot is the median, the bar reaches the slowest 10%, and the line reaches the slowest 1%.",
-                                                                  "A short bar and line mean steady lookup times.", cls="small")
-                      + f'</div><table class=lanes><thead><tr><th>Server</th><th></th><th class=n>50% / 90% / 99%, ms</th></tr></thead><tbody>{lanes}</tbody></table>', "w6")
     kinds = [("A", "IPv4 address of a common domain", lambda u: (u.get("by_qtype") or {}).get("A")),
              ("AAAA", "IPv6 address of a common domain", lambda u: (u.get("by_qtype") or {}).get("AAAA")),
              ("HTTPS", "Connection details of a common domain. Browsers ask for them.", lambda u: (u.get("by_qtype") or {}).get("HTTPS")),
@@ -353,8 +352,12 @@ def _speed(s: dict[str, Any], ranked: list[dict[str, Any]], base: dict[str, Any]
              ("8 at once", "Time until the last of 8 lookups sent together is answered, as when a page opens", lambda u: u.get("burst_p50")),
              ("New conn.", "First lookup on a new encrypted connection, including the time to connect", lambda u: u.get("fresh_p50"))]
     kinds = [k for k in kinds if any(k[2](u) is not None for u in rows)]
+    wide = ("w5 duo", "w7 duo") if len(kinds) > 5 else ("w6 duo", "w6 duo")
+    lane_tile = _tile('<div class=th><h3>Consistency</h3>' + _say("Lookups of common domains. The dot is the median, the bar reaches the slowest 10%, and the line reaches the slowest 1%.",
+                                                                  "A short bar and line mean steady lookup times.", cls="small")
+                      + f'</div><table class=lanes><thead><tr><th>Server</th><th></th><th class=n>50% / 90% / 99%, ms</th></tr></thead><tbody>{lanes}</tbody></table>', wide[0])
     kind_tile = _tile('<div class=th><h3>Lookup time by kind</h3>' + _say("Medians in milliseconds. Stronger color means slower than the other servers in that column.", cls="small")
-                      + "</div>" + _heat([(u["label"], "", [k[2](u) for k in kinds]) for u in rows], [(k[0], k[1]) for k in kinds], "Server", by_column=True), "w6")
+                      + "</div>" + _heat([(u["label"], "", [k[2](u) for k in kinds]) for u in rows], [(k[0], k[1]) for k in kinds], "Server", by_column=True), wide[1])
     # ---- by protocol, and websites
     bestper = [(p, next(u for u in ranked if u.get("protocol") == p)) for p in PROTO if any(u.get("protocol") == p for u in ranked)]
     pmax = max([u["score"] for _, u in bestper] + [1.0])
@@ -366,11 +369,11 @@ def _speed(s: dict[str, Any], ranked: list[dict[str, Any]], base: dict[str, Any]
     prot_tile = _tile('<div class=th><h3>Fastest server for each protocol</h3>' + _say(
         "Devices support different protocols. Many routers support only unencrypted DNS. Phones support DoT or DoH.",
         "Encrypted DNS takes longer because it has to open connections. It hides lookups from the internet provider.", cls="small")
-        + f'</div><div class="vs wide">{prot}</div>')
+        + f'</div><div class="vs wide" style="--cols:{(1, 1, 2, 3, 2, 3, 3)[min(6, len(bestper))]}">{prot}</div>', "w12")
     site_tile = _tile("<div class=th><h3>Website response at each server's answer</h3>" + _say(
         "Milliseconds until the first byte over HTTPS from the address each server returned. Column titles are ranks.", cls="small") + "</div>"
         + _heat([(site, "", [at.get((site, u["uid"])) for u in scols]) for site in sites],
-                [("Auto" if u.get("baseline") else f"#{u['rank']}", u["label"]) for u in scols], "Website")) if sites and scols else ""
+                [("Auto" if u.get("baseline") else f"#{u['rank']}", u["label"]) for u in scols], "Website"), "w12") if sites and scols else ""
     return ('<section id=speed style="--c:var(--s3)">' + _head("Speed", "Lookup times by server",
             ("The fastest server" if len(rows) == 1 else f"The {min(12, len(rows))} fastest servers") + (" and Automatic DNS." if base and base in rows[12:] else "."))
             + f"<div class=grid>{lane_tile}{kind_tile}{prot_tile}{site_tile}</div></section>")
@@ -467,7 +470,7 @@ def _servers(s: dict[str, Any], units: list[dict[str, Any]]) -> str:
         why = f'<p class=warn>{e(u.get("why_not") or u.get("disabled") or "")}</p>' if not u.get("rank") and (u.get("why_not") or u.get("disabled")) else ""
         det += f'<details><summary>{e(u["label"])}<span class=n>{side}</span></summary><div class=pad>{why}{bar}{_facts(items)}</div></details>'
     return ('<section id=servers style="--c:var(--accv)">' + _head("All servers", "Every number by server", "Select a column title to sort.", "The test folder also has results.csv and the raw records.")
-            + '<div class=grid>' + _tile(table) + _tile(f"<div class=th><h3>Details by server</h3></div><div>{det}</div>") + "</div></section>")
+            + '<div class=grid>' + _tile(table) + _tile(f"<div class=th><h3>Details by server</h3></div><div class=dets>{det}</div>") + "</div></section>")
 
 
 def _notes(s: dict[str, Any], units: list[dict[str, Any]]) -> str:
@@ -475,7 +478,7 @@ def _notes(s: dict[str, Any], units: list[dict[str, Any]]) -> str:
     bad = [u for u in units if not u.get("rank")]
     sc, test, dom, loc = s.get("scoring") or {}, s.get("test") or {}, s.get("domain_counts") or {}, s.get("local") or {}
     ch = s.get("choices") or {}
-    tiles = []
+    tiles, short = [], []       # full rows, and short tiles that pack into columns
     if bad:
         floor = sc.get("reliability_floor") or 0.98
         tiles.append(_tile(f'<div class=th><h3>Not ranked ({len(bad)})</h3>' + _say(
@@ -495,15 +498,19 @@ def _notes(s: dict[str, Any], units: list[dict[str, Any]]) -> str:
               ("Judged by", f"Resolvent {s.get('analyzed_by', '')}"), ("Measured by", f"Resolvent {test['version']}" if test.get("version") else "")]
     tiles.append(_tile(f"<div class=th><h3>How this test was measured</h3></div>{_facts(method)}"))
     if s.get("excluded_note"):
-        tiles.append(_tile(f"<div class=th><h3>Moments set aside</h3></div>{_say(s['excluded_note'])}", "w6"))
+        short.append(_tile(f"<div class=th><h3>Moments set aside</h3></div>{_say(s['excluded_note'])}"))
     cache = [c for c in s.get("operator_cache") or [] if c.get("effect_ms") is not None]
     if cache:
-        tiles.append(_tile("<div class=th><h3>Shared caches</h3></div><ul>" + "".join(f"<li>{e(report.cache_note(c))}</li>" for c in cache) + "</ul>", "w6"))
+        short.append(_tile("<div class=th><h3>Shared caches</h3></div><ul>" + "".join(f"<li>{e(report.cache_note(c))}</li>" for c in cache) + "</ul>"))
     if s.get("dead_names"):
-        tiles.append(_tile("<div class=th><h3>Domains with no answer</h3></div>" + _say("No server returned an address for these domains. They are in no score.")
-                           + '<div class=tags>' + "".join(_tag(d["q"], "p") for d in s["dead_names"]) + "</div>", "w6"))
+        short.append(_tile("<div class=th><h3>Domains with no answer</h3></div>" + _say("No server returned an address for these domains. They are in no score.")
+                           + '<div class=tags>' + "".join(_tag(d["q"], "p") for d in s["dead_names"]) + "</div>"))
     if s.get("skipped"):
-        tiles.append(_tile("<div class=th><h3>Not tested</h3></div><ul>" + "".join(f"<li><b>{e(x.get('name', ''))} ({PROTO.get(x.get('protocol', ''), '')}).</b> {e(x.get('reason', ''))}</li>" for x in s["skipped"]) + "</ul>", "w6"))
+        short.append(_tile("<div class=th><h3>Not tested</h3></div><ul>" + "".join(f"<li><b>{e(x.get('name', ''))} ({PROTO.get(x.get('protocol', ''), '')}).</b> {e(x.get('reason', ''))}</li>" for x in s["skipped"]) + "</ul>"))
+    if len(short) < 3:
+        tiles += short
+    else:
+        tiles.append(f"<div class=pack>{''.join(short)}</div>")
     if s.get("events"):
         tiles.append(_tile(f"<details><summary>Events during the test ({len(s['events'])})</summary><div class=pad><ul class=small>" + "".join(
             f'<li>{max(0, round(((ev.get("t") or t0) - t0) / 60)) if t0 else 0} min. {e(ev.get("what", ""))}{". " + e(ev["detail"]) if ev.get("detail") else ""}</li>' for ev in s["events"]) + "</ul></div></details>"))
@@ -516,13 +523,18 @@ def _notes(s: dict[str, Any], units: list[dict[str, Any]]) -> str:
 def _kit() -> tuple[str, str, str]:
     """(style with fonts, script, logo as a data address), read once."""
     faces = ""
-    for name, weight, file in (("Bricolage R", "500 800", "bricolage"), ("Inter R", "400", "inter-400"), ("Inter R", "600", "inter-600"), ("JetBrains R", "400", "mono-400")):
+    for name, weight, file in (("Resolvent Sans", "400", "sans-400"), ("Resolvent Sans", "600", "sans-600"),
+                               ("Resolvent Display", "600 800", "display-700"), ("Resolvent Code", "400", "code-400")):
         data = base64.b64encode((KIT / "fonts" / f"{file}.woff2").read_bytes()).decode()
         faces += f'@font-face{{font-family:"{name}";font-weight:{weight};font-display:swap;src:url(data:font/woff2;base64,{data}) format("woff2")}}\n'
     logo = "data:image/png;base64," + base64.b64encode((KIT / "logo.png").read_bytes()).decode()
     return faces + (KIT / "report.css").read_text(encoding="utf-8"), (KIT / "report.js").read_text(encoding="utf-8"), logo
 
 
+# The signs of the three views, drawn like the window's icons (parts/icons.js).
+ICONS = {k: f'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{v}</svg>'
+         for k, v in {"overview": '<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/>', "charts": '<path d="M5 20v-7M10 20V9M15 20v-5M20 20V5"/>',
+                      "numbers": '<path d="M4 6h16M4 12h16M4 18h16M9 6v12"/>'}.items()}
 THEME_FIRST = ("(function(){var t=null;try{t=localStorage.getItem('resolvent-report-theme')}catch(e){}var r=document.documentElement;"
                "r.dataset.theme=t||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');r.classList.add('go')})()")
 
@@ -534,18 +546,31 @@ def html_report(summary: dict[str, Any], decision: dict[str, Any] | None = None)
     autos = [u for u in units if u.get("baseline") or u.get("kind") == "network"]
     # the comparison point: the fastest ranked Automatic DNS server, as in the window
     base = min((u for u in autos if u.get("eligible") and u.get("rank") and u.get("score") is not None), key=lambda u: u["score"], default=None)
-    parts = [("result", "Result", _hero(s, ranked, base, autos, decision)), ("ranking", "Ranking", _ranking(s, ranked, base)), ("devices", "Devices", _devices(s)),
-             ("speed", "Speed", _speed(s, ranked, base)), ("time", "Over time", _time(s, ranked, base)), ("domains", "By domain", _domains(s, ranked, base)),
-             ("servers", "All servers", _servers(s, units)), ("notes", "Notes", _notes(s, units))]
-    parts = [p for p in parts if p[2]]
+    views = [("overview", "Overview", [("result", "Result", _hero(s, ranked, base, autos, decision)), ("ranking", "Ranking", _ranking(s, ranked, base)),
+                                       ("devices", "Devices", _devices(s))]),
+             ("charts", "Charts", [("speed", "Speed", _speed(s, ranked, base)), ("time", "Over time", _time(s, ranked, base)),
+                                   ("domains", "By domain", _domains(s, ranked, base))]),
+             ("numbers", "All numbers", [("servers", "All servers", _servers(s, units)), ("notes", "Notes", _notes(s, units))])]
+    shown = [(i, n, [p for p in parts if p[2]]) for i, n, parts in views if any(p[2] for p in parts)]
     css, js, logo = _kit()
     net = (s.get("network") or {}).get("name") or "Unknown network"
-    links = "".join(f'<a href="#{i}">{e(n)}</a>' for i, n, _ in parts)
-    bar = (f'<nav class=bar aria-label="Sections"><img src="{logo}" alt="Resolvent" width=28 height=28><div class=links>{links}</div>'
-           '<button type=button class=now popovertarget=sheet><svg class=ring viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7"/><circle cx="9" cy="9" r="7"/></svg><span id=here>Result</span></button>'
-           '<button type=button id=theme aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button></nav>'
-           f'<div class=sheet id=sheet popover>{links}</div>')
+    title = str(s.get("profile_title") or s.get("profile") or "")
+    when = ", ".join(x for x in (_when(s.get("started")) or str(s.get("run_id", "")), title, str(s.get("time_of_day") or ""), _length(s)) if x)
+    by = f"Resolvent {s.get('analyzed_by', '')}".strip()
+    # the sidebar and the sheet of a phone hold the sections, grouped by view
+    sections = "".join(f'<div class=grp data-view="{i}"><a class=vw href="#v-{i}">{ICONS[i]}<span>{e(n)}</span></a>'
+                       + "".join(f'<a href="#{pid}">{e(pn)}</a>' for pid, pn, _ in parts) + "</div>" for i, n, parts in shown)
+    tabs = "".join(f'<a href="#v-{i}" data-view="{i}">{e(n)}</a>' for i, n, _ in shown)
+    theme = ('<button type=button class=theme aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+             'stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>')
+    side = (f'<aside class=side><div class=brand><img src="{logo}" alt="" width=40 height=40><span>RESOLVENT</span></div>'
+            f'<nav aria-label="Sections"><i class=pill></i>{sections}</nav><div class=foot><p>{e(by)}<br>by Vince Retutal</p>{theme}</div></aside>'.replace("<div class=foot>", radar_svg([], 96) + "<div class=foot>"))
+    bar = (f'<nav class=bar aria-label="Views"><img src="{logo}" alt="Resolvent" width=28 height=28><div class=links>{tabs}</div>'
+           '<button type=button class=now popovertarget=sheet><svg class=ring viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7"/><circle cx="9" cy="9" r="7"/></svg><span id=here>Overview</span></button>'
+           f'{theme}</nav><div class=sheet id=sheet popover>{sections}</div>')
+    head = (f'<header class=top><div class=what><h1>{e(net)}</h1><p>{e(when)}</p></div><nav class="views seg" aria-label="Views">{tabs}</nav></header>')
+    body = "".join(f'<div class=view id="v-{i}" data-view="{i}">{"".join(p[2] for p in parts)}</div>' for i, _, parts in shown)
     return ('<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             f'<title>{e(net)}, {e(_when(s.get("started")) or str(s.get("run_id", "")))} - Resolvent</title><link rel="icon" href="{logo}">'
-            f"<script>{THEME_FIRST}</script><style>{css}</style></head><body><div class=sky></div>{bar}<main>{''.join(p[2] for p in parts)}"
-            f"<footer>Made with Resolvent {e(str(s.get('analyzed_by', '')))} by Vince Retutal.</footer></main><script>{js}</script></body></html>\n")
+            f"<script>{THEME_FIRST}</script><style>{css}</style></head><body><div class=sky></div>{side}<div class=sheetpage>{bar}{head}<main>{body}"
+            f"<footer>Made with {e(by)} by Vince Retutal.</footer></main></div><script>{js}</script></body></html>\n")

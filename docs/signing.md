@@ -2,15 +2,17 @@
 
 Resolvent is signed with your own self-signed certificate. Signing proves that a copy of Resolvent came from you and has not been changed. It costs nothing, and it all happens on your PC: the build server never sees the certificate or its password.
 
+Only the Windows app and its installer are signed. The Fedora package and the Linux archive have no signature. Their SHA-256 hashes go into the tracker at the release.
+
 Read the steps in order. Steps 1 to 3 happen once. Step 4 happens for every release.
 
 ## What you need
 
 - A Windows 11 PC with Windows PowerShell (built in).
-- Inno Setup 6 (version 6.5 or later, not Inno Setup 7), free from [jrsoftware.org/isdl.php](https://jrsoftware.org/isdl.php). Install it with the default options, so it goes to `C:\Program Files (x86)\Inno Setup 6`. Only step 4 needs it.
+- Inno Setup 6, version 6.5 or later (Inno Setup 7 is not used), free from [jrsoftware.org/isdl.php](https://jrsoftware.org/isdl.php). Install it with the default options, so it goes to `C:\Program Files (x86)\Inno Setup 6`. Only step 4 needs it.
 - A copy of this repository on the PC. On the [repository page](https://github.com/kapoyhimousername/resolvent-win), choose the `dev` branch (or `main` for a release), then **Code**, then **Download ZIP**, and unzip it, for example to `Documents\resolvent-win`.
 
-## 1. Create the certificate (once, about 2 minutes)
+## 1. Create the certificate once
 
 1. Open **Windows PowerShell** (Start, type `PowerShell`, press Enter). Administrator rights are not needed.
 2. Go to the signing folder of your copy of the repository:
@@ -50,11 +52,11 @@ Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Pa
 
 A good result lists the thumbprint and the subject `CN=Vince Retutal, ...`. Delete the copied `.pfx` from Downloads afterwards. The backups stay on the USB drive and in Google Drive.
 
-## 4. Sign a release (every release, about 5 minutes)
+## 4. Sign each release
 
 For a release, follow [releasing.md](releasing.md). It contains this step together with the merge and the publishing. The repository copy on the PC must be the one of the version you sign, because the installer takes its version number from there.
 
-1. Open the CI run that built the release. Under **Artifacts**, download `resolvent-app-folder`. You need to be signed in to GitHub.
+1. Open the CI run that built the release. Download `resolvent-app-folder` under **Artifacts**. This needs a sign-in to GitHub.
 2. Unzip it, for example to `Downloads\resolvent-app-folder`. It contains `Resolvent.exe` and an `_internal` folder.
 3. In Windows PowerShell:
    ```powershell

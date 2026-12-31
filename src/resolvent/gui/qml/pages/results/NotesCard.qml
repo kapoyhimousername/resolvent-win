@@ -12,7 +12,7 @@ Card {
     readonly property var cache: s ? (s.operator_cache || []).filter(function (c) { return c.effect_ms != null }) : []
     readonly property bool hasNotes: !!s && ((s.dead_names || []).length > 0 || cache.length > 0 || !!s.excluded_note || (s.events || []).length > 0)
     Layout.fillWidth: true
-    visible: !!s && (part === "unranked" ? notRanked.length > 0 : hasNotes)
+    visible: !hide && (!!s && (part === "unranked" ? notRanked.length > 0 : hasNotes))
     Heading { eyebrow: nc.part === "unranked" ? "Reliability" : "Notes"
               title: nc.part === "unranked" ? "Not ranked (" + nc.notRanked.length + ")" : "Notes on this result"
               helpTitle: nc.part === "unranked" ? "Why are some servers not ranked?" : ""

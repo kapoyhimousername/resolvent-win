@@ -2,13 +2,13 @@
 
 Three modes:
 - full: every animation (page fades and slides, card entrances, count-ups, chart draw-in, hover lift).
-- reduced: Windows Settings > Accessibility > Visual effects > Animation effects is off. Only short fades and
+- reduced: Animation effects is off in the accessibility settings of Windows or GNOME. Only short fades and
   color changes stay (WCAG does not count those as motion), with no travel, scaling, counting or loops.
 - off: RESOLVENT_MOTION=0 or off. Every duration is 0, so the layout check and the screenshots measure settled
   layouts and nothing is caught halfway.
 
-The user can also choose in Settings > Appearance and files: "system" follows Windows (the default), "full"
-keeps every animation even when Windows turns them off, and "reduced" keeps only fades.
+The user can also choose in Settings > Appearance and files: "system" follows the system (the default), "full"
+keeps every animation even when the system turns them off, and "reduced" keeps only fades.
 
 `ambient` is false when Battery Saver is on as well, which stops the loops (radar sweep, packet trails, live
 tiles) and keeps the rest. Durations are the Windows ones (83, 167, 250, 333 ms) with 500 ms for data reveals.
@@ -26,14 +26,14 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 
 
 def system_reduced() -> bool:
-    """True when Windows "Animation effects" is off."""
-    from resolvent.gui import winfx
+    """True when "Animation effects" is off in the settings of Windows or GNOME."""
+    from resolvent.gui import desktop
 
-    return not winfx.animations_on()
+    return not desktop.animations_on()
 
 
 def forced_mode() -> str:
-    """The mode set by RESOLVENT_MOTION, or "" to follow Windows."""
+    """The mode set by RESOLVENT_MOTION, or "" to follow the system."""
     env = os.environ.get("RESOLVENT_MOTION", "").strip().lower()
     if env in ("0", "off", "false", "none"):
         return "off"
@@ -60,7 +60,7 @@ class Motion(QObject):
 
     @Slot(str)
     def setChoice(self, choice: str) -> None:  # noqa: N802  (QML naming)
-        """The user's choice in Settings: system (follow Windows), full or reduced."""
+        """The user's choice in Settings: system (follow it), full or reduced."""
         if choice in ("system", "full", "reduced") and choice != self._choice:
             self._choice = choice
             self.changed.emit()
@@ -72,7 +72,7 @@ class Motion(QObject):
         self.epochChanged.emit()
 
     def refresh(self) -> None:
-        """Read the Windows setting again (WM_SETTINGCHANGE)."""
+        """Read the setting of the system again."""
         new = system_reduced()
         if new != self._reduced:
             self._reduced = new

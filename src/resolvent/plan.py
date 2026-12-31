@@ -6,19 +6,21 @@ from __future__ import annotations
 import ipaddress
 import random
 import secrets as pysecrets
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
+from . import identity
 from .config import ENCRYPTED, Config, Profile
 
 # How tests are measured. Raised when results of an older version cannot be added to newer ones: Decide counts
 # only tests with the current number (1: up to 2.0.0. 2: the same uncached zones for every server, lookups in
-# bursts, 20 lookups a second).
-METHOD = 2
+# bursts, 20 lookups a second. 3: more domains in the built-in lists).
+METHOD = 3
 BURST_SIZE = 8         # lookups sent at the same moment to one server, as when a page opens
 BURST_SHARE = 0.5      # share of the common names that are looked up in bursts, the rest one at a time
-BURST_MAX = 10         # bursts per server and round at most
+BURST_MAX = 16         # bursts per server and round at most
 
 PROTO_LABEL = {"udp": "UDP", "tcp": "TCP", "dot": "DoT", "doh": "DoH", "doh3": "DoH3", "doq": "DoQ"}
 
@@ -76,6 +78,7 @@ class Task:
     rdtype: str = "A"
     not_before: float = 0.0
     burst: int = 0       # lookups with the same number go out together (0: on its own)
+    again: int = 0       # how often it was asked again because the network lost it
 
 
 @dataclass
@@ -199,7 +202,9 @@ def build(cfg: Config, prof: Profile, choices: Choices, *, network_dns: list[str
         for ep in r.endpoints:
             if ep.protocol not in choices.protocols:
                 continue
-            if ep.protocol in blocked:
+            # the network's own server answers on port 53 even where public servers on that port are blocked
+            own = r.kind in ("network", "router") and ep.protocol in ("udp", "tcp")
+            if ep.protocol in blocked and not own:
                 skipped.append(Skipped(r.id, r.name, ep.protocol, blocked[ep.protocol]))
                 continue
             ips = list(ep.ips)
@@ -207,7 +212,7 @@ def build(cfg: Config, prof: Profile, choices: Choices, *, network_dns: list[str
                 usable = [ip for ip in network_dns if _usable_dns(ip)]
                 ips = [ip for ip in usable if (ip, ep.protocol, ep.effective_port()) not in listed]
                 if not usable:
-                    skipped.append(Skipped(r.id, r.name, ep.protocol, "Windows lists no DNS server for this network."))
+                    skipped.append(Skipped(r.id, r.name, ep.protocol, f"{identity.SYSTEM} lists no DNS server for this network."))
                     continue
                 if not ips:
                     twins = ", ".join(f"{ip} ({listed[(ip, ep.protocol, ep.effective_port())]})" for ip in usable)
@@ -226,12 +231,15 @@ def build(cfg: Config, prof: Profile, choices: Choices, *, network_dns: list[str
                 skipped.append(Skipped(r.id, r.name, ep.protocol, f"It has no {fam} address in the resolver list."))
                 continue
             for ip in chosen:
+                v = ipaddress.ip_address(ip).version
+                if (why := blocked.get(f"{ep.protocol}/ipv{v}")) and not own:
+                    skipped.append(Skipped(r.id, r.name, ep.protocol, why))
+                    continue
                 uid = unit_uid(r.id, ip, ep.port, ep.protocol)
                 if any(u.uid == uid for u in units):
                     continue
                 units.append(Unit(uid, r.id, r.name, r.operator, r.kind, r.filtering, r.ecs, ep.protocol, ip,
-                                  ep.effective_port(), ep.host, ep.path, ep.optional,
-                                  ipaddress.ip_address(ip).version))
+                                  ep.effective_port(), ep.host, ep.path, ep.optional, v))
 
     http_hosts: dict[str, list[str]] = {}
     if prof.http_probes:
@@ -283,6 +291,16 @@ def build(cfg: Config, prof: Profile, choices: Choices, *, network_dns: list[str
     plan = Plan(tag, seed, units, skipped, rounds, round_names, repeat_names, http_hosts, steered)
     plan.estimate = estimate(cfg, prof, plan, choices.budget)
     return plan
+
+
+def without(cfg: Config, prof: Profile, pl: Plan, budget: str, why: Callable[[Unit], str]) -> Plan:
+    """The plan without the units for which why() gives a reason. They are listed as skipped with it."""
+    gone = {u.uid: reason for u in pl.units if (reason := why(u))}
+    pl.skipped += [Skipped(u.resolver_id, u.name, u.protocol, gone[u.uid]) for u in pl.units if u.uid in gone]
+    pl.units = [u for u in pl.units if u.uid not in gone]
+    pl.rounds = [{uid: tasks for uid, tasks in rnd.items() if uid not in gone} for rnd in pl.rounds]
+    pl.estimate = estimate(cfg, prof, pl, budget)
+    return pl
 
 
 def estimate(cfg: Config, prof: Profile, plan: Plan, budget: str) -> dict[str, Any]:

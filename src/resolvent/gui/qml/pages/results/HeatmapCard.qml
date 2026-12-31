@@ -24,7 +24,7 @@ Card {
     readonly property real cellW: Math.max(Math.ceil(40 * theme.text), Math.min(90 * theme.text, Math.floor((width - 40 - nameW) / Math.max(1, cols.length)) - 2))
     readonly property real nameW: Math.max(90, Math.min(220 * theme.text, (width - 40) * 0.36))
     Layout.fillWidth: true
-    visible: rows.length > 0 && cols.length > 1
+    visible: !hide && (rows.length > 0 && cols.length > 1)
     Heading { eyebrow: "By domain"; title: "Lookup time by domain"
               helpTitle: "How do I read this grid?"
               helpBody: "Each cell is the median lookup time of one domain on one server, in milliseconds. Stronger color means slower than the fastest server for that domain. A single value a little above 1000 ms is usually one lost packet. The columns are the 5 fastest servers and Automatic DNS (Auto)." }

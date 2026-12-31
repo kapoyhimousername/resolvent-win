@@ -63,7 +63,7 @@ Card {
             required property var modelData
             readonly property var u: modelData
             Layout.fillWidth: true
-            implicitHeight: grid.implicitHeight + 8
+            implicitHeight: Math.max(28, grid.implicitHeight + 8)
             hoverEnabled: true
             focusPolicy: Qt.StrongFocus
             Accessible.name: u.label + ", rank " + u.rank + ", score " + u.score + " ms"

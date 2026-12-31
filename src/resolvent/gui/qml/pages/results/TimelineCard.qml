@@ -19,7 +19,7 @@ Card {
     readonly property var bands: s ? (s.spike_windows || []).concat(s.loss_windows || []).concat((s.disturbed || []).map(function (d) { return [d[0], d[1]] }))
                                        .map(function (b) { return [b[0] - tc.t0, b[1] - tc.t0] }) : []
     Layout.fillWidth: true
-    visible: !!s && picks.length > 0 && picks[0].timeline && picks[0].timeline.length > 1
+    visible: !hide && (!!s && picks.length > 0 && picks[0].timeline && picks[0].timeline.length > 1)
     Heading { eyebrow: "Over time"; title: "Lookup times during the test"
               helpTitle: "How do I read this chart?"
               helpBody: "Each point is the median lookup time in one " + (tc.s ? tc.s.bucket_s : 10) + "-second interval. The lines are the 3 fastest servers and Automatic DNS. Shaded moments were set aside for every server because the router was slow, packets were lost, or the PC paused. When one line rises alone, the cause is that server." }

@@ -159,3 +159,22 @@ def test_a_burst_is_as_long_as_its_last_answer(tmp_path):
             rows += [_row(t, uid, f"n{b}-{i}.example", 20.0 + 5 * i, burst=b) for i in range(8)]
     a = _write(tmp_path / "r", rows, UNITS)
     assert [round(x) for x in a.units[0].bursts] == [55] * 4
+
+
+def test_a_server_with_too_few_measured_answers_gets_no_bonus():
+    from resolvent import analyze, scoring
+
+    def unit(uid: str, excess: float | None):
+        u = analyze.UnitResult(uid, uid, uid, uid, uid, "public", "none", None, "udp", "192.0.2.1", "")
+        for i in range(30):
+            u.popular.append(20.0 + i % 3)
+            u.popular_keys.append(f"n{i}|A")
+            u.popular_resent.append(False)
+        u.correct, u.answer_excess = 30, excess
+        return u
+
+    far, near, unknown = unit("far", 12.0), unit("near", 4.0), unit("unknown", None)
+    excess = {f"n{i}": {"far": 12.0, "near": 4.0} for i in range(8)}
+    scoring.judge([far, near, unknown], wp=0.8, wu=0.2, fail_ms=1000, retry_ms=1000, answer_w=3, connection_share=0.2, excess=excess)
+    assert (far.answer_cost, near.answer_cost, unknown.answer_cost) == (36.0, 12.0, 24.0)
+    assert unknown.score_ci[0] is not None and unknown.score_ci[0] > near.score

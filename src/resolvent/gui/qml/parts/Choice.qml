@@ -13,7 +13,7 @@ ComboBox {
     ToolTip.visible: tip !== "" && hovered && !popup.visible; ToolTip.delay: 500; ToolTip.text: tip
     indicator: Glyph {
         x: cb.width - width - 10; y: (cb.height - height) / 2
-        code: "\uE70D"; size: 12; color: theme.c.tx2
+        code: "down"; size: 12; color: theme.c.tx2
     }
     contentItem: Text {
         leftPadding: 10; rightPadding: 30

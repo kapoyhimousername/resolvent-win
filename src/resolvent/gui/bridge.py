@@ -11,12 +11,14 @@ from __future__ import annotations
 
 import json
 import threading
+from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 
-from resolvent import identity
+from resolvent import identity, winshell
 from resolvent.engine.link import EngineProcess, send
 
 # Windows settings pages the window offers buttons for (ms-settings URIs).
@@ -166,16 +168,41 @@ class Backend(QObject):
         return self._ready
 
     ready = Property(bool, _get_ready, notify=readyChanged)
+    windows = Property(bool, lambda s: winshell.IS_WINDOWS, constant=True)        # else Linux
+    system = Property(str, lambda s: identity.SYSTEM, constant=True)              # "Windows" or "Linux", for texts
 
     # ------------------------------------------------------------ helpers for QML
+    @staticmethod
+    def _short_paths() -> dict[str, str]:
+        """The folders as the texts name them."""
+        from resolvent import paths
+
+        home, out = Path.home(), {}
+        for key, p in (("reports", paths.reports_dir() / "runs"), ("settings", paths.settings_dir())):
+            if winshell.IS_WINDOWS:
+                out[key] = {"reports": r"Documents\Resolvent\runs", "settings": r"%APPDATA%\Resolvent"}[key]
+            else:
+                out[key] = f"~/{p.relative_to(home)}" if p.is_relative_to(home) else str(p)
+        return out
+
+    shortPaths = Property("QVariantMap", lambda s: s._short_paths(), constant=True)  # type: ignore[arg-type]  # noqa: N815
+
     @Slot(str, result=bool)
     def openSettings(self, page: str) -> bool:  # noqa: N802
+        if not winshell.IS_WINDOWS:
+            from resolvent.gui import linuxfx
+
+            return linuxfx.open_page(page)
         uri = SETTINGS_PAGES.get(page, page)
         return QDesktopServices.openUrl(QUrl(uri))
 
     @Slot(result=bool)
     def openTaskManager(self) -> bool:  # noqa: N802
-        """Task Manager, to find and close apps that use the network during a test."""
+        """Task Manager or the system monitor, to find and close apps that use the network during a test."""
+        if not winshell.IS_WINDOWS:
+            from resolvent.gui import linuxfx
+
+            return linuxfx.open_page("tasks")
         from PySide6.QtCore import QProcess
 
         ok, _pid = QProcess.startDetached("taskmgr.exe", [])
@@ -187,7 +214,7 @@ class Backend(QObject):
 
     @Slot("QVariant", result=str)
     def localPath(self, url: Any) -> str:  # noqa: N802
-        """A file:/// URL from a file or folder dialog, as a Windows path."""
+        """A file:/// URL from a file or folder dialog, as a path of this system."""
         return QUrl(url).toLocalFile() if not isinstance(url, QUrl) else url.toLocalFile()
 
     @Slot(str, result=bool)
@@ -284,7 +311,10 @@ class Backend(QObject):
 
     @Slot(result="QVariantMap")
     def identity(self) -> dict[str, str]:
+        commit, date = identity.build()
+        day = datetime.fromisoformat(date) if date else None
         return {"name": identity.APP_NAME, "version": identity.VERSION, "publisher": identity.PUBLISHER,
                 "author": identity.AUTHOR_FULL_NAME, "copyright": identity.COPYRIGHT,
+                "build": f"Build {commit} of {day.day} {day:%B %Y}" if commit and day else "",
                 "email": identity.CONTACT_EMAIL, "facebook": identity.CONTACT_FACEBOOK,
                 "discord": identity.CONTACT_DISCORD, "repo": identity.REPOSITORY_URL}

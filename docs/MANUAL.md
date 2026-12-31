@@ -1,8 +1,8 @@
-# Resolvent 2.1 user manual
+# Resolvent 3.0 user manual
 
 Resolvent measures DNS resolvers from the network your PC is on, and recommends which DNS servers to set on your router, phones, and PCs. This manual follows the order you use the app in: install it, open it, set up a test, pass the safety checks, read the results, and get a recommendation.
 
-This manual describes Resolvent 2.1.0. Section 13 lists what changed from 2.0.0.
+This manual describes Resolvent 3.0.0 for Windows 11 and Linux. Section 13 lists what changed from 2.1.0. Where the two systems differ, the text says so. "The settings folder" is `%APPDATA%\Resolvent` on Windows and `~/.config/resolvent-app` on Linux. "The results folder" is `Documents\Resolvent` on Windows and `~/Documents/Resolvent` on Linux.
 
 A few words have one meaning each in the app and in this manual:
 
@@ -14,11 +14,12 @@ A few words have one meaning each in the app and in this manual:
 | Internet provider | Your internet service provider (ISP), such as PLDT, Globe, or Converge. |
 | Network number (ASN) | The number that identifies one of your internet provider's networks. One internet provider can use several. |
 | Automatic DNS | The DNS servers your router gives devices when they connect. Devices use these unless you set others. Every test compares the other servers with it. |
-| Manual DNS | DNS servers set by hand in Windows or on a device. |
+| Manual DNS | DNS servers set by hand on this PC or on a device. |
 | Lookup | One DNS question, such as "what is the address of example.com?" |
 | Domain | A website address that a test looks up, such as example.com. |
 | Cached lookup, uncached lookup | A cached lookup is answered from the resolver's memory of a recent answer. An uncached lookup is for a made-up domain that no cache holds, so the resolver must ask other name servers. |
 | Excluded time | Moments removed from every server's timing alike: the router was slow, the PC paused, packets to several DNS providers were lost at once, or most servers failed at once. |
+| Redirected DNS | A router, an internet provider or an app answers every unencrypted lookup itself, whatever server the lookup was sent to. |
 | Burst | 8 lookups sent to one server at the same moment, as when a page opens. |
 | Router ping | The time your router takes to answer a ping, measured once a second during a test. |
 | 95% range | The range the score most likely falls in. |
@@ -26,15 +27,45 @@ A few words have one meaning each in the app and in this manual:
 
 ## 1. Install Resolvent
 
-You need Windows 11 (64-bit).
+### Windows 11 (64-bit)
 
-1. Download `Resolvent-2.1.0-win-x64-setup.exe` from the [Releases page](https://github.com/kapoyhimousername/resolvent-win/releases) and run it.
+1. Download `Resolvent-3.0.0-win-x64-setup.exe` from the [Releases page](https://github.com/kapoyhimousername/resolvent-win/releases) and run it. It replaces an older version and keeps your tests and settings.
 2. Vince Retutal signs Resolvent with a self-signed certificate. Windows does not know the publisher until this certificate is trusted. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**.
 3. The installer asks who Resolvent is for. Keep **Only for me** unless other Windows accounts on this PC need it. "Only for me" needs no administrator rights.
 4. Keep **Trust the publisher certificate on this PC** ticked. Windows then knows that Resolvent comes from Vince Retutal and has not been changed. For an install only for you, Windows asks you to confirm the certificate. To check later, open `Resolvent.exe`'s **Properties** > **Digital Signatures**, select **Vince Retutal**, and select **Details**: it says "This digital signature is OK."
 5. Finish the installer. Resolvent appears in the Start menu as **Resolvent**.
 
-To remove Resolvent, open Settings > Apps > Installed apps, find **Resolvent**, and choose **Uninstall**. Your results in `Documents\Resolvent` and your settings in `%APPDATA%\Resolvent` stay on the PC. Delete those 2 folders yourself if you want them gone.
+To remove Resolvent, open Settings > Apps > Installed apps, find **Resolvent**, and choose **Uninstall**. The results folder and the settings folder stay on the PC. Delete them yourself if you want them gone.
+
+### Fedora 44 and later
+
+1. Download `resolvent-3.0.0-1.noarch.rpm` from the [Releases page](https://github.com/kapoyhimousername/resolvent-win/releases).
+2. Open a terminal in the download folder and run:
+
+   ```
+   sudo dnf install ./resolvent-3.0.0-1.noarch.rpm
+   ```
+
+   Fedora installs the packages that Resolvent needs with it. If a test build of the same version is installed, use `sudo dnf reinstall` with the same file, because `install` keeps what is there.
+3. Resolvent appears in the app overview as **Resolvent**, with its own icon in the dock.
+
+**If Resolvent 1.2.0 is installed**, both appear under the same name. The old one has a plain network icon. These commands remove its program and keep its settings and reports:
+
+```
+rm ~/.local/share/applications/resolvent.desktop ~/.local/bin/resolvent
+rm -r ~/.local/share/resolvent
+```
+
+Version 3.0.0 keeps its own settings in another folder, so nothing of 1.2.0 is overwritten. Import the old tests as described in section 6.
+
+To remove Resolvent, run `sudo dnf remove resolvent`.
+
+### Other Linux systems (64-bit)
+
+1. Download `Resolvent-3.0.0-linux-x86_64.tar.gz` and unpack it in the place where it should stay, for example your home folder.
+2. Run `./install.sh` in the unpacked folder. It adds the menu entry and the command `resolvent` for your user, without root.
+
+To remove it, run `./install.sh --remove` and delete the folder.
 
 ## 2. First start
 
@@ -46,32 +77,32 @@ When Resolvent opens, it detects your network before anything else. A panel in t
 
 If the panel says "Resolvent could not start", the message under it gives the reason and the scope turns red. Close Resolvent and open it again. If it happens again, send the message.
 
-**Location access.** Since Windows 11 24H2, Windows shares Wi-Fi details (signal, channel, band) only with apps that may use your location. The first time Resolvent reads them, Windows may ask. Allowing it is optional. The details help explain unusual results, but they never change a score. If location access is off, the Wi-Fi card on the Test page has an **Open location settings** button. There, turn on **Let desktop apps access your location**.
+**Location access.** Since Windows 11 24H2, Windows shares Wi-Fi details (signal, channel, band) only with apps that may use your location. The first time Resolvent reads them, Windows may ask. Linux has no such setting. Allowing it is optional. The details help explain unusual results, but they never change a score. If location access is off, the Wi-Fi card on the Test page has an **Open location settings** button. There, turn on **Let desktop apps access your location**.
 
-**Appearance.** Resolvent follows the Windows light or dark mode, the display scaling, and the text size from Settings > Accessibility > Text size. Each part of a page sits on a glass card with a soft shadow, a light top edge, and a thin rim. Every page except Settings has one feature card, with a stronger rim and a tint of the accent color. The feature cards are these:
+**Appearance.** Resolvent follows the light or dark mode, the display scaling and the text size of the system (Windows: Settings > Accessibility > Text size, GNOME: Large text). It brings its own fonts and icons, so it looks the same on both systems. Each part of a page sits on a glass card with a soft shadow, a light top edge, and a thin rim. Every page except Settings has one feature card, with a stronger rim and a tint of the accent color. The feature cards are these:
 
 | Page | Feature card |
 | --- | --- |
-| Test | Test settings |
+| Test | Test length and choices |
 | Test in progress | The progress gauge |
 | Results, One test | Fastest server |
 | Results, Compare | Scores across tests |
 | Results, Decide | The first network |
 | About | The logo |
 
-With transparency effects on (Settings > Personalization > Colors), the window background is Mica. This is a soft tint in the colors of your desktop wallpaper, and it shifts as you move the window. It turns into a plain color while another window is active, while transparency effects are off, and while Battery Saver is on. The cards are then solid too.
+On Windows with transparency effects on (Settings > Personalization > Colors), the window background is Mica. This is a soft tint in the colors of your desktop wallpaper, and it shifts as you move the window. It turns into a plain color while another window is active, while transparency effects are off, and while Battery Saver is on. The cards are then solid too. Linux gives no app the wallpaper behind it, so the background is plain there and the light behind the cards stays.
 
-**Animations.** Resolvent follows Settings > Accessibility > Visual effects > Animation effects.
+**Animations.** Resolvent follows Animation effects in the accessibility settings of Windows or GNOME.
 
 - With it on, a page fades in and rises slightly when you open it, the cards of a new result enter one after another, numbers count up, bars and rings grow to their values, charts draw from left to right, and the radar scopes sweep while the app is working.
 - With it off, only short fades and color changes remain. Nothing moves, scales, counts up, or loops.
 - Battery Saver stops the looping animations, such as the radar sweep, and keeps the rest. Loops also pause while another window is active.
 
-Resolvent notices a change to these Windows settings while it is open.
+Resolvent notices a change to these settings while it is open.
 
 ## 3. Test page
 
-The Test page has, from top to bottom, everything you need to set up one test. Most cards have a **?** button that explains the card in a few sentences, and most controls explain themselves when you hover over them.
+The Test page sets up one test. The cards on the left hold the choices, and the panel at the right shows what they add up to and starts the test. In a narrow window, the panel becomes a bar that floats at the bottom. A **?** button explains a card, and most controls explain themselves when you hover over them.
 
 ### Network
 
@@ -84,7 +115,7 @@ The first card names the network, shows whether it has IPv4 only or IPv4 and IPv
 
 Hover over a box for what it means.
 
-- **Detect again** reads the connection again. Resolvent also notices by itself when Windows reports a change, for example when you switch Wi-Fi networks.
+- **Detect again** reads the connection again. Resolvent also notices by itself when the system reports a change, for example when you switch Wi-Fi networks.
 - **Edit network** opens a dialog with 3 settings:
 
   | Setting | What it does |
@@ -95,21 +126,11 @@ Hover over a box for what it means.
 
 Resolvent identifies a network by its router's hardware (MAC) address. A name you give is kept the next time you connect, even when your internet provider changes your public IP address. For a phone hotspot or a mobile data adapter, the internet provider is part of the identity too. Tests through one phone with a Globe SIM and with a Smart SIM are therefore 2 networks. When the router's MAC address cannot be read, Resolvent uses the router's IP address, the DNS servers the network gives out, and the internet provider together. It never goes by the router's address alone: 2 networks can use the same address (for example 192.168.254.1 on both the PLDT Deco and the Converge Flint 2) and still stay apart.
 
-**The Converge network with the Flint 2 router is locked.** The card says so, and **Start test** stays off there. Its DNS is tested with the Linux version of Resolvent on the ThinkBook instead. Every other network can be tested. A network at the Flint 2's address is also locked when Windows could not read the router's MAC address and the internet provider lookup also failed, because Resolvent cannot tell the 2 networks apart. **Detect again** after a moment usually fixes that.
+When this PC has DNS servers of its own, the card says so and names them. Resolvent sends each lookup directly to the server being tested, so they change no result. Automatic DNS is tested with the servers that your router gives devices, because your phones use those. For example, on a Deco that gives out AdGuard DNS (94.140.14.49 and 94.140.14.59), Automatic DNS means those 2 servers, even on a PC where 8.8.4.4 and 1.1.1.1 are set by hand. If the router's servers cannot be read, Automatic DNS is tested with the servers this PC uses. **Network settings** opens the settings of the system.
 
-### Manual DNS servers set in Windows
+### Test length
 
-This card appears only when DNS servers are set by hand in Windows (Settings > Network & internet > your connection > DNS server assignment). It names the servers this PC uses and the servers your router gives devices. A router often gives out its own address, but it can be set to give out other servers instead, and then those are what your devices use. **Open network settings** opens Windows Settings > Network & internet.
-
-Resolvent sends each test lookup directly to the server being tested. Manual DNS on this PC does not change any result. Automatic DNS is tested with the servers your router gives devices, because your phones and other devices use those. For example, on a Deco that gives out AdGuard DNS (94.140.14.49 and 94.140.14.59), Automatic DNS means those 2 servers, even on a PC where 8.8.4.4 and 1.1.1.1 are set by hand. If the router's servers cannot be read, Automatic DNS is tested with the servers this PC uses.
-
-### Wi-Fi connection
-
-On Wi-Fi, this card shows the signal strength (as a percentage, with dBm when known), the band, the channel, and the Wi-Fi standard. Above 70% is a strong signal. Below 40% can make results vary from minute to minute. A weak signal or a crowded channel makes every server slower at random moments. Move closer to the router or use a cable for the test. The details are saved with each test.
-
-### Test settings
-
-**Test length.** Each tile shows the estimated time for the resolvers and protocols you selected. Hover over a tile for its description.
+Each tile shows the estimated time for the resolvers and protocols you selected. Hover over a tile for its description.
 
 | Length | What it does | Counts toward a recommendation |
 | --- | --- | --- |
@@ -118,13 +139,17 @@ On Wi-Fi, this card shows the signal strength (as a percentage, with dBm when kn
 | Thorough | Like Standard, with more lookups and every address of each resolver over UDP, DNS over TLS (DoT), and DNS over HTTPS (DoH). Use it when Standard results are close. | Yes |
 | Overnight | 8 short rounds, 1 every 60 minutes, to see how each server changes through the night | No |
 
-With the 12 default resolvers over UDP and DoH on IPv4, Quick takes about 3 minutes, Standard about 6, and Thorough about 11 to 12. The tiles show the estimate for your own selection.
+With the 14 default resolvers over UDP and DoH on IPv4, Quick takes about 3 minutes, Standard about 9, and Thorough about 18. The tiles show the estimate for your own selection.
 
 Half of the common domains are looked up in bursts of 8, and the rest one at a time. Every server gets the same domains, the same bursts and the same zones for uncached lookups.
 
 These 4 lengths never change within a version. Tests of one length can always be compared. Under them is **Custom**, a length you set yourself in Settings (section 7). Custom tests appear in Results and can be compared. They do not count toward a recommendation, because their length can change from test to test. **Set up Custom test** (or **Edit Custom test**) opens Settings > Limits and scoring.
 
-**Protocols.** Select the ways of asking DNS that you want to compare:
+Under the tiles, every choice has one line that says what is selected now. Click a line to open it.
+
+### Protocols
+
+Select the ways of asking DNS that you want to compare:
 
 | Protocol | Port | Used by |
 | --- | --- | --- |
@@ -135,32 +160,48 @@ These 4 lengths never change within a version. Tests of one length can always be
 | DoH3, DNS over HTTP/3 | UDP 443 | Some apps. Some networks block it. |
 | DoQ, DNS over QUIC | UDP 853 | Some apps and routers. Some networks block it. |
 
-When a test starts, Resolvent checks whether this network refuses any selected protocol (some routers refuse DoT or block QUIC on purpose). A refused protocol is not tested, the test lists it as not tested with the reason "This network refuses …", and it never counts against a resolver.
+Before a test starts, Resolvent checks what this network lets through. It takes about 4 seconds.
 
-**Internet protocol.** IPv4 only (recommended for most networks), IPv6 only, or both. Testing both shows whether one is faster on this network and takes about twice as long. The IPv6 choices say "Not available on this network" and stay off when the network has no IPv6.
+| What it finds | What happens |
+| --- | --- |
+| A protocol is refused or silently dropped | The protocol is not tested. The list of servers that were not tested gives the reason, for example "This network does not let through DoQ on UDP port 853." It counts against no resolver. |
+| Unencrypted DNS is redirected | UDP and TCP to public servers are not tested, because they would measure whatever answers in their place. The message says that the cause can be on the network or on this PC, for example a DNS app. Encrypted protocols are tested, and so is Automatic DNS. |
+| Nothing answers over any protocol | The test does not start: "The internet cannot be reached from this PC." |
+
+### Internet protocol
+
+IPv4 only (recommended for most networks), IPv6 only, or both. Testing both shows whether one is faster on this network and takes about twice as long. Resolvent sends real lookups over IPv6 when it reads the network. The IPv6 choices are gray when no answer comes back. An IPv6 address alone does not mean that IPv6 works.
 
 ### Resolvers
 
-The card title says how many resolvers are selected. The list shows every resolver Resolvent knows, with its protocols. Click a resolver to add it to the test or remove it. **Select defaults** selects Automatic DNS and 11 widely used public resolvers, and **Clear selection** clears the list. Tags mark resolvers that filter ("Blocks malware", "Family filter", "Blocks ads"), and Automatic DNS has the tag "Comparison point". Hover over a resolver for notes about it.
+The line says how many resolvers are selected. The list shows every resolver Resolvent knows, with its protocols. Click a resolver to add it to the test or remove it. **Find a resolver** filters the list. **Select defaults** selects Automatic DNS and 13 widely used public resolvers, **Select all** selects every resolver in the list, and **Clear selection** clears it. Tags mark resolvers that filter ("Blocks malware", "Family filter", "Blocks ads"), and Automatic DNS has the tag "Comparison point". Hover over a resolver for notes about it. `docs/resolver-sources.md` names the source of every address.
 
 Keep Automatic DNS selected. Every other server is compared with it. Without it, the results cannot say how much faster or slower a server is than the DNS your network uses now. If the network gives out a server that is also a selected resolver (a router set to give out 1.1.1.1, for example), that server is tested once, under the resolver's name.
 
 To add your own resolvers or hide ones you never use, see section 7.
+
+### Domain lists
+
+This line shows the lists that are on. Every list that is on is used in every built-in test. **Edit lists** opens them in Settings (section 7).
+
+### Wi-Fi
+
+On Wi-Fi, this line shows the signal strength (as a percentage, with dBm when known), the band, the channel, and the Wi-Fi standard. Above 70% is a strong signal. Below 40% can make results vary from minute to minute. A weak signal or a crowded channel makes every server slower at random moments. Move closer to the router or use a cable for the test. The details are saved with each test.
 
 ### Before you test
 
 Downloads, streaming, and updates use the same connection as the test. They make every server look slower at random moments. Before you start:
 
 - Keep the PC awake and plugged in. **Power and sleep** opens the page where you set sleep to Never while plugged in (needed for Overnight tests).
-- Pause downloads and updates. **Windows Update** opens the page with **Pause updates**.
-- Close apps that stream or sync files. **Task Manager** opens it. On the Processes tab, the Network column shows which apps use the connection.
-- **Wi-Fi settings** (or **Ethernet settings**), **Network adapters**, **VPN**, and **Windows Security** open the matching Windows pages.
+- Pause downloads and updates. **Windows Update** opens the page with **Pause updates**. On Linux, the button is **Software updates**.
+- Close apps that stream or sync files. **Task Manager** (Linux: **System monitor**) shows which apps use the connection.
+- The other buttons open the matching network settings.
 
 None of these buttons changes anything by itself. When you start, Resolvent also checks for antivirus web protection, VPNs, ad blockers, and DNS apps (section 4).
 
-### Start test
+### The panel at the right
 
-The last card sums up the test: the estimated time, the number of lookups, the number of servers, and the data it uses. If some resolver and protocol combinations cannot be tested, it says how many and gives the reason for one of them. **Start test** opens the safety checks. It stays off on a locked network, while a test runs, and until at least 1 resolver and 1 protocol are selected.
+It shows the estimated time, the number of resolvers and servers, the protocols, the number of lookups, and the data the test uses. **Start test** opens the safety checks. When it is off, the line above it says why, for example that no resolver is selected.
 
 ## 4. Safety checks
 
@@ -168,12 +209,14 @@ Before every test, Resolvent asks you to confirm 4 things, one at a time ("Safet
 
 | Check | Why | Confirmation | Button |
 | --- | --- | --- | --- |
-| 1. Turn off antivirus web protection (shown in red) | Web protection can open each encrypted connection to inspect it. That adds delay to DNS over HTTPS, TLS, and QUIC, and can change which servers look fastest. Turn it off for the length of the test, then turn it back on. | Web protection is off, or my antivirus has none | Open Windows Security |
+| 1. Turn off antivirus web protection (shown in red) | Web protection can open each encrypted connection to inspect it. That adds delay to DNS over HTTPS, TLS, and QUIC, and can change which servers look fastest. Turn it off for the length of the test, then turn it back on. | Web protection is off, or my antivirus has none | Open Windows Security (Windows) |
 | 2. Disconnect from any VPN | A VPN sends DNS and all other traffic through another network, so the results would measure the VPN's network instead of this one. | No VPN is connected | Open VPN settings |
 | 3. Pause ad blockers and network filters | Ad blockers and filters that work on the whole PC can answer or block lookups before they reach a server. Browser extensions do not affect the test. | No ad blocker or filter is running on this PC | Open Installed apps |
 | 4. Close DNS apps | A DNS app or a DNS server on this PC can answer lookups in place of the servers being tested. | No DNS app is running | Open Installed apps |
 
-With Bitdefender, turn off web protection this way: open Bitdefender, click **Protection**, click **Settings** in the Online Threat Prevention panel, and turn off **Encrypted web scan**. Turn it on again after the test.
+On Linux, the buttons open the system monitor and the network settings, because the lists of installed apps differ between systems.
+
+With Bitdefender on Windows, turn off web protection this way: open Bitdefender, click **Protection**, click **Settings** in the Online Threat Prevention panel, and turn off **Encrypted web scan**. Turn it on again after the test.
 
 In check 1, Resolvent also checks the certificates of 1.1.1.1, 8.8.8.8, and 9.9.9.9. If something on the PC or network decrypts HTTPS, a red box says "HTTPS connections are being decrypted on this PC or network" and names the certificate's issuer. **Continue** stays off until that stops. **Check again** looks again for running security apps and HTTPS decryption after you change the setting.
 
@@ -200,9 +243,11 @@ The top card shows the network name and what the test is doing, for example "Sen
 
 Resolvent asks the servers in random order at a steady pace. It pings your router once a second. When the router ping jumps (for example when the microwave disturbs the Wi-Fi), the lookups from that moment are excluded for every server alike. The same happens when UDP lookups to at least 4 DNS providers go unanswered within 2 seconds, because such a loss happens on your own connection. A server with too many errors within 30 seconds is paused for 60 seconds. The usual cause is a limit of its DNS provider. A server paused 3 times is stopped. When most servers fail at once, the problem is the network. Every server is then paused for 30 seconds, and that time is excluded.
 
-**Stop test** ends the test at once. The results cover what was measured until then, and a stopped test does not count toward a recommendation. A test also ends early when the network changes during the test or when Resolvent is closed. The results then begin with the reason, for example "The test ended early because you stopped it."
+**When the internet drops out**, the test waits and says so. When the connection has been stable for a moment, it goes on by itself and asks the lost lookups again, so an outage costs no server anything. After 10 minutes without internet, a red dialog appears over the window with the time so far. It stops nothing. You can close it, and it leaves by itself when the internet is back. After 4 hours, the test ends and keeps what it has measured.
 
-When the test ends, the card says "Test finished" and shows the main findings, with **View results** and **New test**. If you were working in another window, Resolvent's taskbar button flashes. While a test runs, the taskbar button also shows its progress in green. **Turn web protection back on if you turned it off for this test.**
+**Stop test** ends the test at once. The results cover what was measured until then, and a stopped test does not count toward a recommendation. A test also ends early when this PC joins another network or when Resolvent is closed. Losing the same network for a while, for example when the router restarts, only pauses it. The results then begin with the reason, for example "The test ended early because you stopped it."
+
+When the test ends, the card says "Test finished" and shows the main findings, with **View results** and **New test**. If you were working in another window, Resolvent's taskbar button flashes on Windows, and Linux shows a notification. While a test runs, the taskbar button also shows its progress. On Linux, docks that know this signal do too (KDE, Dash to Dock). **Turn web protection back on if you turned it off for this test.**
 
 ## 6. Results
 
@@ -210,7 +255,15 @@ The Results page has 3 views: **One test**, **Compare**, and **Decide**.
 
 ### One test
 
-On the left (or at the top on a narrow window) is the **Tests** card with the list of your tests, newest first. Each test shows its network, then its date, length, and time of day (peak or off-peak). Click one to see it. On a narrow window, **Choose another test** opens the list. The cards read from top to bottom, the answer first.
+On the left (or at the top on a narrow window) is the **Tests** card with the list of your tests, newest first. Each test shows its network, then its date, length, and time of day (peak or off-peak). Click one to see it. On a narrow window, **Choose another test** opens the list.
+
+The name of the test and 3 views stay at the top while you scroll:
+
+| View | Cards |
+| --- | --- |
+| Overview | Fastest server, Main results, Servers for each device, Score by server with the details of one server |
+| Charts | Lookup times during the test, Consistency, Fastest server for each protocol, Lookup time by domain |
+| All numbers | All servers, Not ranked, Notes on this result |
 
 **Fastest server.** The feature card names the fastest server. If it is Automatic DNS, the eyebrow says "Fastest server, Automatic DNS".
 
@@ -292,7 +345,9 @@ While a test is shown, the window's title names it, for example "PLDT Deco, 3 De
 - a table with every number of every server, which sorts by any column
 - how the test was measured: its speed limits, lists, weights, router ping and events
 
-The bar at the top jumps to a section. It becomes a small button while you scroll down. The round button switches between light and dark. On a phone, wide tables and charts scroll sideways. Without scripts, the page still shows everything. Printing opens every details section.
+The report is laid out like the window. **Overview**, **Charts** and **All numbers** are 3 views, and the sidebar jumps to a section in any of them. In a narrow window and on a phone, a bar at the top takes the place of the sidebar. It becomes a small button while you scroll down, and the button opens the list of sections. The round button switches between light and dark. On a phone, wide tables and charts scroll sideways. Without scripts, the page shows all three views below each other. Printing does the same and opens every details section.
+
+A test from an earlier version gets a report in the current look when you open it in Results, because Resolvent then judges it by the current rules. Files you copied elsewhere stay as they are.
 
 ### Compare
 
@@ -311,7 +366,7 @@ A brief slowdown can affect one test. Resolvent recommends a DNS change for a ne
 - 2 tests off-peak,
 - on at least 2 different days.
 
-A test counts as a peak test when most of it ran inside the network's peak hours. A test that starts at 6:50 PM and runs until 7:40 PM is a peak test with the default peak hours. Quick, Overnight, and Custom tests, tests that ended early, and tests imported from Resolvent 1.2.0 do not count toward a recommendation. Tests from Resolvent 2.0.0 do not count either, because 2.1.0 measures differently (section 13). You can still compare them.
+A test counts as a peak test when most of it ran inside the network's peak hours. A test that starts at 6:50 PM and runs until 7:40 PM is a peak test with the default peak hours. Quick, Overnight, and Custom tests, tests that ended early, and tests imported from Resolvent 1.2.0 do not count toward a recommendation. Tests from versions before 3.0.0 do not count either, because 3.0.0 looks up more domains (section 13). You can still compare them.
 
 A server is recommended for the network when it was in every counted test, was ranked in all of them, and was tied with the fastest in at least 3 of every 4 of them.
 
@@ -342,7 +397,7 @@ A good plan for one network is to run a Standard test one evening at peak hours 
 
 ### Import results from Resolvent 1.2.0
 
-**Import 1.2.0 results** (under the list of tests, or beside **Choose another test** on a narrow window) opens a folder picker. Choose the folder that holds the 1.2.0 run folders (each run folder has `run.json` and `raw.jsonl`), or a single run folder. Resolvent copies them to `Documents\Resolvent\imported` and analyzes them again with the current rules, which takes a few seconds per test. The original files are not changed. Imported tests appear in the list as "Imported from 1.2.0" and can only be viewed and compared. A note says how many tests were imported and why any were skipped, for example "already imported".
+**Import 1.2.0 results** (under the list of tests, or beside **Choose another test** on a narrow window) opens a folder picker. Choose the folder that holds the 1.2.0 run folders (each run folder has `run.json` and `raw.jsonl`), or a single run folder. Resolvent copies them to the folder `imported` in the results folder and analyzes them again with the current rules, which takes a few seconds per test. The original files are not changed. Imported tests appear in the list as "Imported from 1.2.0" and can only be viewed and compared. A note says how many tests were imported and why any were skipped, for example "already imported".
 
 ## 7. Settings
 
@@ -383,7 +438,26 @@ The **Resolver list** shows every resolver, built in or added by you, with its D
 
 ### Domains
 
-The **Domain lists** are the domains a test looks up. The built-in lists cover websites, apps, and games commonly used in the Philippines and worldwide. Each list shows how many domains it has, whether it is in built-in tests or Custom tests only, and where it comes from.
+The **Domain lists** are the domains a test looks up. The built-in lists cover websites, apps, and games commonly used in the Philippines and worldwide:
+
+| List | Contents | Domains |
+| --- | --- | --- |
+| `cdn` | Content delivery networks and static files | 36 |
+| `ph-local` | Philippine websites: news, internet providers, banks, e-wallets, government and shopping | 35 |
+| `ph-services` | Philippine services: government offices, banks, couriers, airlines, food and jobs | 18 |
+| `ph-popular` | Websites from other countries that people in the Philippines open more than most | 16 |
+| `asia-popular` | Popular in Southeast and East Asia | 14 |
+| `app-backends` | The servers that phone apps contact | 39 |
+| `global` | Popular websites and apps worldwide | 51 |
+| `work` | Email, office apps and meetings | 6 |
+| `gaming` | Game stores, launchers and chat | 16 |
+| `switch2` | Nintendo Switch 2 services | 10 |
+| `adult-misc` | Adult and torrent websites | 11 |
+| `gambling` | Online casino and betting websites | 10 |
+| `legacy` | Top websites from 2008. Off by default | 40 |
+
+A test never opens these websites. It only looks up their addresses, and connects to some of them to see how near they are. `docs/METHOD.md` tells how the names were picked.
+ Each list shows how many domains it has, whether it is in built-in tests or Custom tests only, and where it comes from.
 
 **Edit** opens a list, and **Add list** makes a new one, with these fields:
 
@@ -476,21 +550,21 @@ When you change scoring, each test is scored again with the new values the next 
 
 ### Appearance and files
 
-The **Theme** card has Automatic, Light, and Dark. Automatic matches the light or dark mode in Windows, and changes when Windows changes. Light and Dark stay fixed. **Open Windows color settings** opens Settings > Personalization > Colors, where light or dark mode and transparency effects are set.
+The **Theme** card has Automatic, Light, and Dark. Automatic matches the light or dark mode of the system, and changes with it. Light and Dark stay fixed. On Windows, **Open Windows color settings** opens Settings > Personalization > Colors, where light or dark mode and transparency effects are set.
 
-The **Motion** card has **Follow Windows** (the default), **Full**, and **Reduced**. Follow Windows uses the Windows setting Accessibility > Visual effects > Animation effects, and the card says whether it is on. Full keeps every animation, and Reduced keeps only short fades. With Battery Saver on, the moving loops (the radar sweep, the light behind the cards, and the live tiles) stop.
+The **Motion** card has **Follow Windows** or **Follow Linux** (the default), **Full**, and **Reduced**. The first uses Animation effects in the accessibility settings of the system, and the card says whether it is on. Full keeps every animation, and Reduced keeps only short fades. With Battery Saver on, the moving loops (the radar sweep, the light behind the cards, and the live tiles) stop.
 
 In the **Files and folders** card, **Open results folder** and **Open settings folder** open the folders in section 8.
 
 ## 8. Files and folders
 
-| What | Where |
-| --- | --- |
-| Test results, one folder per test | `Documents\Resolvent\runs` |
-| Imported 1.2.0 tests | `Documents\Resolvent\imported` |
-| Your settings, added resolvers, domain lists, and network names | `%APPDATA%\Resolvent` |
-| Window size and theme | `%APPDATA%\Resolvent\window.json` |
-| Errors from the test engine (this start and the one before) | `%APPDATA%\Resolvent\engine.log` and `engine.old.log` |
+| What | Windows | Linux |
+| --- | --- | --- |
+| Test results, one folder per test | `Documents\Resolvent\runs` | `~/Documents/Resolvent/runs` |
+| Imported 1.2.0 tests | `Documents\Resolvent\imported` | `~/Documents/Resolvent/imported` |
+| Your settings, added resolvers, domain lists, and network names | `%APPDATA%\Resolvent` | `~/.config/resolvent-app` |
+| Window size and theme | `window.json` in the settings folder | The same |
+| Errors from the test engine (this start and the one before) | `engine.log` and `engine.old.log` in the settings folder | The same |
 
 Each test folder holds:
 
@@ -506,14 +580,20 @@ Each test folder holds:
 
 The settings folder holds only your changes. The built-in lists ship inside the app. An update can improve them without overwriting your changes. Uninstalling Resolvent keeps both folders.
 
-## 9. Tests from PowerShell
+## 9. Tests from a terminal
 
-The installed app can run a test without the window. It runs the same checks first, and it refuses to start on the locked network or when something decrypts HTTPS.
+The installed app can run a test without the window. It runs the same checks first, and it refuses to start when something decrypts HTTPS. In PowerShell on Windows:
 
 ```powershell
 $exe = "$env:LOCALAPPDATA\Programs\Resolvent\Resolvent.exe"
 Start-Process $exe -ArgumentList '--test','--profile','standard','--out',"$HOME\rv-test.json",'--log',"$HOME\rv-test.log" -Wait
 Get-Content "$HOME\rv-test.log"
+```
+
+On Linux:
+
+```
+resolvent --test --profile standard --out ~/rv-test.json --log ~/rv-test.log
 ```
 
 | Option | Values |
@@ -526,7 +606,7 @@ Get-Content "$HOME\rv-test.log"
 | `--out` | The file for the short JSON result |
 | `--log` | The file for the progress lines |
 
-The log ends with the main findings, starting with a line such as "The fastest server is …". Exit code 0 means the test finished, 1 means it failed, and 3 means a check refused it (no network, the locked network, or HTTPS decryption). Results go to `Documents\Resolvent\runs`, like tests from the window.
+The log ends with the main findings, starting with a line such as "The fastest server is …". Exit code 0 means the test finished, 1 means it failed, and 3 means that a check refused it, because the network or the internet is missing or something decrypts HTTPS. Results go to the results folder, like tests from the window.
 
 ## 10. Troubleshooting
 
@@ -535,9 +615,12 @@ The log ends with the main findings, starting with a line such as "The fastest s
 | "Resolvent could not start" | Close Resolvent and open it again. If it happens again, send the message on the panel. |
 | The Wi-Fi card says "Wi-Fi details unavailable" | Optional. Use **Open location settings** and turn on **Let desktop apps access your location**. Testing works without it. |
 | A red box in safety check 1 says HTTPS connections are being decrypted | Your antivirus or network decrypts HTTPS. Turn off its HTTPS or encrypted web scanning, or leave the VPN or work network that does this, then click **Check again**. |
-| A protocol is listed as not tested because this network refuses it | Your router or network refuses it. That is not a fault, and it does not count against any resolver. |
+| A protocol is listed as not tested because this network refuses it or does not let it through | Your router or network blocks it. That is not a fault, and it does not count against any resolver. |
+| UDP and TCP are not tested because something answers all unencrypted DNS itself | The router, the internet provider, or an app on this PC redirects DNS. Close DNS apps and test again. If it stays, the router or the provider does it, and only encrypted protocols can be compared. |
+| "The internet cannot be reached from this PC" | Check the connection, then start the test again. |
+| A red dialog says "No internet for … minutes" during a test | The test waits and goes on by itself. Close the dialog or leave it. |
+| The dock on Linux shows a plain network icon | That is version 1.2.0. Section 1 tells how to remove it. |
 | Every server looks slow | Check the Wi-Fi signal, close apps that use the network (Task Manager, Network column), and test again. The router ping in the results shows whether the connection itself was steady. |
-| The network shows as locked | Only the Converge network with the Flint 2 router is locked. Its DNS is tested with the Linux version of Resolvent. If the card says the router's MAC address and the internet provider could not be read, click **Detect again** in a moment. |
 | **Add resolver** stays off | The editor says why under the form: a name is missing, no server is entered, or lines marked in red need a fix. Encrypted protocols need the server's hostname from the DNS provider's documentation. |
 
 ## 11. Privacy
@@ -545,43 +628,43 @@ The log ends with the main findings, starting with a line such as "The fastest s
 Resolvent has no account, sends no usage data, and does not check for updates. Besides the lookups to the servers you select, it sends only these:
 
 - When it detects the network: a DNS query to OpenDNS that returns your public address, a DNS query to Team Cymru (through 1.1.1.1, or 8.8.8.8 when 1.1.1.1 is slow) for the name of your internet provider, and a DNS query to 1.1.1.1 for the name of the nearest Cloudflare data center.
+- Before a test: lookups of `example.com` through 1.1.1.1, 8.8.8.8, 9.9.9.9, 94.140.14.140 and 223.5.5.5 over the protocols you selected, to see what this network lets through. To find redirected DNS, a lookup goes to 3 addresses where no server exists, and 4 DNS providers are asked for the name of their server.
 - Before a test: a TLS handshake with 1.1.1.1, 8.8.8.8, and 9.9.9.9 to check that nothing decrypts HTTPS, and DoH lookups through Cloudflare or Google for the addresses of encrypted resolvers that are listed by hostname.
-- During a test: one ping a second to your router, HTTPS connections to the addresses that servers return (to see which answer is nearest), and Team Cymru lookups for the networks of those addresses.
+- When it detects the network: one lookup over IPv6 to 3 of these servers, to see whether IPv6 works.
+- During a test: one ping a second to your router, a connection to 1.1.1.1, 8.8.8.8 or 9.9.9.9 every 15 seconds to notice an outage, HTTPS connections to the addresses that servers return (to see which answer is nearest), and Team Cymru lookups for the networks of those addresses.
 
 ## 12. Planned releases
 
-These are not in 2.1.0. Each is described, with what has to be settled first, in `docs/future-releases.md` in the repository:
+These are not in 3.0.0. Each is described, with what has to be settled first, in `docs/future-releases.md` in the repository:
 
-- Testing on the Converge and Flint 2 network. Testing is turned off there today.
-- One installer for Windows and Linux.
-- Domain and resolver lists from the internet.
 - Saving a report as a PDF.
+- A version for people outside the Philippines, with domain lists for each region.
 
-## 13. Changes in 2.1.0
+## 13. Changes in 3.0.0
 
-**Measurement**
+**Systems**
 
-- Tests send up to 20 lookups a second instead of 10. A test takes about half as long. Each server still gets at most 2 a second on average.
-- Half of the common domains are looked up in bursts of 8.
-- Every server gets the same zones for uncached lookups. Before, the zones differed from server to server, and in the 8 long tests the slowest zone took about three times as long as the fastest.
-- More lookups open a new connection: 12 per encrypted server and round in a Standard test instead of 4.
-- DNS over HTTPS is timed at the connection itself, without the work around it.
+- Resolvent runs on Windows 11 and on Linux from the same code. It replaces version 1.2.0 for Linux.
+- It is free software under the GNU General Public License, version 3.
 
-**Scoring**
+**Tests**
 
-- Servers are compared domain by domain. On 8 long tests, the list of servers tied with the fastest became less than half as long. When one half of a test called a server slower, the other half disagreed 7% of the time instead of 11%.
-- The wait before a resent UDP lookup counts in full. Before, the cap on the slowest 1% hid most of it.
-- Encrypted servers carry a share of the time that new connections cost.
-- Packet loss that hits several DNS providers at once is set aside for every server alike.
-- Tests from before 2.1.0 are shown and compared. They do not count toward a recommendation.
+- No network is locked any more. Before a test, Resolvent finds redirected DNS and blocked protocols, also when a network drops them without an answer.
+- IPv6 is offered only when a real lookup over IPv6 worked.
+- A test waits for up to 4 hours when the internet drops out, and asks the lost lookups again.
+- 95 more domains: Philippine services, websites popular in the Philippines and in Asia, more servers of phone apps, and gambling websites in a list of their own. A Standard test takes about 9 minutes instead of 6.
+- 7 more public resolvers, and more protocols or addresses for 18 others. `docs/resolver-sources.md` lists the source of each.
+- Tests from before 3.0.0 are shown and compared. They do not count toward a recommendation, because they looked up fewer domains.
 
-**Window and report**
+**Window**
 
-- The report has a new layout and more numbers.
-- A test opens in about a quarter of the time, and an idle window draws a quarter of the frames.
-- Tips and notes are shorter, with one sentence per line. Text in dark mode has more contrast.
-- The taskbar button gets its icon again a few seconds after the window opens. This replaces the blank icon that 2.0.0 sometimes showed on the first start from the installer.
+- The Test page has one line for each choice, and a panel with the time, the size and the start button that stays in view.
+- Results show an overview, the charts or all numbers, with the name of the test fixed at the top.
+- Pages scroll more smoothly, and the wheel works everywhere on a page.
+- Resolvent has its own fonts and icons.
+
+Section 13 of the manual of each earlier version, and `CHANGELOG.md`, list the older changes.
 
 ## About
 
-Resolvent is made by Vince Andrei B. Retutal. Email: varetutalisawesome@gmail.com. Discord: `_vret`. Copyright © 2026 Vince Retutal. The About page in the app also has these, with a link to Resolvent on GitHub.
+Resolvent is made by Vince Andrei B. Retutal. Email: varetutalisawesome@gmail.com. Discord: `_vret`. Copyright © 2026 Vince Retutal. The About page in the app also has these, with a link to Resolvent on GitHub. Its last line names the build, for example "Build 8d8ba06 of 31 December 2026". It tells two builds with the same version number apart. `resolvent --version` prints it too.

@@ -1,6 +1,6 @@
 """A test without the window: `Resolvent.exe --test`.
 
-It runs the same checks as the window (network lock, certificate interception), then the test, and
+It runs the same checks as the window (redirected and blocked DNS, certificate interception), then the test, and
 writes the reports to the usual folder. Progress goes to --log (and to the console when there is one),
 and a short JSON result goes to --out. Exit codes: 0 finished, 1 failed, 3 refused by a check.
 """
@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 from typing import Any, TextIO
 
-from . import config, networks, plan, safety, session, winnet
+from . import config, identity, networks, plan, safety, session, winnet
 
 
 def _writer(log: TextIO | None) -> Any:
@@ -79,14 +79,12 @@ async def run_test(profile: str, resolvers: str, protocols: str, family: str, bu
             f"IPv6 {'yes' if net.ipv6 else 'no'})")
         ad = snap.adapter
         if ad and ad.dns_manual:
-            say(f"DNS: Windows uses {', '.join(snap.dns) or 'none'} (typed in by you)"
+            say(f"DNS: {identity.SYSTEM} uses {', '.join(snap.dns) or 'none'} (typed in by you)"
                 + (f". This network hands out {', '.join(ad.dns_dhcp)}, and that is what is tested as "
                    "\"This network's DNS\"." if ad.dns_dhcp else
-                   ". The servers this network hands out could not be read. The ones Windows uses are tested."))
+                   ". The servers this network hands out could not be read. The ones in use are tested."))
         else:
             say(f"DNS: {', '.join(snap.network_dns) or 'none'} (from this network)")
-        if net.locked:
-            return {"ok": False, "code": 3, "detail": net.lock_reason, "network": net.to_dict()}
         say("Checking for software that changes DNS, and for certificate interception")
         rep = safety.check(snap)
         icpt = await safety.intercept_check()

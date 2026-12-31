@@ -65,7 +65,7 @@ def test_compare_names_the_network_provider_and_warm_tests(tmp_path, monkeypatch
 def test_the_report_has_every_view_and_reads_old_summaries(tmp_path, monkeypatch):
     made, sums = _samples(tmp_path, monkeypatch)
     page = report.html_report(sums[3], report.network_decision(sums[3]))
-    for words in ("The fastest server in this test", "This counts the tests saved when this report was written", "Score by server",
+    for words in ("Fastest server", "This counts the tests saved when this report was written", "Score by server",
                   "Servers for each device", "Lookup times by server", "Consistency", "Lookup time by kind", "Fastest server for each protocol",
                   "Lookup times during the test", "Lookup time by domain", "Every number by server", "Details by server",
                   "How this test was measured", "Notes on this result"):
@@ -77,6 +77,13 @@ def test_the_report_has_every_view_and_reads_old_summaries(tmp_path, monkeypatch
     for r in sums[3]["per_name"]:
         assert f">{escape(r['q'])}<" in page
     assert not re.search(r"(src|href)=[\"']?https?:", page) and "url(http" not in page     # nothing loaded from outside
+    # Three views like the window. Without a script, and on paper, they follow each other
+    assert re.findall(r'<div class=view id="(v-[a-z]+)"', page) == ["v-overview", "v-charts", "v-numbers"]
+    for part in ("result", "ranking", "devices", "speed", "time", "domains", "servers", "notes"):
+        assert page.count(f"id={part}") == 1 and page.count(f'href="#{part}"') == 2, part     # in the sidebar and in the list on phones
+    assert ".js .view{display:none}" in page and "@media print" in page
+    # The fonts of the window, inside the page
+    assert page.count("@font-face") == 4 and page.count("data:font/woff2;base64,") == 4
     # a summary from an older version (or imported from 1.2.0) lacks the new fields: the page still builds
     old = {k: sums[0][k] for k in ("analyzed_by", "run_id", "started", "profile", "profile_title", "time_of_day",
                                    "network", "headline", "devices", "local", "events")}

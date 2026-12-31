@@ -10,6 +10,12 @@ app lag        the engine checks four times a second that it is on time. If Wind
                CPU, sleep), the queries in flight are set aside, because their timing includes the pause.
 traffic        bytes in and out on the adapter every 5 seconds. Heavy traffic from other apps is shown in
                the report, since it can slow every answer.
+internet       every 15 seconds, and at once when most servers fail: is the internet still there?
+
+Lost internet does not end a test. The runner sends nothing until the connection has been back for 15 seconds,
+leaves the time without internet out for every server, and asks the lost lookups again. After 4 hours it gives
+up and saves what was measured. The engine (link lost) and the router test (router restarts) can hold the
+test in the same way with hold_for() and release().
 """
 
 from __future__ import annotations
@@ -22,16 +28,16 @@ import socket
 import sys
 import time
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, TextIO
 
-from . import __version__, networks, transports, winnet
+from . import __version__, netcheck, networks, transports, winnet
 from .config import Budget, Config, Profile
 from .dnsmsg import is_public_ip
 from .pacing import Backoff, Bucket, Interval
-from .plan import PROTO_LABEL, Plan, Task, Unit
+from .plan import BURST_SIZE, PROTO_LABEL, Plan, Task, Unit
 from .stats import count, median, wilson
 
 LOOKAHEAD = 8
@@ -45,6 +51,10 @@ DRAIN_LIMIT_S = 45          # answer probes still queued when the DNS queries en
 OWNER_PARALLEL = 8          # owner lookups in flight at once (each waits on a DNS round trip)
 LAG_TICK_S = 0.25
 PROGRESS_EVERY_S = 1.0
+HOLD_LIMIT_S = 4 * 3600.0    # how long a test waits for the internet before it ends with what it has
+MAX_SERVER_PAUSES = 3       # after that, servers that keep failing are stopped one by one
+MAX_AGAIN = 3               # a lookup is asked again at most this often
+REPEAT_FRESH_S = 60.0       # after a longer pause, a repeated name is no longer sure to be in the cache
 
 Emit = Callable[[dict[str, Any]], None]
 
@@ -89,10 +99,26 @@ def covered_s(spans: list[tuple[float, float]]) -> float:
     return total
 
 
+def span_text(seconds: float) -> str:
+    """45 seconds, 12 minutes, 1 hour 5 minutes."""
+    s = round(seconds)
+    if s < 60:
+        return count(s, "second")
+    m = round(s / 60)
+    if m < 60:
+        return count(m, "minute")
+    return count(m // 60, "hour") + (f" {count(m % 60, 'minute')}" if m % 60 else "")
+
+
 class Runner:
+    CHECK_EVERY_S = 15.0        # between two checks of the internet while the test runs
+    RETRY_EVERY_S = 3.0         # between two checks while it is gone
+    STABLE_CHECKS = 5           # checks in a row that must succeed before the test goes on
+
     def __init__(self, cfg: Config, prof: Profile, plan: Plan, budget: str, outdir: Path,
                  gateway: str = "", adapter_index: int | None = None, network_dns: list[str] | None = None,
-                 emit: Emit | None = None, ping: Callable[[str], float | None] | None = None):
+                 emit: Emit | None = None, ping: Callable[[str], float | None] | None = None,
+                 online: Callable[[], Awaitable[bool]] | None = None):
         self.cfg, self.prof, self.plan = cfg, prof, plan
         self.out = outdir
         self.emit_cb = emit or (lambda _ev: None)
@@ -103,6 +129,19 @@ class Runner:
         self.ping_fn = ping or winnet.ping
         self.stop = False
         self.stop_reason = ""
+        self._online = online or self._ask_online
+        self.can_check = False                    # the check works on this network (tried once at the start)
+        self.holding = False
+        self.offline_since: float | None = None   # wall time, while the internet is gone
+        self.wait_kind, self.wait_since = "", 0.0       # what it waits for now, and since when
+        self.waiting_for: dict[str, str] = {}     # reasons from outside to wait, such as "link" or "router"
+        self.held_s = 0.0
+        self.server_pauses = 0
+        self.last_online = time.time()
+        self.lost: deque[tuple[float, UnitState, Task]] = deque(maxlen=4000)      # lookups without a real answer
+        self.came_back: Callable[[], Awaitable[str]] | None = None    # after a hold: "" or a reason to stop
+        self.answered_by_hour: dict[int, int] = {}
+        self._hold_task: asyncio.Task | None = None
         self.pause_until = 0.0
         self.disturbed: list[tuple[float, float, str]] = []
         self.events: list[dict[str, Any]] = []
@@ -236,6 +275,154 @@ class Runner:
                                    "out_bps": round(dout * 8 / dt)})
             prev, t_prev = cur, t
 
+    # ------------------------------------------------------------ lost internet
+    async def _ask_online(self) -> bool:
+        """Any family that this test uses is enough: a network can have only one of the two."""
+        families = {"ipv6" if ":" in u.unit.ip else "ipv4" for u in self.units.values()} or {"ipv4"}
+        return any(await asyncio.gather(*(netcheck.online(f) for f in sorted(families))))
+
+    async def _check_online(self) -> bool:
+        try:
+            ok = await self._online()
+        except Exception:  # noqa: BLE001  (a check that breaks says nothing about the internet)
+            ok = True
+        if ok:
+            self.last_online = time.time()
+        return ok
+
+    async def _nap(self, seconds: float) -> None:
+        end = time.monotonic() + seconds
+        while not self.stop and (left := end - time.monotonic()) > 0:
+            await asyncio.sleep(min(0.5, left))
+
+    async def internet_monitor(self) -> None:
+        self.can_check = await self._check_online()
+        while not self.stop and self.can_check:
+            await self._nap(self.CHECK_EVERY_S)
+            if self.stop or self.holding or await self._check_online():
+                continue
+            self._begin_hold()
+
+    def hold_for(self, key: str, reason: str) -> None:
+        """Wait from now on, until release(key). The reason is a sentence for the user."""
+        self.waiting_for[key] = reason
+        self._begin_hold()
+
+    def release(self, key: str) -> None:
+        self.waiting_for.pop(key, None)
+
+    def _begin_hold(self) -> None:
+        if not self.holding and not self.stop:
+            self.holding = True         # at once, so the next lookup already waits
+            self._hold_task = asyncio.create_task(self._hold())
+
+    async def _hold(self) -> None:
+        try:
+            if not self.waiting_for and (not self.can_check or await self._check_online()):
+                self._servers_failed()
+                return
+            await self._wait_for_internet()
+        finally:
+            self.holding, self.offline_since, self.wait_kind = False, None, ""
+
+    async def _wait_for_internet(self) -> None:
+        t0, self.offline_since, before = time.monotonic(), time.time(), self.last_online
+        self._say_why()
+        good = 0
+        while not self.stop and good < self.STABLE_CHECKS:
+            if time.monotonic() - t0 > HOLD_LIMIT_S:
+                self.request_stop(f"the connection did not come back within {span_text(HOLD_LIMIT_S)}")
+                break
+            await self._nap(self.RETRY_EVERY_S)
+            self._say_why()
+            good = good + 1 if not self.waiting_for and (not self.can_check or await self._check_online()) else 0
+        reason = self.wait_kind
+        # Lookups sent before the pause still wait for an answer. They must be recorded inside the pause.
+        limit = time.monotonic() + self._hard_limit()
+        while any(u.inflight for u in self.units.values()) and time.monotonic() < limit:
+            await asyncio.sleep(0.1)
+        end, gone = time.time(), time.monotonic() - t0
+        start = min([t for t, _, _ in self.lost if t >= before] + [self.offline_since]) - 0.05
+        self.disturbed.append((start, end, "the internet connection was gone" if reason == "internet" else
+                               "the router was not in its normal state"))
+        self.held_s += gone
+        self.emit({"type": "online", "offline_s": round(gone, 1)})
+        if self.stop:
+            return
+        if self.came_back and (stop_why := await self.came_back()):
+            self.request_stop(stop_why)
+            return
+        n = self._ask_again(start, end)
+        await self._reopen()
+        self.event("Test resumed", f"The pause took {span_text(gone)}. That time counts for no server. "
+                   f"{count(n, 'lost lookup is', 'lost lookups are')} asked again.")
+
+    def _say_why(self) -> None:
+        """Tell the user what the test waits for, once per reason. A planned pause (schedule) can turn into a
+        real outage, for example when the modem does not come back in time."""
+        kind, why = next(iter(self.waiting_for.items()), ("internet", "The internet connection is gone."))
+        if self.wait_kind == kind:
+            return
+        if self.wait_kind and kind == "internet" and time.time() - self.last_online < 10:
+            return              # the reason is over and the internet is there: only waiting for it to be stable
+        self.wait_kind, self.wait_since = kind, time.time()
+        self.event("Test paused", f"{why} The test goes on by itself.", "warn")
+        self.emit({"type": "offline", "since": self.wait_since, "kind": kind, "why": why})
+
+    async def _reopen(self) -> None:
+        """New connections after an outage, so that no server's first lookup carries a dead connection."""
+        async def one(us: UnitState) -> None:
+            await self._close(us)
+            try:
+                await asyncio.wait_for(us.transport.open(), self.budget.query_timeout_s + 1)
+            except Exception:  # noqa: BLE001  (the next lookup opens it again and records the failure)
+                pass
+
+        await asyncio.gather(*(one(u) for u in self.units.values() if not u.disabled))
+
+    def _ask_again(self, start: float, end: float) -> int:
+        """Put lookups that the network lost between start and end back into their server's queue. Their
+        records stay in the raw data and are left out of the results with the rest of that time."""
+        back: dict[str, list[Task]] = {}
+        keep: deque[tuple[float, UnitState, Task]] = deque(maxlen=self.lost.maxlen)
+        for t, us, task in self.lost:
+            if not start <= t <= end:
+                keep.append((t, us, task))
+                continue
+            self.name_fail.pop(task.qname, None)
+            if us.disabled or task.again >= MAX_AGAIN:
+                continue
+            back.setdefault(us.unit.uid, []).append(task)
+            us.done -= 1
+            if t in us.fail_times:
+                us.fail_times.remove(t)
+                us.failed -= 1
+                self.counts["errors"] -= 1
+            self.counts["queries"] -= 1
+        self.lost = keep
+        long_gap = end - start > REPEAT_FRESH_S
+        for us in self.units.values():
+            us.consecutive_fail = us.strikes = 0
+            us.backoff.cancel_recent(end - start + 60)
+            if long_gap:
+                for x in us.queue:
+                    if x.kind == "repeat":      # its answer has left the cache by now, so ask it anew first
+                        x.kind, x.not_before = "popular", 0.0
+        n = 0
+        for uid, tasks in back.items():
+            sizes: dict[int, int] = {}
+            for x in tasks:
+                sizes[x.burst] = sizes.get(x.burst, 0) + 1
+            for x in tasks:
+                # A whole group goes out together again under a new number. The rest of a group goes one by one.
+                whole = x.burst and sizes[x.burst] == BURST_SIZE
+                name = f"again{x.again + 1}-{x.qname}" if x.kind == "uncached" else x.qname
+                kind = "popular" if x.kind == "repeat" and long_gap else x.kind
+                self.units[uid].queue.append(Task(kind, name, x.set_id, x.zone, x.rdtype, 0.0,
+                                                  x.burst + 1000 if whole else 0, x.again + 1))
+                n += 1
+        return n
+
     # ------------------------------------------------------------ answer probe lanes
     async def connect_lane(self) -> None:
         if not self.prof.answer_quality:
@@ -248,11 +435,14 @@ class Runner:
                 ip, n = await asyncio.wait_for(self.connect_q.get(), 1.0)
             except TimeoutError:
                 continue
-            while not bucket.ready():
-                await asyncio.sleep(bucket.wait_s())
+            while not bucket.ready() or self.holding:
+                await asyncio.sleep(max(0.05, bucket.wait_s()))
             bucket.take()
             t = time.time()
             ms = await transports.tcp_connect_ms(ip, 443, 2.0)
+            if ms is None and self.holding:         # the internet went away in between
+                await self.connect_q.put((ip, n))
+                continue
             self._w(self._probes, {"type": "connect", "t": round(t, 3), "ip": ip,
                                    "ms": None if ms is None else round(ms, 3)})
             if n < 2 and not self.dns_done.is_set():
@@ -269,7 +459,7 @@ class Runner:
                 host, ip, n = await asyncio.wait_for(self.http_q.get(), 1.0)
             except TimeoutError:
                 continue
-            while not gate.ready():
+            while not gate.ready() or self.holding:
                 await asyncio.sleep(0.1)
             gate.take()
             for path in self.plan.http_hosts.get(host, ["/"])[:1]:
@@ -368,7 +558,13 @@ class Runner:
             us.resent += 1
         outcome = r.parsed.outcome if (r.ok and r.parsed) else r.error
         excused = self._excused(us, task, r)
-        if not r.ok and any(a <= t_start <= b for a, b, _ in self.disturbed):
+        # A router without internet answers SERVFAIL, so that counts as lost here too.
+        if not r.ok or outcome in ("servfail", "refused"):
+            self.lost.append((t_start, us, task))
+        else:
+            hour = time.localtime(t_start).tm_hour
+            self.answered_by_hour[hour] = self.answered_by_hour.get(hour, 0) + 1
+        if not r.ok and (self.offline_since or any(a <= t_start <= b for a, b, _ in self.disturbed)):
             excused = True  # inside a network-problem range: not this resolver's fault
         if r.ok:
             us.consecutive_fail = 0
@@ -451,20 +647,31 @@ class Runner:
             self.event(f"Stopped testing {us.unit.label}", f"{us.disabled} {count(left, 'planned lookup was', 'planned lookups were')} not sent.", "warn")
 
     def _network_check(self) -> None:
-        """If most units fail at once, the problem is the network, not the resolvers: pause everything."""
+        """If most units fail at once, the problem is the network, not the resolvers. Look whether the internet
+        is still there. Nothing is sent until that is known."""
+        # Not again within 3 s of a check that found it: with 1 or 2 bad servers every failure would ask.
+        if time.monotonic() >= self.pause_until and time.time() - self.last_online > 3 and self._most_fail():
+            self._begin_hold()
+
+    def _most_fail(self) -> bool:
         live = [u for u in self.units.values() if not u.disabled]
-        if len(live) < 3 or time.monotonic() < self.pause_until:
+        return bool(live) and sum(1 for u in live if u.consecutive_fail >= 3) / len(live) >= 0.5
+
+    def _servers_failed(self) -> None:
+        """The internet works and still most servers fail: a short problem on the way. Pause for 30 seconds.
+        With 1 or 2 servers it can be the servers themselves, so then nothing is excused."""
+        live = [u for u in self.units.values() if not u.disabled]
+        if len(live) < 3 or not self._most_fail() or self.server_pauses >= MAX_SERVER_PAUSES:
             return
+        self.server_pauses += 1
         failing = sum(1 for u in live if u.consecutive_fail >= 3)
-        if failing / len(live) >= 0.5:
-            now = time.time()
-            self.pause_until = time.monotonic() + 30
-            self.disturbed.append((now - 20, now + 30, "most servers failed at once. The cause was the network"))
-            for u in live:
-                u.consecutive_fail = 0
-                u.backoff.cancel_recent(30)  # the errors that paused it were the network's
-            self.event("Network problem. Pausing for 30 seconds", f"{failing} of {len(live)} servers failed at the same "
-                       "time. Lookups from that time are excluded for every server.", "warn")
+        now = time.time()
+        self.pause_until = time.monotonic() + 30
+        start = min([t for t, _, _ in self.lost if t >= now - 20], default=now)
+        self.disturbed.append((start - 0.05, now + 30, "most servers failed at once. The cause was the network"))
+        self._ask_again(start - 0.05, now)
+        self.event("Network problem. Pausing for 30 seconds", f"{failing} of {len(live)} servers failed at the same "
+                   "time. Lookups from that time are excluded for every server.", "warn")
 
     def _eligible(self, us: UnitState, now: float) -> int | None:
         if us.disabled or us.inflight >= self.budget.per_unit_inflight or us.backoff.paused() or not us.queue:
@@ -481,9 +688,10 @@ class Runner:
             return i
         return None
 
-    async def _warmup(self) -> None:
+    async def _warmup(self, only: list[UnitState] | None = None) -> None:
         """Open every unit's connection (in parallel, still inside the global rate cap)."""
-        self.event("Connecting to servers", f"{count(len(self.units), 'server')} in this test")
+        units = only or list(self.units.values())
+        self.event("Connecting to servers", f"{count(len(units), 'server')} in this test")
 
         async def one(us: UnitState) -> None:
             err = ""
@@ -518,14 +726,14 @@ class Runner:
                 self.emit({"type": "unit-down", "unit": us.unit.uid, "label": us.unit.label, "why": us.disabled,
                            "optional": us.unit.optional})
 
-        await asyncio.gather(*(one(us) for us in self.units.values()))
+        await asyncio.gather(*(one(us) for us in units))
 
     async def _dispatch_round(self) -> None:
         pending: set[asyncio.Task] = set()
         while not self.stop:
             now = time.monotonic()
-            if now < self.pause_until:
-                await asyncio.sleep(0.5)
+            if self.holding or now < self.pause_until:
+                await asyncio.sleep(0.1)
                 continue
             active = [u for u in self.units.values() if u.queue and not u.disabled]
             if not active and not pending:
@@ -603,7 +811,9 @@ class Runner:
                 "units_live": sum(1 for u in self.units.values() if not u.disabled),
                 "units_off": sum(1 for u in self.units.values() if u.disabled),
                 # seconds of the test set aside so far (the PC paused, or most resolvers failed at once)
-                "set_aside_s": round(covered_s([(a, min(b, time.time())) for a, b, _ in self.disturbed]), 1)}
+                "set_aside_s": round(covered_s([(a, min(b, time.time())) for a, b, _ in self.disturbed]
+                                               + ([(self.offline_since, time.time())] if self.offline_since else [])), 1),
+                "waiting": {"kind": self.wait_kind, "s": round(time.time() - self.wait_since)} if self.wait_kind else None}
             if time.monotonic() - last_board >= 5:
                 last_board = time.monotonic()
                 board = []
@@ -650,10 +860,20 @@ class Runner:
     async def run(self) -> dict[str, Any]:
         self.started = time.monotonic()
         t0 = time.time()
-        monitors = [asyncio.create_task(c) for c in (self.ping_monitor(), self.lag_monitor(),
-                                                     self.traffic_monitor(), self.progress_loop())]
+        monitors = [asyncio.create_task(c) for c in (self.ping_monitor(), self.lag_monitor(), self.traffic_monitor(),
+                                                     self.progress_loop(), self.internet_monitor())]
         lanes = [asyncio.create_task(self.connect_lane()), asyncio.create_task(self.http_lane())]
         await self._warmup()
+        for _ in range(3):      # the internet went away while the connections opened
+            down = [u for u in self.units.values() if u.disabled_kind in ("unreachable", "not-offered")]
+            if self.stop or len(down) * 2 < len(self.units) or await self._check_online() and not self.waiting_for:
+                break
+            self._begin_hold()
+            while self.holding:
+                await asyncio.sleep(0.1)
+            for u in down:
+                u.disabled = u.disabled_kind = ""
+            await self._warmup(down)
         round_start = self.round_zero = time.monotonic()
         for rnd, per_unit in enumerate(self.plan.rounds):
             if self.stop:
@@ -695,6 +915,8 @@ class Runner:
             await self.asn_labels()
         stopped_early = self.stop
         self.stop = True
+        if self._hold_task:
+            await asyncio.gather(self._hold_task, return_exceptions=True)
         for m in monitors:
             m.cancel()
         await asyncio.gather(*monitors, return_exceptions=True)
@@ -703,6 +925,7 @@ class Runner:
         return {"started": t0, "finished": time.time(), "queries": self.counts["queries"],
                 "errors": self.counts["errors"], "stop_reason": self.stop_reason if stopped_early else "",
                 "disturbed": self.disturbed, "round_starts": self.round_starts, "max_lag_ms": round(self.max_lag_ms, 1),
+                "held_s": round(self.held_s, 1), "answered_by_hour": self.answered_by_hour,
                 "unit_status": {uid: {"disabled": u.disabled, "disabled_kind": u.disabled_kind, "done": u.done, "failed": u.failed,
                                       "backoff_pauses": u.backoff.pauses, "excused": u.excused,
                                       "retries": u.retries, "resent": u.resent} for uid, u in self.units.items()}}

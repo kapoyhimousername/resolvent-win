@@ -28,7 +28,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import winnet
+from . import linnet, winnet
 
 IS_WINDOWS = sys.platform == "win32"
 CATEGORIES = ("antivirus", "vpn", "adblock", "dnsapp")
@@ -82,6 +82,23 @@ KNOWN_PROCESSES: dict[str, tuple[str, str]] = {
     "dnsserverapp.exe": ("Technitium DNS Server", "dnsapp"), "unbound.exe": ("Unbound", "dnsapp"),
     "coredns.exe": ("CoreDNS", "dnsapp"), "smartdns.exe": ("SmartDNS", "dnsapp"),
 }
+# The same for Linux, by the name of the program (the kernel keeps its first 15 characters).
+LINUX_PROCESSES: dict[str, tuple[str, str]] = {
+    "openvpn": ("OpenVPN", "vpn"), "openvpn3-servic": ("OpenVPN", "vpn"), "wireguard-go": ("WireGuard", "vpn"),
+    "tailscaled": ("Tailscale", "vpn"), "zerotier-one": ("ZeroTier", "vpn"), "nordvpnd": ("NordVPN", "vpn"),
+    "expressvpnd": ("ExpressVPN", "vpn"), "protonvpn-app": ("Proton VPN", "vpn"), "protonvpn": ("Proton VPN", "vpn"),
+    "surfsharkd": ("Surfshark", "vpn"), "warp-svc": ("Cloudflare WARP", "vpn"), "vpnagentd": ("Cisco Secure Client", "vpn"),
+    "openconnect": ("OpenConnect", "vpn"), "mullvad-daemon": ("Mullvad VPN", "vpn"), "windscribe": ("Windscribe", "vpn"),
+    "pia-daemon": ("Private Internet Access", "vpn"), "charon": ("strongSwan", "vpn"), "charon-nm": ("strongSwan", "vpn"),
+    "portmaster-core": ("Portmaster", "adblock"), "opensnitchd": ("OpenSnitch", "adblock"),
+    "adguard-cli": ("AdGuard for Linux", "adblock"),
+    "adguardhome": ("AdGuard Home", "dnsapp"), "pihole-ftl": ("Pi-hole", "dnsapp"),
+    "nextdns": ("NextDNS", "dnsapp"), "dnscrypt-proxy": ("dnscrypt-proxy", "dnsapp"), "ctrld": ("Control D", "dnsapp"),
+    "stubby": ("Stubby", "dnsapp"), "unbound": ("Unbound", "dnsapp"), "dnsproxy": ("AdGuard dnsproxy", "dnsapp"),
+    "cloudflared": ("cloudflared", "dnsapp"), "coredns": ("CoreDNS", "dnsapp"), "smartdns": ("SmartDNS", "dnsapp"),
+    "blocky": ("blocky", "dnsapp"), "named": ("BIND", "dnsapp"),
+    "savd": ("Sophos", "antivirus"), "esets_daemon": ("ESET", "antivirus"), "bdsecd": ("Bitdefender", "antivirus"),
+}
 DEFENDER = "msmpeng.exe"
 
 VPN_WORDS = ("wireguard", "wintun", "tap-windows", "openvpn", "tailscale", "zerotier", "anyconnect",
@@ -128,7 +145,7 @@ def process_names() -> set[str]:
         out = set()
         for p in Path("/proc").glob("[0-9]*/comm"):
             try:
-                out.add(p.read_text().strip().lower() + ".exe")
+                out.add(p.read_text().strip().lower())
             except OSError:
                 continue
         return out
@@ -167,7 +184,7 @@ def process_names() -> set[str]:
 
 def system_proxy() -> str:
     if not IS_WINDOWS:
-        return ""
+        return linnet.proxy()
     import winreg
 
     try:
@@ -189,21 +206,18 @@ def system_proxy() -> str:
 
 def port53_in_use() -> bool:
     """True when something on this PC already listens on port 53 (a local DNS server or proxy)."""
+    if not IS_WINDOWS:
+        return bool(linnet.port53_listeners())
     for fam, addr in ((socket.AF_INET, "127.0.0.1"), (socket.AF_INET6, "::1")):
         try:
             s = socket.socket(fam, socket.SOCK_DGRAM)
         except OSError:
             continue
         try:
-            if IS_WINDOWS:
-                s.setsockopt(socket.SOL_SOCKET, getattr(socket, "SO_EXCLUSIVEADDRUSE", -5), 1)
+            s.setsockopt(socket.SOL_SOCKET, getattr(socket, "SO_EXCLUSIVEADDRUSE", -5), 1)
             s.bind((addr, 53))
-        except PermissionError:
-            if IS_WINDOWS:
-                return True   # WSAEACCES: another program holds the port exclusively
-            continue          # Linux without root cannot bind below 1024: no conclusion
         except OSError:
-            return True       # address in use
+            return True       # address in use, or WSAEACCES: another program holds the port exclusively
         finally:
             s.close()
     return False
@@ -216,9 +230,10 @@ def check(snap: winnet.Snapshot | None = None) -> SafetyReport:
     rep = SafetyReport()
     procs = process_names()
     seen: set[tuple[str, str]] = set()
+    known = KNOWN_PROCESSES if IS_WINDOWS else LINUX_PROCESSES
     for name in sorted(procs):
-        if name in KNOWN_PROCESSES:
-            product, cat = KNOWN_PROCESSES[name]
+        if name in known:
+            product, cat = known[name]
             if (product, cat) not in seen:
                 seen.add((product, cat))
                 rep.findings.append(Finding(cat, product, "process", name))
@@ -237,7 +252,8 @@ def check(snap: winnet.Snapshot | None = None) -> SafetyReport:
     rep.proxy = system_proxy()
     if rep.proxy:
         rep.findings.append(Finding("adblock", "System proxy", "proxy", rep.proxy))
-    loop_dns = [d for d in snap.dns if d.startswith("127.") or d == "::1"]
+    # 127.0.0.53 and .54 are the stub of systemd-resolved, a part of most Linux systems
+    loop_dns = [d for d in snap.dns if (d.startswith("127.") and d not in ("127.0.0.53", "127.0.0.54")) or d == "::1"]
     if loop_dns:
         rep.local_dns = True
         rep.findings.append(Finding("dnsapp", "A DNS server on this PC", "dns", ", ".join(loop_dns)))

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import random
+import time
 import zlib
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -172,7 +173,7 @@ def _adapter(kind: str, name: str, dns: list[str], dhcp: list[str], manual: bool
 
 
 def _detected(kind: str, name: str, as_name: str, *, dns: list[str], dhcp: list[str], manual: bool = False,
-              locked: bool = False, net_kind: str = "home", wifi_access: str = "ok",
+              net_kind: str = "home", wifi_access: str = "ok",
               gateway: str = "192.168.254.1", hotspot: str = "") -> dict[str, Any]:
     ad = _adapter(kind, "Wi-Fi" if kind == "wifi" else "Ethernet", dns, dhcp, manual, gateway)
     return {
@@ -182,8 +183,7 @@ def _detected(kind: str, name: str, as_name: str, *, dns: list[str], dhcp: list[
         "network": {"id": "sample-" + name.lower().replace(" ", "-"), "name": name, "kind": net_kind,
                     "adapter": kind, "gateway": gateway, "gateway_mac": "", "dns": dns, "ipv4": True,
                     "ipv6": False, "public4": {"ip": "", "asn": "9299", "as_name": as_name, "country": "PH"},
-                    "public6": {"ip": "", "asn": "", "as_name": "", "country": ""}, "locked": locked,
-                    "lock_reason": "This is the Converge and Flint 2 network, where testing is turned off." if locked else "",
+                    "public6": {"ip": "", "asn": "", "as_name": "", "country": ""},
                     "known": True, "peak_hours": [19, 23], "hotspot": hotspot, "windows_name": "",
                     "cloudflare_site": "MNL"},
         "wifi": {"present": kind == "wifi", "access": wifi_access, "interface": "Wi-Fi",
@@ -197,7 +197,7 @@ def _detected(kind: str, name: str, as_name: str, *, dns: list[str], dhcp: list[
 
 def networks() -> list[tuple[str, dict[str, Any]]]:
     """Network details for the Test page, covering every card: typed-in DNS, Wi-Fi details or the location
-    prompt, a long provider name, mobile data, and the locked Converge and Flint 2 network."""
+    prompt, a long provider name, mobile data and a cable connection."""
     pldt = "PLDT-AS-AP Philippine Long Distance Telephone Company, PH"
     return [
         ("wifi-typed-dns", _detected("wifi", "PLDT Deco (sample)", pldt, dns=["8.8.4.4", "1.1.1.1"],
@@ -207,7 +207,27 @@ def networks() -> list[tuple[str, dict[str, Any]]]:
         ("mobile", _detected("wifi", "iPhone hotspot (sample)", "GLOBE-TELECOM-AS Globe Telecoms, PH",
                              dns=["172.20.10.1"], dhcp=["172.20.10.1"], net_kind="mobile",
                              gateway="172.20.10.1", hotspot="iPhone hotspot")),
-        ("locked", _detected("ethernet", "Converge and Flint 2 (sample)",
+        ("cable", _detected("ethernet", "Converge (sample)",
                              "CONVERGE-AS Converge ICT Solutions Inc., PH", dns=["192.168.254.1"],
-                             dhcp=["192.168.254.1"], locked=True)),
+                             dhcp=["192.168.254.1"])),
     ]
+
+
+def router_states() -> list[tuple[str, dict[str, Any]]]:
+    """States of the hidden section, as router/section.py gives them, with made-up values."""
+    now = time.time()
+    facts = {"model": "GL.iNet GL-MT6000", "system": "OpenWrt 24.10.8 r29233-443ec4032a", "adguard": "0.107.78", "smartdns": "1.2026.08.05-1",
+             "download": "340000", "upload": "300000", "upstreams": [
+                 {"name": "AdGuard_Unfiltered", "ip": "203.0.113.140", "host": "unfiltered.adguard-dns.example.com", "path": "/dns-query"},
+                 {"name": "Google", "ip": "203.0.113.4", "host": "dns.example.net", "path": "/dns-query"}]}
+    full = {"open": True, "set_up": True, "here": True, "host": "192.168.254.1", "fingerprints": ["SHA256:" + "aB3+" * 10 + "x/w"],
+            "user": "root", "adguard_user": "admin", "kept": True, "note": "", "ready": True, "ask_password": False, "facts": facts,
+            "modem": ["4:28", "4:40"], "findings": [{"level": "ok", "text": "The router is ready. SmartDNS uses 2 servers."}],
+            "barred": {"dot": "This network refuses DoT on TCP port 853.", "doq": "This network refuses DoQ on UDP port 853."},
+            "schedule": [{"label": "The router changes its speed limit", "kind": "speed", "from": now + 9000, "to": now + 9480},
+                         {"label": "The modem's power is cut", "kind": "modem", "from": now + 52000, "to": now + 52720}]}
+    trouble = dict(full, ready=False, kept=False, ask_password=True,
+                   note="The password store of this PC cannot be used (NoKeyringError). The passwords stay until Resolvent closes.",
+                   findings=[{"level": "stop", "text": "Another device answers at this address. Its key is SHA256:" + "aB3+" * 10
+                              + "x/w. No password was sent."}, {"level": "info", "text": "The servers of SmartDNS changed since the last check. The test uses the new ones."}])
+    return [("setup", dict(full, set_up=False, facts=None, findings=[])), ("ready", full), ("trouble", trouble)]

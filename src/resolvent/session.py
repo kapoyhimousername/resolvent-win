@@ -16,20 +16,19 @@ import asyncio
 import dataclasses
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable, Coroutine
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from . import __version__, analyze, paths, plan, report, transports, winnet
+from . import __version__, analyze, netcheck, networks, paths, plan, providers, report, transports, winnet
 from .config import Config
 from .networks import Network
 from .runner import Runner, host_info
 
 Emit = Callable[[dict[str, Any]], None]
 
-REDIRECT_PROBE_V4 = "192.0.2.1"        # TEST-NET-1: nothing real answers here
-REDIRECT_PROBE_V6 = "2001:db8::53"     # documentation range: nothing real answers here
+examine = netcheck.examine       # a name of its own, so tests can replace it
 
 
 def runs_dir() -> Path:
@@ -73,35 +72,6 @@ async def bootstrap_hosts(cfg: Config, hosts: list[str], family: str) -> tuple[d
     return out, notes
 
 
-async def redirect_probe(ip: str, timeout: float = 1.5) -> tuple[bool, str]:
-    """True when something answers DNS at an address where nothing real exists: the network redirects
-    every port 53 query to its own DNS server, so plain DNS to public resolvers cannot be measured."""
-    r = await transports.UDP(ip, 53, timeout=timeout, retry_s=None).query("example.com", "A")
-    if r.ok:
-        return True, (f"{ip} port 53 answered in {r.elapsed_ms:.0f} ms, and nothing real is there. This network "
-                      "sends all plain DNS to its own server.")
-    return False, f"{ip} port 53 gave '{r.error}', as it should."
-
-
-async def preflight(protocols: list[str], family: str) -> tuple[dict[str, str], dict[str, str]]:
-    """Quick checks against well-known anycast addresses. Only a fast refusal counts as 'blocked'."""
-    pre: dict[str, str] = {}
-    blocked: dict[str, str] = {}
-    loop = asyncio.get_running_loop()
-    target = "2606:4700:4700::1111" if family == "ipv6" else "1.1.1.1"
-    checks = {"dot": (853, "tcp", "DoT on TCP port 853"), "doh": (443, "tcp", "HTTPS on TCP port 443"),
-              "doq": (853, "udp", "DoQ on UDP port 853"), "doh3": (443, "udp", "HTTP/3 on UDP port 443")}
-    for proto, (port, kind, what) in checks.items():
-        if proto not in protocols:
-            continue
-        # 4 s: Windows retries a refused TCP connection for about 2 s before it reports the refusal.
-        st = await loop.run_in_executor(None, transports.preflight_socket, target, port, kind, 4.0)
-        pre[proto] = f"{kind.upper()} {port} to {target}: {st}"
-        if st == "refused":
-            blocked[proto] = f"This network refuses {what}."
-    return pre, blocked
-
-
 @dataclasses.dataclass
 class Prepared:
     plan: plan.Plan
@@ -121,27 +91,18 @@ async def prepare(cfg: Config, profile: str, choices: plan.Choices, net: Network
                    if e.protocol in choices.protocols and e.host and not e.ips})
     boot, bnotes = await bootstrap_hosts(cfg, need, choices.family)
     notes += bnotes
-    pre, blocked = await preflight(choices.protocols, choices.family)
-    redirected, rdetail = False, ""
-    if any(p in choices.protocols for p in ("udp", "tcp")):
-        probe = REDIRECT_PROBE_V6 if choices.family == "ipv6" else REDIRECT_PROBE_V4
-        redirected, rdetail = await redirect_probe(probe)
-    pl = plan.build(cfg, prof, choices, network_dns=dns_servers, bootstrap=boot, blocked=blocked, seed=seed)
-    if redirected:
-        # Plain DNS to public resolvers would only measure the network's own server. Keep the network's
-        # own DNS (that is what it is), and drop the public plain-DNS units with a reason.
-        keep, dropped = [], []
-        for u in pl.units:
-            if u.protocol in ("udp", "tcp") and u.kind != "network":
-                dropped.append(plan.Skipped(u.resolver_id, u.name, u.protocol,
-                                            "This network answers all unencrypted DNS itself. This server cannot be measured over it."))
-            else:
-                keep.append(u)
-        pl.units = keep
-        pl.skipped += dropped
-        keep_ids = {u.uid for u in keep}
-        pl.rounds = [{uid: t for uid, t in r.items() if uid in keep_ids} for r in pl.rounds]
-        pl.estimate = plan.estimate(cfg, prof, pl, choices.budget)
+    checks = await examine(choices.protocols, choices.family)
+    if not checks.internet:
+        raise netcheck.NoInternet
+    pl = plan.build(cfg, prof, choices, network_dns=dns_servers, bootstrap=boot, blocked=checks.blocked, seed=seed)
+    if checks.any_redirect:
+        # Unencrypted lookups to public resolvers would only measure whoever answers in their place. Keep the
+        # network's own DNS, which is what it is, and drop the others with a reason.
+        pl = plan.without(cfg, prof, pl, choices.budget, lambda u: (
+            "Something on this network or on this PC (a DNS app, for example) answers all unencrypted DNS itself. "
+            "This server cannot be measured over it."
+            if u.protocol in ("udp", "tcp") and u.kind not in ("network", "router")
+            and checks.redirected.get("ipv6" if u.family == 6 else "ipv4") else ""))
     now = time.time()
     peak = (net.peak_hours if net else cfg.settings.get("peak_hours", [19, 23]))
     hour = datetime.fromtimestamp(now).hour
@@ -151,7 +112,7 @@ async def prepare(cfg: Config, profile: str, choices: plan.Choices, net: Network
         "time_of_day": "peak" if peak[0] <= hour < peak[1] else "off-peak", "peak_hours": list(peak),
         "network": net.to_dict() if net else None, "snapshot": snap.to_dict(), "safety": safety or {},
         "previous_on_network": previous_test(net.id, now) if net else None,
-        "checks": {"preflight": pre, "blocked": blocked, "redirected": redirected, "redirect_detail": rdetail,
+        "checks": {**checks.to_dict(), "redirected": checks.any_redirect,
                    "bootstrap": boot, "notes": notes},
         "host": host_info(), "analysis": cfg.analysis, "budget": dataclasses.asdict(cfg.budgets[choices.budget]),
         "plan": {"tag": pl.tag, "seed": pl.seed, "estimate": pl.estimate, "steered_sets": sorted(pl.steered_sets),
@@ -205,11 +166,26 @@ def write_json(p: Path, data: Any) -> None:
     paths.write_atomic(p, json.dumps(data, indent=1, default=str))
 
 
+def same_network(before: dict[str, Any], snap: winnet.Snapshot) -> str:
+    """"same", "gone" (no network, or its settings have not all arrived yet) or "other"."""
+    if not snap.ok or not snap.gateway and before.get("gateway"):
+        return "gone"
+    old, a = before.get("adapter") or {}, snap.adapter
+    if a and old.get("guid") != a.guid or before.get("gateway", "") != snap.gateway:
+        return "other"
+    if before.get("gateway_mac") and snap.gateway_mac and before["gateway_mac"] != snap.gateway_mac:
+        return "other"
+    if not snap.network_dns and before.get("network_dns"):
+        return "gone"
+    return "same" if set(before.get("network_dns") or []) == set(snap.network_dns) else "other"
+
+
 class Session:
     """Runs one prepared test. `stop()` can be called from another task."""
 
     def __init__(self, cfg: Config, prepared: Prepared, emit: Emit | None = None, outdir: Path | None = None,
-                 ping: Callable[[str], float | None] | None = None):
+                 ping: Callable[[str], float | None] | None = None,
+                 online: Callable[[], Awaitable[bool]] | None = None):
         self.cfg, self.prepared = cfg, prepared
         self.emit = emit or (lambda _e: None)
         net = prepared.meta.get("network")
@@ -220,7 +196,32 @@ class Session:
                              prepared.meta["choices"]["budget"], self.outdir, gateway=snap.get("gateway", ""),
                              adapter_index=adapter.get("index"),
                              network_dns=snap.get("network_dns") or snap.get("dns", []), emit=self.emit,
-                             ping=ping)
+                             ping=ping, online=online)
+        self.runner.came_back = self._other_provider
+        # Set by the router test: what runs beside the test, and what is added to the records before the results.
+        self.beside: Callable[[], Coroutine[Any, Any, None]] | None = None
+        self.collect: Callable[[Path], Awaitable[None]] | None = None
+
+    async def _other_provider(self) -> str:
+        """After an outage: "" when the internet comes from the same provider as before, or a reason to stop. A
+        router with two lines can have moved to the other one, and then the rest would measure another network."""
+        net = self.prepared.meta.get("network") or {}
+        for v6, key in ((False, "public4"), (True, "public6")):
+            before = (net.get(key) or {}).get("asn")
+            now = (await networks.public_info(v6)).asn if before else ""
+            if before and now:
+                return "" if providers.same(before, now) else "the internet comes from another provider since the outage"
+        return ""
+
+    def link_changed(self, snap: winnet.Snapshot) -> str:
+        """The network of this PC changed. Returns "same" (the test goes on), "gone" (it waits) or "other" (it
+        has to stop, because the rest would measure another network)."""
+        state = same_network(self.prepared.meta["snapshot"], snap)
+        if state == "gone":
+            self.runner.hold_for("link", "This PC lost its network connection.")
+        elif state == "same":
+            self.runner.release("link")
+        return state
 
     def stop(self, reason: str = "you stopped it") -> None:
         self.runner.request_stop(reason)
@@ -229,8 +230,19 @@ class Session:
         meta = dict(self.prepared.meta)
         write_json(self.outdir / "run.json", meta)
         self.emit({"type": "started", "run_dir": str(self.outdir), "estimate": meta["plan"]["estimate"]})
+        beside = asyncio.create_task(self.beside()) if self.beside else None
         result = await self.runner.run()
+        if beside:
+            beside.cancel()
+            await asyncio.gather(beside, return_exceptions=True)
+        if self.collect:
+            await self.collect(self.outdir)
         meta["result"] = result
+        if result["held_s"] > 600 and result["answered_by_hour"]:
+            # A long wait can move most of the test out of the hours in which it started.
+            a, b = meta["peak_hours"][:2]
+            in_peak = sum(n for h, n in result["answered_by_hour"].items() if a <= h < b)
+            meta["time_of_day"] = "peak" if in_peak * 2 >= sum(result["answered_by_hour"].values()) else "off-peak"
         write_json(self.outdir / "run.json", meta)
         a = analyze.analyze(self.outdir)
         summary = report.write_all(self.outdir, a, self.cfg)

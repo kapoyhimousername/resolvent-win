@@ -375,6 +375,7 @@ def _race_device(a: Analysis, d: dict, cands: list[UnitResult], rec: DeviceRec) 
                                    f"(95% range {_sgn(dd.lo)} to {_sgn(dd.hi)} ms).")
         current = [x for x in current if x != m] + [c]
     info["proposed"] = current
+    _one_more(race, S, pool, by, info, rec, notice)
     rec.lines += [f"{x} was not in this test. There is no result for it." for x in missing]
     # The servers to use after this test: the proposed set when something changes, the current set otherwise.
     rec.picks = [by[u] for u in current]
@@ -395,6 +396,28 @@ def _race_device(a: Analysis, d: dict, cands: list[UnitResult], rec: DeviceRec) 
     rec.lines.append("This device asks all its servers at the same time and uses the first answer. The servers "
                      "are judged together. " + DECIDE_NOTE)
     rec.race = info
+
+
+def _one_more(race: Race, S: list[str], pool: list[UnitResult], by: dict[str, UnitResult], info: dict, rec: DeviceRec,
+              notice: float) -> None:
+    """What one server more would bring, and what one fewer would cost. The race can only get faster with
+    one more, so the gain has to be large enough to notice before it is worth the extra traffic."""
+    base = race.stats(S)
+    adds = [(c.uid, dd) for c in pool if c.operator not in _ops(S, by) and (dd := race.compare(S, [*S, c.uid])) is not None]
+    adds.sort(key=lambda x: x[1].diff)
+    info["adds"] = [{"in": u, "diff": dd.diff, "lo": dd.lo, "hi": dd.hi, "clearly_better": clearly_better(dd, base.expected, notice)}
+                    for u, dd in adds]
+    if adds:
+        u, dd = adds[0]
+        gain = f"Lookups would take {_sgn(dd.diff)} ms (95% range {_sgn(dd.lo)} to {_sgn(dd.hi)} ms)"
+        rec.lines.append(f"One server more: {by[u].label} would help most. {gain}"
+                         + (", which is enough to notice." if clearly_better(dd, base.expected, notice)
+                            else ". That is too small to notice."))
+    cheap = [m for m in info["members"] if "cost" in m]
+    if len(S) > 1 and cheap:
+        m = min(cheap, key=lambda x: x["cost"])
+        rec.lines.append(f"One server fewer: without {by[m['uid']].label}, lookups would take {_sgn(m['cost'])} ms "
+                         f"(95% range {_sgn(m['lo'])} to {_sgn(m['hi'])} ms).")
 
 
 def _sgn(v: float | None) -> str:

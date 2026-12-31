@@ -1,22 +1,29 @@
-// The main screen: the network Resolvent found, what to test, and Start.
+// The main screen: the network Resolvent found, what to test, and Start. The choices are lines that open in place.
+// The panel at the right keeps the estimate and the one main button in view. Where there is no room beside the page,
+// it becomes a bar of glass that floats at the bottom.
+// The router section (RouterPage.qml) uses the same page with scope "router", its own settings and its own header.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../parts"
+import "test"
 
-ScrollView {
+Item {
     id: pg
     objectName: "testPage"
     property var app: null
+    property string scope: "main"                       // "main" or "router": whose settings and choices these are
+    property var cat: app ? app.catalog : null
     readonly property var net: app && app.detected ? app.detected.network : null
     readonly property var snap: app && app.detected ? app.detected.snapshot : null
     readonly property var wifi: app && app.detected ? app.detected.wifi : null
-    readonly property var cat: app ? app.catalog : null
+    readonly property bool hasIpv6: !!net && net.ipv6 && scope === "main"
+    property var barred: ({})                           // protocol -> why it cannot be tested here
+    property bool ready: true                           // the page around it allows a start
+    property string notReady: ""                        // why not
+    property Component header: null                     // the router section's own cards, above the choices
+    property bool closed: false                         // the whole page is gray and leads to My router
     function protoName(p) { return ({udp: "UDP", tcp: "TCP", dot: "DoT", doh: "DoH", doh3: "DoH3", doq: "DoQ"})[p] || p }
-    contentWidth: availableWidth
-    clip: true
-    // The width inside a card on this page (page column minus the card padding).
-    readonly property real cardInner: Math.min(availableWidth - 48, 1100) - 40
 
     // ---- choices
     property string profile: cat ? cat.settings.default_profile : "standard"
@@ -26,11 +33,15 @@ ScrollView {
     property var estimates: ({})      // profile -> estimate
     property var skipped: []
     property bool chosen: false       // the picks were made once: a new catalog (after a change in Settings) keeps them
+    readonly property var defaults: cat ? cat.resolvers.filter(function (r) { return r["default"] }).map(function (r) { return r.id }) : []
     onCatChanged: if (cat) {
         var ids = cat.resolvers.map(function (r) { return r.id })
         if (!chosen) {
-            picked = cat.resolvers.filter(function (r) { return r["default"] }).map(function (r) { return r.id })
-            family = cat.settings.default_family
+            var kept = backend.loadUi()["choices_" + scope]     // what was chosen last time, where it still exists
+            picked = restored(kept, cat.resolvers)
+            family = kept && kept.family && scope === "main" ? kept.family : scope === "main" ? cat.settings.default_family : "ipv4"
+            if (kept && kept.protocols && kept.protocols.length) protocols = kept.protocols
+            if (kept && kept.profile) profile = kept.profile
             chosen = true
         } else {
             picked = picked.filter(function (id) { return ids.indexOf(id) >= 0 })
@@ -38,17 +49,34 @@ ScrollView {
         if (!cat.profiles.some(function (p) { return p.name === pg.profile })) profile = cat.settings.default_profile
         refresh()
     }
-    onNetChanged: if (net && family !== "ipv4" && !net.ipv6) family = "ipv4"
+    // The resolvers picked last time that still exist, and the ones that became defaults since then. The first test builds
+    // of 3.0.0 did not note their defaults: whoever had just those 12 selected gets the new defaults.
+    function restored(kept, all) {
+        var ids = all.map(function (r) { return r.id })
+        var now = all.filter(function (r) { return r["default"] }).map(function (r) { return r.id })       // not `defaults`: it may not have followed yet
+        if (!kept || !kept.picked) return now
+        var old = kept.picked.filter(function (id) { return ids.indexOf(id) >= 0 })
+        if (!kept.defaults) return old.length === 12 && old.every(function (id) { return now.indexOf(id) >= 0 }) ? now : old
+        return old.concat(now.filter(function (id) { return kept.defaults.indexOf(id) < 0 && old.indexOf(id) < 0 }))
+    }
+    onNetChanged: if (net && family !== "ipv4" && !hasIpv6) family = "ipv4"
+    onBarredChanged: refresh()
 
-    readonly property string budget: net && net.kind === "mobile" ? "mobile" : "household"
-    function choices() { return {resolvers: picked, protocols: protocols, family: family, budget: budget} }
+    readonly property string budget: net && net.kind === "mobile" && scope === "main" ? "mobile" : "household"
+    function usable() { return protocols.filter(function (p) { return !barred[p] }) }
+    function choices() { return {resolvers: picked, protocols: usable(), family: family, budget: budget} }
     function refresh() { estTimer.restart() }
+    function changed() {
+        var keep = {}; keep["choices_" + scope] = {picked: picked, protocols: protocols, family: family, profile: profile, defaults: defaults}
+        backend.saveUi(keep)
+        refresh()
+    }
     Timer {
         id: estTimer; interval: 250
         onTriggered: {
             if (!pg.cat || !pg.app) return
             pg.cat.profiles.forEach(function (p) {
-                pg.app.call("estimate", {profile: p.name, choices: pg.choices()}, function (ok, d) {
+                pg.app.call("estimate", {profile: p.name, choices: pg.choices(), scope: pg.scope}, function (ok, d) {
                     if (!ok) return
                     var e = Object.assign({}, pg.estimates); e[p.name] = d.estimate; pg.estimates = e
                     if (p.name === pg.profile) pg.skipped = d.skipped
@@ -68,370 +96,201 @@ ScrollView {
         return h + (h === 1 ? " hour" : " hours")
     }
     readonly property var est: estimates[profile] || null
-    readonly property bool canStart: net && !net.locked && picked.length > 0 && protocols.length > 0
+    readonly property bool canStart: net && ready && !closed && picked.length > 0 && usable().length > 0
                                      && est && est.units > 0 && !(app && app.running)
+    // Why Start is gray, in a few words.
+    readonly property string why: canStart ? "" : !net ? "Reading the network" : closed ? "Use My router on this network" : !ready ? notReady
+        : app && app.running ? "A test is running" : picked.length === 0 ? "Select at least 1 resolver" : usable().length === 0 ? "Select at least 1 protocol"
+        : !est ? "Working out the length" : est.units === 0 ? "Nothing to test with these choices" : ""
+    readonly property string skippedText: skipped.length === 0 ? ""
+        : (skipped.length === 1 ? "1 combination is not tested. " : skipped.length + " combinations are not tested. For example, ")
+          + skipped[0].name + " over " + protoName(skipped[0].protocol) + ". " + skipped[0].reason + (/[.]$/.test(skipped[0].reason) ? "" : ".")
+    function start() { if (canStart) app.startChecks(profile, choices(), scope) }
 
-    ColumnLayout {
-        width: Math.min(pg.availableWidth - 48, 1100)
-        x: (pg.availableWidth - width) / 2
-        spacing: 16
-        Item { Layout.preferredHeight: 8 }
+    // ---- layout
+    readonly property real panelWidth: Math.round(240 * Math.min(1.5, theme.text))
+    readonly property bool wide: width >= 560 * theme.text + panelWidth + 20 && width >= 830 && height >= 470 * theme.text
+    readonly property real column: Math.min((wide ? width - panelWidth - 20 : width) - 48, 1000)
+    readonly property real cardInner: column - 40
+    function openAll(on) { [resolversFold, protocolsFold, familyFold, listsFold, prepareFold, wifiFold].forEach(function (f) { f.open = on }) }   // for the layout check
 
-        // ---------------------------------------------------------------- the network
-        Card {
-            Layout.fillWidth: true
-            Heading {
-                eyebrow: "Network"
-                title: pg.net ? pg.net.name : "Detecting network\u2026"
-                helpTitle: "How does Resolvent recognize a network?"
-                helpBody: "Resolvent uses the router's hardware (MAC) address and whether this PC is on Wi-Fi or a cable. On a phone hotspot it also uses the internet provider, because another SIM is another network. If the MAC address cannot be read, it uses the router's IP address, its DNS servers and the internet provider. The public IP address is not used because internet providers often change it."
+    Page {
+        id: view
+        anchors { left: parent.left; top: parent.top; bottom: parent.bottom; right: pg.wide ? panel.left : parent.right }
+        below: pg.wide ? 0 : bar.height + 20
+        ColumnLayout {
+            width: pg.column
+            x: pg.wide ? Math.max(24, (view.width - width) / 2) : (view.width - width) / 2
+            spacing: 16
+            Item { Layout.preferredHeight: 8 }
+
+            Loader { visible: active; active: pg.header !== null; sourceComponent: pg.header; Layout.fillWidth: true }
+
+            // ------------------------------------------------------------ on the owner's router: this page is not the right one
+            Card {
+                visible: pg.closed
+                Heading { eyebrow: "My router"; title: "This network has its own test"
+                          helpTitle: "Why is this page gray?"
+                          helpBody: "The router on this network answers every DNS lookup itself. A normal test would only measure the router. My router tests its servers directly." }
+                Btn { text: "Open My router"; glyph: "router"; accent: true; onClicked: pg.app.page = "router" }
             }
-            Flow {
-                Layout.fillWidth: true
-                spacing: 8
-                Tag { visible: !!pg.net; tone: pg.net && pg.net.ipv6 ? "ok" : "mute"
-                      text: pg.net && pg.net.ipv6 ? "IPv4 and IPv6" : "IPv4 only" }
-                Tag { visible: !!pg.net && pg.net.cloudflare_site !== ""; tone: "mute"
-                      text: pg.net ? "Nearest Cloudflare data center: " + pg.net.cloudflare_site : ""
-                      tip: "The Cloudflare data center that answers from this network. It shows roughly where your internet traffic leaves the country." }
-            }
-            Rectangle {
-                visible: !!pg.net && pg.net.locked
-                Layout.fillWidth: true
-                implicitHeight: lockText.implicitHeight + 24
-                radius: 6; color: theme.c.track; border.color: theme.c.stroke2
-                RowLayout {
-                    anchors.fill: parent; anchors.margins: 12; spacing: 10
-                    Glyph { code: "\uE946"; size: 18; color: theme.c.tx2; Layout.alignment: Qt.AlignTop }
-                    Para { id: lockText; text: pg.net ? pg.net.lock_reason : "" }
+
+            NetworkCard { pg: pg; visible: pg.scope === "main"; enabled: !pg.closed; opacity: pg.closed ? 0.5 : 1 }
+
+            // ------------------------------------------------------------ what to test
+            Card {
+                level: 3                    // choosing and starting the test is what this page is for
+                enabled: !pg.closed; opacity: pg.closed ? 0.5 : 1
+                gap: 14
+                Heading {
+                    level: 3
+                    eyebrow: "Test"
+                    title: "Test length"
+                    helpTitle: "Which test length should I use?"
+                    helpBody: "Use Standard for most tests. A recommendation needs 4 Standard or Thorough tests on the same network: 2 at peak hours and 2 off-peak, on at least 2 different days. Thorough tests every address of each resolver over UDP, DoT and DoH. Use it when Standard results are close. Quick gives early results in a few minutes. Overnight runs a short round every hour for 8 hours. Quick and Overnight do not count toward a recommendation."
                 }
-            }
-            PathDiagram {
-                visible: !!pg.snap && !!pg.net
-                revealKey: pg.net && pg.snap ? pg.net.id + ":" + pg.snap.gateway : undefined
-                nodes: !pg.snap || !pg.net ? [] : [
-                    {glyph: ({wifi: "\uE701", ethernet: "\uE839", mobile: "\uE8EA"})[pg.snap.adapter ? pg.snap.adapter.kind : ""] || "\uE968",
-                     title: "This PC", sub: !pg.snap.adapter ? "" : (function (a) {
-                         var kind = ({wifi: "Wi-Fi", ethernet: "Cable", mobile: "Mobile data"})[a.kind] || ""
-                         return kind && kind !== a.name ? kind + " (" + a.name + ")" : a.name })(pg.snap.adapter),
-                     tip: "The network connection Windows uses for internet access"},
-                    {glyph: "\uE968", title: pg.snap.hotspot || "Router", sub: pg.snap.gateway + (pg.snap.gateway_mac ? "\n" + pg.snap.gateway_mac.toUpperCase() : ""),
-                     tip: "The router's IP address and hardware (MAC) address. The MAC address identifies this network."},
-                    {glyph: "\uE774", title: "Internet provider", sub: pg.net.provider && pg.net.provider.shown ? pg.net.provider.shown : "Not known",
-                     tip: "Identified from your public IP address and its network number (ASN). A provider can have several network numbers. Resolvent treats them as one provider."},
-                    {glyph: "\uE8F1", title: "Automatic DNS", sub: (pg.snap.network_dns || []).join(", ") || "None given",
-                     tip: "The DNS servers your router gives devices when they connect. Resolvent tests them as Automatic DNS. Every other server is compared with them."}]
-            }
-            Rectangle {   // mobile data is metered: say how much the chosen test uses
-                visible: !!pg.net && pg.net.kind === "mobile" && !pg.net.locked
-                Layout.fillWidth: true
-                implicitHeight: meteredText.implicitHeight + 24
-                radius: 6; color: theme.c.ambBg; border.color: theme.c.amb
-                RowLayout {
-                    anchors.fill: parent; anchors.margins: 12; spacing: 10
-                    Glyph { code: "\uE7BA"; size: 18; color: theme.c.amb; Layout.alignment: Qt.AlignTop }
-                    Para { id: meteredText
-                           text: "Mobile data connection. " + (pg.est ? "The selected test uses about " + pg.est.data_mb + " MB of data. " : "")
-                                 + "Tests on mobile data send fewer lookups per second to leave room for other traffic." }
-                }
-            }
-            BtnRow {
-                Btn { text: "Detect again"; glyph: "\uE72C"; tip: "Reads the connection again after you switch networks"
-                      onClicked: { pg.app.detected = null; pg.app.detect() } }
-                Btn { visible: !!pg.net; text: "Edit network"; glyph: "\uE70F"
-                      tip: "Name, connection type and peak hours"
-                      onClicked: pg.app.editNetwork(pg.net) }
-            }
-        }
-
-        // ---------------------------------------------------------------- DNS typed into Windows
-        Card {
-            visible: !!pg.snap && !!pg.snap.adapter && pg.snap.adapter.dns_manual
-            Layout.fillWidth: true
-            border.color: theme.c.ambBg
-            Heading {
-                eyebrow: "DNS settings"
-                title: "Manual DNS servers set in Windows"
-                helpTitle: "Do manual DNS servers affect the test?"
-                helpBody: "No. Resolvent sends each lookup directly to the server being tested. Automatic DNS is tested with the servers your router gives devices, because your phones and other devices use those."
-            }
-            Para { text: pg.snap && pg.snap.adapter ? "This PC uses " + pg.snap.dns.join(", ") + ". "
-                       + (pg.snap.adapter.dns_dhcp.length ? "Your router gives devices " + pg.snap.adapter.dns_dhcp.join(", ") + ". These are tested as Automatic DNS."
-                                                          : "The servers your router gives devices could not be read. Automatic DNS is tested with the servers this PC uses.") : "" }
-            Btn { text: "Open network settings"; glyph: "\uE701"; tip: "Opens Windows Settings > Network & internet. DNS servers are set in each connection's properties."
-                  onClicked: backend.openSettings(pg.snap && pg.snap.adapter && pg.snap.adapter.kind === "ethernet" ? "ethernet" : "wifi") }
-        }
-
-        // ---------------------------------------------------------------- Wi-Fi details
-        Card {
-            visible: !!pg.wifi && pg.wifi.present !== undefined && !!pg.snap && !!pg.snap.adapter && pg.snap.adapter.kind === "wifi"
-            Layout.fillWidth: true
-            Heading {
-                eyebrow: "Wi-Fi"
-                title: pg.wifi && pg.wifi.access === "denied" ? "Wi-Fi details unavailable" : "Wi-Fi connection"
-                helpTitle: "Why are Wi-Fi details shown?"
-                helpBody: "A weak signal or a crowded channel slows every server at random moments. These details help explain unusual results. They are saved with each test and change no score. Windows shows them only to apps with location access."
-            }
-            Para {
-                visible: !!pg.wifi && pg.wifi.access === "denied"
-                text: "To show signal strength, band and channel, turn on Let desktop apps access your location in Windows Settings. Tests run without it."
-            }
-            Btn { visible: !!pg.wifi && pg.wifi.access === "denied"; text: "Open location settings"; glyph: "\uE81D"; tip: "Opens Windows Settings > Privacy & security > Location"
-                  onClicked: backend.openSettings("location") }
-            Flow {
-                visible: !!pg.wifi && pg.wifi.access === "ok"
-                Layout.fillWidth: true; spacing: 8
-                Tag { visible: !!pg.wifi && pg.wifi.signal_quality != null; tone: "acc"
-                      text: pg.wifi ? "Signal " + pg.wifi.signal_quality + "%" + (pg.wifi.rssi_dbm != null ? " (" + pg.wifi.rssi_dbm + " dBm)" : "") : ""
-                      tip: "Above 70% is a strong signal. Below 40% can make results vary from minute to minute." }
-                Tag { visible: !!pg.wifi && pg.wifi.band !== ""; tone: "cy"; text: pg.wifi ? pg.wifi.band : "" }
-                Tag { visible: !!pg.wifi && pg.wifi.channel != null; tone: "mute"; text: pg.wifi ? "Channel " + pg.wifi.channel : "" }
-                Tag { visible: !!pg.wifi && pg.wifi.phy !== ""; tone: "mute"; text: pg.wifi ? pg.wifi.phy : "" }
-            }
-        }
-
-        // ---------------------------------------------------------------- test settings
-        Card {
-            Layout.fillWidth: true
-            level: 3                    // choosing and starting the test is what this page is for
-            Heading {
-                level: 3
-                eyebrow: "Test"
-                title: "Test settings"
-                helpTitle: "Which test length should I use?"
-                helpBody: "Use Standard for most tests. A recommendation needs 4 Standard or Thorough tests on the same network: 2 at peak hours and 2 off-peak, on at least 2 different days. Thorough tests every address of each resolver over UDP, DoT and DoH. Use it when Standard results are close. Quick gives early results in a few minutes. Overnight runs a short round every hour for 8 hours. Quick and Overnight do not count toward a recommendation."
-            }
-            Text { text: "Test length"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold }
-            // Four tiles in a row when there is room, otherwise two by two (never three and one), all the
-            // same width, and the tiles in a row the same height.
-            GridLayout {
-                Layout.fillWidth: true
-                columns: pg.cardInner >= 4 * 170 * theme.text ? 4 : pg.cardInner >= 2 * 150 * theme.text ? 2 : 1
-                columnSpacing: 10; rowSpacing: 10
-                uniformCellWidths: true
-                Repeater {
-                    model: pg.cat ? pg.cat.profiles.filter(function (p) { return p.name !== "custom" }) : []
-                    delegate: AbstractButton {
-                        id: pb
-                        required property var modelData
-                        readonly property bool on: pg.profile === modelData.name
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Layout.maximumWidth: 260 * theme.text
-                        implicitHeight: contentItem.implicitHeight + 24
-                        padding: 12
-                        hoverEnabled: true
-                        Accessible.name: modelData.title
-                        ToolTip.visible: hovered; ToolTip.delay: 500; ToolTip.text: modelData.description
-                        onClicked: { pg.profile = modelData.name; pg.refresh() }
-                        focusPolicy: Qt.StrongFocus
-                        // A choice card: lifts 2 px under the pointer, catches the light where the pointer is,
-                        // and tilts toward the point where it is pressed (a Windows Phone tile press), then
-                        // springs back flat. Lit when chosen.
-                        property real tilt: pb.down && motion.on ? 8 : 0
-                        Behavior on tilt { SpringAnimation { spring: pb.down ? 14 : 5; damping: pb.down ? 0.9 : 0.25; epsilon: 0.05 } }
-                        transform: [Translate { y: -2 * pbSurface.up },
-                                    Rotation { origin.x: pb.width / 2; origin.y: pb.height / 2; angle: pb.tilt
-                                               axis { x: -(pb.pressY - pb.height / 2) / Math.max(1, pb.height); y: (pb.pressX - pb.width / 2) / Math.max(1, pb.width) + 0.001; z: 0 } }]
-                        HoverHandler { id: pbHover }
-                        background: GlassSurface {
-                            id: pbSurface
-                            level: 2
-                            hovered: pb.hovered; pressed: pb.down; selected: pb.on
-                            light: pbHover.point.position; lightOn: pb.hovered
-                            FocusRing { control: pb; round: 10 }
-                        }
-                        contentItem: ColumnLayout {
-                            spacing: 2
-                            Text { text: pg.estimates[pb.modelData.name] ? "About " + pg.minutes(pg.estimates[pb.modelData.name].total_s) : "Estimating…"
-                                   color: theme.c.tx; font.pixelSize: Math.round(17 * theme.text); font.weight: Font.Bold; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                            Text { text: pb.modelData.title; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold }
-                            Text { text: pb.modelData.rounds > 1 ? pb.modelData.rounds + " rounds with 1 every " + pb.modelData.round_interval_min + " minutes. Not counted toward a recommendation"
-                                         : pb.modelData.name === "quick" ? "Early results. Not counted toward a recommendation" : "Counts toward a recommendation"
-                                   color: theme.c.tx2; font.pixelSize: Math.round(12 * theme.text); Layout.fillWidth: true; wrapMode: Text.Wrap }
-                            Item { Layout.fillHeight: true }   // top-aligned, so the four titles line up whatever wraps below them
-                        }
-                    }
-                }
-            }
-            // Custom: your own length, under the four fixed ones. Its tests can be compared, but Decide does
-            // not count them, because their length can change from test to test.
-            // Beside each other when the text keeps room for a few words a line, otherwise the button goes
-            // under it (at large text in a narrow window the text would be squeezed to a sliver). The width
-            // tested is the card body's: the grid's own follows its columns.
-            GridLayout {
-                id: customRow
-                readonly property var prof: pg.cat ? pg.cat.profiles.filter(function (p) { return p.name === "custom" })[0] || null : null
-                Layout.fillWidth: true
-                columns: parent && parent.width >= customBtn.implicitWidth + 280 * theme.text ? 2 : 1
-                columnSpacing: 10; rowSpacing: 8
-                AbstractButton {
-                    id: cb
-                    visible: !!customRow.prof
-                    readonly property bool on: pg.profile === "custom"
-                    Layout.fillWidth: true
-                    implicitHeight: cbText.implicitHeight + 20
-                    padding: 10
-                    hoverEnabled: true
-                    focusPolicy: Qt.StrongFocus
-                    Accessible.name: "Custom"
-                    ToolTip.visible: hovered; ToolTip.delay: 500; ToolTip.text: "A test length you set in Settings. Custom tests can be compared with other tests."
-                    onClicked: { pg.profile = "custom"; pg.refresh() }
-                    background: Rectangle { radius: 8; color: cb.on ? theme.c.solid : theme.c.card2
-                                            border.color: cb.on ? theme.c.acc : theme.c.stroke; border.width: cb.on ? 2 : 1
-                                            FocusRing { control: cb; round: 8 } }
-                    contentItem: Text {
-                        id: cbText
-                        wrapMode: Text.Wrap; color: theme.c.tx2; font.pixelSize: Math.round(12 * theme.text)
-                        text: "<b>Custom</b>, " + (pg.estimates.custom ? "about " + pg.minutes(pg.estimates.custom.total_s) : "estimating…")
-                              + ". It does not count toward a recommendation because its length can change."
-                        textFormat: Text.StyledText
-                    }
-                }
-                Para { visible: !customRow.prof; small: true; Layout.fillWidth: true
-                       text: "Settings has a Custom test for a length of your own. Custom tests can be compared with other tests. They do not count toward a recommendation because their length can change." }
-                Btn { id: customBtn; text: customRow.prof ? "Edit Custom test" : "Set up Custom test"; glyph: "\uE713"
-                      tip: "Opens Settings > Limits and scoring"; onClicked: pg.app.openSettings("limits") }
-                Item { visible: !customRow.prof; Layout.fillWidth: true }
-            }
-            Text { text: "Protocols"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold; Layout.topMargin: 6 }
-            Flow {
-                Layout.fillWidth: true
-                spacing: 8
-                Repeater {
-                    model: [
-                        {id: "udp", name: "UDP", port: "port 53", tip: "Unencrypted DNS over UDP. Routers and most devices use it by default."},
-                        {id: "tcp", name: "TCP", port: "port 53", tip: "Unencrypted DNS over TCP. Devices fall back to it for large answers."},
-                        {id: "dot", name: "DoT", port: "TCP port 853", tip: "DNS over TLS (encrypted). Android's Private DNS uses it."},
-                        {id: "doh", name: "DoH", port: "TCP port 443", tip: "DNS over HTTPS (encrypted). Browsers, iPhones and Windows 11 can use it."},
-                        {id: "doh3", name: "DoH3", port: "UDP port 443", tip: "DNS over HTTP/3 (encrypted). Some networks block it."},
-                        {id: "doq", name: "DoQ", port: "UDP port 853", tip: "DNS over QUIC (encrypted). Some networks block it."}
-                    ]
-                    delegate: CheckChip {
-                        required property var modelData
-                        title: modelData.name; sub: modelData.port; tip: modelData.tip
-                        on: pg.protocols.indexOf(modelData.id) >= 0
-                        onFlip: { pg.protocols = pg.toggle(pg.protocols, modelData.id); pg.refresh() }
-                    }
-                }
-            }
-            Text { text: "Internet protocol"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold; Layout.topMargin: 6 }
-            Flow {
-                Layout.fillWidth: true
-                spacing: 8
-                Repeater {
-                    model: [{id: "ipv4", name: "IPv4 only", tip: "Tests the IPv4 address of each server. Recommended for most networks."},
-                            {id: "ipv6", name: "IPv6 only", tip: "Tests the IPv6 address of each server"},
-                            {id: "both", name: "IPv4 and IPv6", tip: "Tests both addresses to see which is faster on this network. This takes about twice as long."}]
-                    delegate: CheckChip {
-                        required property var modelData
-                        title: modelData.name
-                        tip: modelData.tip
-                        sub: modelData.id !== "ipv4" && pg.net && !pg.net.ipv6 ? "Not available on this network" : ""
-                        enabled: modelData.id === "ipv4" || (pg.net && pg.net.ipv6)
-                        on: pg.family === modelData.id
-                        onFlip: { pg.family = modelData.id; pg.refresh() }
-                    }
-                }
-            }
-        }
-
-        // ---------------------------------------------------------------- resolvers
-        Card {
-            Layout.fillWidth: true
-            Heading {
-                eyebrow: "Selection"
-                title: "Resolvers (" + pg.picked.length + " selected)"
-                helpTitle: "Which resolvers are tested?"
-                helpBody: "Each selected resolver is tested over the selected protocols it supports. Automatic DNS is the set of servers your router gives devices. Keep it selected. Without it, the results cannot say how much a change would gain."
-            }
-            BtnRow {
-                Btn { text: "Select defaults"; tip: "Automatic DNS and 11 widely used public resolvers"; onClicked: { pg.picked = pg.cat.resolvers.filter(function (r) { return r["default"] }).map(function (r) { return r.id }); pg.refresh() } }
-                Btn { text: "Clear selection"; onClicked: { pg.picked = []; pg.refresh() } }
-            }
-            GridLayout {
-                Layout.fillWidth: true
-                // Columns and row width come from the page width, never from the rows themselves, so a row
-                // that moves its tags cannot change the grid it sits in (that would loop).
-                readonly property real room: pg.cardInner
-                columns: Math.max(1, Math.floor(room / (330 * theme.text)))
-                columnSpacing: 8; rowSpacing: 8
-                Repeater {
-                    model: pg.cat ? pg.cat.resolvers : []
-                    delegate: ResolverRow {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true     // rows side by side share one height
-                        room: (parent.room - 8 * (parent.columns - 1)) / parent.columns
-                        resolver: modelData
-                        on: pg.picked.indexOf(modelData.id) >= 0
-                        onFlip: { pg.picked = pg.toggle(pg.picked, modelData.id); pg.refresh() }
-                    }
-                }
-            }
-        }
-
-        // ---------------------------------------------------------------- for a fair test
-        Card {
-            Layout.fillWidth: true
-            Heading {
-                eyebrow: "Preparation"; title: "Before you test"
-                helpTitle: "Why prepare the PC?"
-                helpBody: "Downloads, streaming and updates share the connection with the test and slow every server at random moments. The buttons open the matching Windows settings. They change nothing by themselves."
-            }
-            Para { text: "Keep the PC awake and plugged in. Pause downloads and Windows Update. Close apps that stream or sync files. Resolvent checks for antivirus web protection, VPNs, ad blockers and DNS apps when you start." }
-            BtnRow {
-                Btn { text: "Power and sleep"; glyph: "\uE7E8"
-                      tip: "Opens the sleep settings. The PC stays awake during a test when sleep is set to Never."
-                      onClicked: backend.openSettings("power") }
-                Btn { text: "Windows Update"; glyph: "\uE777"
-                      tip: "Pause updates so that a download does not start during the test"
-                      onClicked: backend.openSettings("update") }
-                Btn { text: pg.snap && pg.snap.adapter && pg.snap.adapter.kind === "ethernet" ? "Ethernet settings" : "Wi-Fi settings"
-                      glyph: pg.snap && pg.snap.adapter && pg.snap.adapter.kind === "ethernet" ? "\uE839" : "\uE701"
-                      tip: "Opens this connection's properties and DNS servers"
-                      onClicked: backend.openSettings(pg.snap && pg.snap.adapter && pg.snap.adapter.kind === "ethernet" ? "ethernet" : "wifi") }
-                Btn { text: "Network adapters"; glyph: "\uE968"
-                      tip: "Lists every network adapter on this PC and its DNS settings"
-                      onClicked: backend.openSettings("adapters") }
-                Btn { text: "VPN"; glyph: "\uE705"; tip: "Opens the VPN settings. Disconnect any VPN before the test."
-                      onClicked: backend.openSettings("vpn") }
-                Btn { text: "Windows Security"; glyph: "\uEA18"; tip: "Shows which antivirus is active"
-                      onClicked: backend.openSettings("security") }
-                Btn { text: "Task Manager"; glyph: "\uF120"
-                      tip: "The Network column on the Processes tab shows which apps use the connection"
-                      onClicked: backend.openTaskManager() }
-            }
-        }
-
-        // ---------------------------------------------------------------- start
-        Card {
-            Layout.fillWidth: true
-            GridLayout {
-                Layout.fillWidth: true
-                columns: parent && parent.width >= 560 ? 2 : 1   // the card body's width: the grid's own follows its columns
-                columnSpacing: 16; rowSpacing: 12
+                LengthTiles { pg: pg }
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 2
-                    Text { text: pg.est ? "About " + pg.minutes(pg.est.total_s) + ". " + pg.est.queries.toLocaleString(Qt.locale(), "f", 0)
-                                         + (pg.est.queries === 1 ? " lookup to " : " lookups to ") + theme.count(pg.est.units, "server") + ", about " + pg.est.data_mb + " MB of data."
-                                       : "Select at least 1 resolver and 1 protocol."
-                           color: theme.c.tx; font.pixelSize: Math.round(14 * theme.text); font.weight: Font.DemiBold; wrapMode: Text.Wrap; Layout.fillWidth: true }
-                    Para { small: true; visible: pg.skipped.length > 0
-                           text: (pg.skipped.length === 1 ? "1 resolver and protocol combination is not tested. "
-                                                           : pg.skipped.length + " resolver and protocol combinations are not tested. For example, ")
-                                 + (pg.skipped.length ? pg.skipped[0].name + " over " + pg.protoName(pg.skipped[0].protocol) + ". " + pg.skipped[0].reason : "")
-                                 + (pg.skipped.length && !/[.]$/.test(pg.skipped[0].reason) ? "." : "") }
-                }
-                Btn {
-                    text: "Start test"; glyph: "\uE768"; accent: true
-                    enabled: pg.canStart
-                    tip: pg.net && pg.net.locked ? "Testing is turned off on this network" : "Resolvent runs 4 safety checks on this PC before the test starts"
-                    onClicked: pg.app.startChecks(pg.profile, pg.choices())
+                    spacing: 0
+                    Fold {
+                        id: resolversFold
+                        first: true
+                        glyph: "server"; title: "Resolvers"
+                        now: pg.picked.length + " selected" + (pg.cat && pg.picked.length === pg.defaults.length
+                             && pg.defaults.every(function (id) { return pg.picked.indexOf(id) >= 0 }) ? ", the defaults" : "")
+                        warn: pg.picked.length === 0
+                        helpTitle: "Which resolvers are tested?"
+                        helpBody: "Each selected resolver is tested over the selected protocols it supports. Automatic DNS is the set of servers your router gives devices. Keep it selected. Without it, the results cannot say how much a change would gain."
+                        ResolverPicker { pg: pg }
+                    }
+                    Fold {
+                        id: protocolsFold
+                        glyph: "lock"; title: "Protocols"
+                        now: pg.usable().length ? pg.cat ? ["udp", "tcp", "dot", "doh", "doh3", "doq"].filter(function (p) { return pg.usable().indexOf(p) >= 0 }).map(pg.protoName).join(", ") : "" : "None selected"
+                        warn: pg.usable().length === 0
+                        GridLayout {
+                            Layout.fillWidth: true
+                            columns: pg.cardInner >= 6 * 118 * theme.text ? 6 : pg.cardInner >= 3 * 128 * theme.text ? 3 : 2
+                            columnSpacing: 8; rowSpacing: 8
+                            uniformCellWidths: true
+                            Repeater {
+                                model: [
+                                    {id: "udp", name: "UDP", port: "port 53", tip: "Unencrypted DNS over UDP. Routers and most devices use it by default."},
+                                    {id: "tcp", name: "TCP", port: "port 53", tip: "Unencrypted DNS over TCP. Devices fall back to it for large answers."},
+                                    {id: "dot", name: "DoT", port: "TCP port 853", tip: "DNS over TLS (encrypted). Android's Private DNS uses it."},
+                                    {id: "doh", name: "DoH", port: "TCP port 443", tip: "DNS over HTTPS (encrypted). Browsers, iPhones and Windows 11 can use it."},
+                                    {id: "doh3", name: "DoH3", port: "UDP port 443", tip: "DNS over HTTP/3 (encrypted). Some networks block it."},
+                                    {id: "doq", name: "DoQ", port: "UDP port 853", tip: "DNS over QUIC (encrypted). Some networks block it."}
+                                ]
+                                delegate: CheckChip {
+                                    required property var modelData
+                                    Layout.fillWidth: true; Layout.fillHeight: true
+                                    title: modelData.name; sub: pg.barred[modelData.id] || modelData.port; tip: modelData.tip
+                                    enabled: !pg.barred[modelData.id]
+                                    on: enabled && pg.protocols.indexOf(modelData.id) >= 0
+                                    onFlip: { pg.protocols = pg.toggle(pg.protocols, modelData.id); pg.changed() }
+                                }
+                            }
+                        }
+                    }
+                    Fold {
+                        id: familyFold
+                        glyph: "globe"; title: "Internet protocol"
+                        now: ({ipv4: "IPv4 only", ipv6: "IPv6 only", both: "IPv4 and IPv6"})[pg.family]
+                        helpTitle: "When is IPv6 available?"
+                        helpBody: "Resolvent sends real lookups over IPv6 when it reads the network. The IPv6 choices are gray when no answer comes back. An IPv6 address alone does not mean that IPv6 works."
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Repeater {
+                                model: [{id: "ipv4", name: "IPv4 only", tip: "Tests the IPv4 address of each server. Recommended for most networks."},
+                                        {id: "ipv6", name: "IPv6 only", tip: "Tests the IPv6 address of each server"},
+                                        {id: "both", name: "IPv4 and IPv6", tip: "Tests both addresses to see which is faster on this network. This takes about twice as long."}]
+                                delegate: CheckChip {
+                                    required property var modelData
+                                    title: modelData.name
+                                    tip: modelData.tip
+                                    sub: modelData.id === "ipv4" || pg.hasIpv6 ? "" : pg.scope === "router" ? "The router answers IPv6 lookups itself" : "IPv6 does not work on this network"
+                                    enabled: modelData.id === "ipv4" || pg.hasIpv6
+                                    on: pg.family === modelData.id
+                                    onFlip: { pg.family = modelData.id; pg.changed() }
+                                }
+                            }
+                        }
+                    }
+                    Fold {
+                        id: listsFold
+                        readonly property var sets: pg.cat ? pg.cat.domain_sets : []
+                        readonly property var active: sets.filter(function (s) { return s["default"] })
+                        glyph: "list"; title: "Domain lists"
+                        now: active.length + " of " + sets.length + " on, " + theme.count(active.reduce(function (n, s) { return n + s.names }, 0), "domain")
+                        helpTitle: "What are the domain lists for?"
+                        helpBody: "The test looks up real domains from these lists. Lists that match what your household opens make the result fit your home. Every list that is on is used in every test."
+                        Flow {
+                            Layout.fillWidth: true; spacing: 8
+                            Repeater { model: listsFold.sets
+                                       delegate: Tag { required property var modelData
+                                                       tone: modelData["default"] ? "acc" : "mute"; text: (modelData.title || modelData.id) + "  " + modelData.names
+                                                       tip: modelData.description + (modelData["default"] ? "" : " This list is off.") } }
+                        }
+                        BtnRow { Btn { text: "Edit lists"; glyph: "edit"; tip: "Opens the domain lists in Settings"; onClicked: pg.app.openSettings("names", pg.scope) } }
+                    }
+                    Fold {
+                        id: wifiFold
+                        visible: !!pg.wifi && pg.wifi.present !== undefined && !!pg.snap && !!pg.snap.adapter && pg.snap.adapter.kind === "wifi"
+                        glyph: "wifi"; title: "Wi-Fi"
+                        now: !pg.wifi || pg.wifi.access === "denied" ? "Details unavailable"
+                             : [pg.wifi.signal_quality != null ? "signal " + pg.wifi.signal_quality + "%" : "", pg.wifi.band || "", pg.wifi.channel != null ? "channel " + pg.wifi.channel : ""].filter(function (t) { return t !== "" }).join(", ")
+                        warn: !!pg.wifi && pg.wifi.signal_quality != null && pg.wifi.signal_quality < 40
+                        helpTitle: "Why are Wi-Fi details shown?"
+                        helpBody: "A weak signal or a crowded channel slows every server at random moments. These details help explain unusual results. They are saved with each test and change no score." + (backend.windows ? " Windows shows them only to apps with location access." : "")
+                        Para {
+                            visible: !!pg.wifi && pg.wifi.access === "denied"
+                            text: "To show signal strength, band and channel, turn on Let desktop apps access your location in Windows Settings. Tests run without it."
+                        }
+                        Btn { visible: !!pg.wifi && pg.wifi.access === "denied"; text: "Open location settings"; glyph: "place"; tip: "Opens Windows Settings > Privacy & security > Location"
+                              onClicked: backend.openSettings("location") }
+                        Flow {
+                            visible: !!pg.wifi && pg.wifi.access === "ok"
+                            Layout.fillWidth: true; spacing: 8
+                            Tag { visible: !!pg.wifi && pg.wifi.signal_quality != null; tone: "acc"
+                                  text: pg.wifi ? "Signal " + pg.wifi.signal_quality + "%" + (pg.wifi.rssi_dbm != null ? " (" + pg.wifi.rssi_dbm + " dBm)" : "") : ""
+                                  tip: "Above 70% is a strong signal. Below 40% can make results vary from minute to minute." }
+                            Tag { visible: !!pg.wifi && pg.wifi.phy !== ""; tone: "mute"; text: pg.wifi ? pg.wifi.phy || "" : "" }
+                            Tag { visible: !!pg.wifi && pg.wifi.tx_mbps != null; tone: "mute"; text: pg.wifi && pg.wifi.tx_mbps != null ? "Link rate " + Math.round(pg.wifi.tx_mbps) + " Mbit/s" : "" }
+                        }
+                    }
+                    Fold {
+                        id: prepareFold
+                        glyph: "check"; title: "Before you test"
+                        now: "Pause downloads and keep the PC awake"
+                        helpTitle: "Why prepare the PC?"
+                        helpBody: "Downloads, streaming and updates share the connection with the test and slow every server at random moments. The buttons open the matching settings of " + backend.system + ". They change nothing by themselves."
+                        Para { text: "Keep the PC awake and plugged in. Pause downloads and updates. Close apps that stream or sync files. Resolvent checks for antivirus web protection, VPNs, ad blockers and DNS apps when you start." }
+                        PrepareButtons { pg: pg }
+                    }
                 }
             }
+            Item { Layout.preferredHeight: 16 }
         }
-        Item { Layout.preferredHeight: 16 }
+    }
+
+    // ---------------------------------------------------------------- the panel at the right
+    StartPanel {
+        id: panel
+        pg: pg
+        visible: pg.wide
+        opacity: pg.closed ? 0.6 : 1
+        anchors { right: parent.right; top: parent.top; bottom: parent.bottom; rightMargin: 20; topMargin: 24; bottomMargin: 20 }
+        width: pg.panelWidth
+    }
+    // ---------------------------------------------------------------- the floating bar
+    StartBar {
+        id: bar
+        pg: pg
+        visible: !pg.wide
+        source: view
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 14; rightMargin: 14; bottomMargin: 12 }
     }
 }

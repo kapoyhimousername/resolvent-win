@@ -1,4 +1,5 @@
-# Resolvent default domain sets. Add your own names in the app. They are saved to %APPDATA%\Resolvent\domains.toml.
+# Resolvent default domain sets. Add your own names in the app. They are saved to domains.toml in the
+# settings folder. docs/METHOD.md tells how the names were picked. tools/verify_domains.py checks that each one still exists.
 [[set]]
 id = "cdn"
 description = "Content delivery networks and static file hosts. Answers differ by server, so these also feed the answer distance check."
@@ -87,8 +88,80 @@ names = [
 default = true
 
 [[set]]
+id = "ph-services"
+description = "Philippine services: government offices, banks, couriers, airlines, food and jobs."
+steered = true
+names = [
+    "www.bir.gov.ph",
+    "clearance.nbi.gov.ph",
+    "memberinquiry.philhealth.gov.ph",
+    "www.passport.gov.ph",
+    "portal.lto.gov.ph",
+    "online.prc.gov.ph",
+    "e.gov.ph",
+    "national-id.gov.ph",
+    "www.metrobank.com.ph",
+    "www.bancnetonline.com",
+    "www.lbcexpress.com",
+    "www.jtexpress.ph",
+    "spx.ph",
+    "www.philippineairlines.com",
+    "www.cebupacificair.com",
+    "www.watsons.com.ph",
+    "www.foodpanda.ph",
+    "www.onlinejobs.ph",
+]
+default = true
+
+[[set]]
+id = "ph-popular"
+description = "Websites from other countries that people in the Philippines open more than most: study, comics, jobs, shopping and phones."
+steered = true
+names = [
+    "www.threads.com",
+    "www.scribd.com",
+    "www.studocu.com",
+    "www.wattpad.com",
+    "m.webtoons.com",
+    "www.ilovepdf.com",
+    "quillbot.com",
+    "www.speedtest.net",
+    "ph.jobstreet.com",
+    "www.upwork.com",
+    "www.bilibili.tv",
+    "www.codashop.com",
+    "ph.shein.com",
+    "www.biblegateway.com",
+    "m.gsmarena.com",
+    "www.iwanttfc.com",
+]
+default = true
+
+[[set]]
+id = "asia-popular"
+description = "Popular in Southeast and East Asia: streaming, travel, phones, shopping and games."
+steered = true
+names = [
+    "www.iq.com",
+    "www.capcut.com",
+    "www.klook.com",
+    "ph.trip.com",
+    "www.traveloka.com",
+    "www.airasia.com",
+    "www.samsung.com",
+    "www.mi.com",
+    "www.alibaba.com",
+    "www.pixiv.net",
+    "www.tradingview.com",
+    "wordwall.net",
+    "www.flashscore.com",
+    "www.mobilelegends.com",
+]
+default = true
+
+[[set]]
 id = "app-backends"
-description = "Background services that phone apps contact (Shopee, Lazada, Grab, foodpanda, Meta, Google)."
+description = "Background services that phone apps contact (Shopee, Lazada, Grab, foodpanda, GCash, Maya, BPI, Meta, TikTok, Viber, Spotify, YouTube, Discord, X, Google, Apple)."
 steered = true
 names = [
     "mall.shopee.ph",
@@ -109,6 +182,28 @@ names = [
     "edge-chat.facebook.com",
     "apis.google.com",
     "accounts.google.com",
+    # added in 3.0.0
+    "deo.shopeemobile.com",
+    "payments.gcash.com",
+    "mgs-gw.paas.mynt.xyz",
+    "connect.paymaya.com",
+    "online.bpi.com.ph",
+    "edge-mqtt.facebook.com",
+    "i.instagram.com",
+    "scontent.cdninstagram.com",
+    "g.whatsapp.net",
+    "mmg.whatsapp.net",
+    "api.tiktokv.com",
+    "v16m.tiktokcdn.com",
+    "p16-common-sign.tiktokcdn.com",
+    "content.cdn.viber.com",
+    "apresolve.spotify.com",
+    "i.scdn.co",
+    "youtubei.googleapis.com",
+    "gateway.discord.gg",
+    "api.x.com",
+    "mtalk.google.com",
+    "gateway.icloud.com",
 ]
 default = true
 
@@ -156,6 +251,19 @@ names = [
     "cloudflare.com",
     "newsweek.com",
     "si.com",
+    # added in 3.0.0
+    "claude.ai",
+    "gemini.google.com",
+    "web.telegram.org",
+    "www.disneyplus.com",
+    "www.primevideo.com",
+    "www.bbc.com",
+    "weather.com",
+    "www.dropbox.com",
+    "www.khanacademy.org",
+    "www.researchgate.net",
+    "archive.org",
+    "duckduckgo.com",
 ]
 default = true
 
@@ -190,6 +298,11 @@ names = [
     "www.nintendo.com",
     "accounts.nintendo.com",
     "ctest.cdn.nintendo.net",
+    # added in 3.0.0
+    "steamcommunity.com",
+    "apis.roblox.com",
+    "tr.rbxcdn.com",
+    "sg-api.mobilelegends.com",
 ]
 default = true
 
@@ -209,6 +322,24 @@ names = [
     "xpinay.com",
     "thisvid.com",
     "1337x.to",
+]
+default = true
+
+[[set]]
+id = "gambling"
+description = "Online casino and betting websites that people in the Philippines open. Some networks and filtering servers block them."
+steered = true
+names = [
+    "bingoplus.com",
+    "www.casinoplus.com.ph",
+    "arenaplus.ph",
+    "www.okbet.com",
+    "gzone.ph",
+    "nustargame.com",
+    "okadaplay.com",
+    "www.solaireonline.com",
+    "bet88.ph",
+    "winzir.ph",
 ]
 default = true
 

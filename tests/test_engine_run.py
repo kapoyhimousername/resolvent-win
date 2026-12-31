@@ -9,7 +9,7 @@ import time
 
 import pytest
 
-from resolvent import config, decide, plan, session, winnet
+from resolvent import config, decide, netcheck, plan, session, winnet
 from tests.fakenet import MISSING_ZONE, OK_ZONE, Behavior
 from tests.fakenet.servers import HOST
 
@@ -22,14 +22,10 @@ def isolated(tmp_path, monkeypatch, real_certs):
     monkeypatch.setenv("RESOLVENT_HOME", str(tmp_path / "home"))
     monkeypatch.setenv("RESOLVENT_EXTRA_CA", str(real_certs.ca_path))
 
-    async def no_preflight(protocols, family):
-        return {}, {}
+    async def all_fine(protocols, family):
+        return netcheck.Checks()
 
-    async def no_redirect(ip, timeout=1.5):
-        return False, "test"
-
-    monkeypatch.setattr(session, "preflight", no_preflight)
-    monkeypatch.setattr(session, "redirect_probe", no_redirect)
+    monkeypatch.setattr(session, "examine", all_fine)
 
 
 def fake_config(endpoints: dict[str, object], *, zone: str = MISSING_ZONE.rstrip(".")) -> config.Config:
@@ -49,6 +45,9 @@ def fake_config(endpoints: dict[str, object], *, zone: str = MISSING_ZONE.rstrip
     main["settings"]["bootstrap_doh"] = []
     main["settings"]["asn_labels"] = False
     main["analysis"]["min_samples"] = 10
+    # These tests last a few seconds, and a build computer can pause for longer than the app allows. The rule for that
+    # has a test of its own below.
+    main["analysis"]["lag_limit_ms"] = 1000.0
     main["budget"]["household"].update(total_qps=200.0, per_unit_qps=40.0, fresh_connection_min_interval_s=0.2,
                                        query_timeout_s=1.5, udp_retry_s=0.5, backoff_min_samples=200,
                                        per_zone_uncached_qps=100.0)
@@ -63,13 +62,36 @@ def fake_snapshot() -> winnet.Snapshot:
     return winnet.Snapshot(True, ad, [ad], True, False, gateway="192.0.2.1", dns=["192.0.2.53"])
 
 
-async def run_once(cfg: config.Config, ping=None, protocols=PROTOS):
+async def always_online() -> bool:
+    return True
+
+
+async def run_once(cfg: config.Config, ping=None, protocols=PROTOS, online=always_online):
     choices = plan.Choices([r.id for r in cfg.resolvers], list(protocols), "ipv4", "household")
     prepared = await session.prepare(cfg, "tiny", choices, None, fake_snapshot(), seed=7, network_dns=[])
     events: list[dict] = []
-    s = session.Session(cfg, prepared, emit=events.append, ping=ping or (lambda ip: 1.0))
+    s = session.Session(cfg, prepared, emit=events.append, ping=ping or (lambda ip: 1.0), online=online)
     summary = await s.run()
     return s, summary, events
+
+
+async def test_lookups_around_a_pause_of_the_pc_are_set_aside_for_every_server(fake_resolver):
+    import time
+
+    cfg = fake_config({"a": await fake_resolver(Behavior(delay_ms=2)), "b": await fake_resolver(Behavior(delay_ms=30))})
+    cfg.analysis["lag_limit_ms"] = 200.0
+
+    async def pause():
+        await asyncio.sleep(1.5)
+        time.sleep(0.5)         # nothing runs in this process, as when Windows is busy
+
+    task = asyncio.create_task(pause())
+    s, summary, _ = await run_once(cfg, protocols=("udp", "doh"))
+    await task
+    assert summary["local"]["lag_events"] >= 1 and "the PC was busy or asleep" in summary["excluded_note"]
+    judged = sum(u["correct"] for u in summary["units"])
+    assert 0 < judged < sum(u["sent"] for u in summary["units"])
+    assert all(u["failures"] == 0 for u in summary["units"]), "a pause of the PC is no fault of a server"
 
 
 async def test_full_run_over_all_protocols_ranks_the_fast_resolver_first(fake_resolver):

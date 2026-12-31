@@ -16,11 +16,14 @@ without overwriting anything you set.
 from __future__ import annotations
 
 import copy
+import dataclasses
 import ipaddress
 import os
 import re
 import tempfile
 import tomllib
+from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -28,13 +31,13 @@ from urllib.parse import urlsplit
 
 import tomli_w
 
-from . import paths
+from . import identity, paths
 
 FILES = ("resolvent.toml", "resolvers.toml", "domains.toml", "targets.toml")
 PROTOCOLS = ("udp", "tcp", "dot", "doh", "doh3", "doq")
 ENCRYPTED = ("dot", "doh", "doh3", "doq")
 DEFAULT_PORTS = {"udp": 53, "tcp": 53, "dot": 853, "doh": 443, "doh3": 443, "doq": 853}
-KINDS = ("public", "isp", "network")
+KINDS = ("public", "isp", "network", "router")       # router: only made by router/overlay.py
 FILTERING = ("none", "security", "family", "ads")
 FAMILIES = ("ipv4", "ipv6", "both")
 QTYPES = ("A", "AAAA", "HTTPS")
@@ -514,20 +517,75 @@ def _read_dir(d: Path, required: bool) -> dict[str, dict]:
     return out
 
 
+# Whose settings are meant: "main", or "router" for the owner's own network. Each has its own folder and shares
+# nothing with the other. The engine sets it for each command.
+SCOPE: ContextVar[str] = ContextVar("scope", default="main")
+
+
+@dataclass
+class Overlay:
+    """What a scope lays over the built-in files (under the user's), and over the result."""
+    folder: str
+    under: Callable[[dict[str, dict]], dict[str, dict]]
+    after: Callable[[dict[str, dict], dict[str, dict]], dict[str, dict]]       # (layered, defaults)
+
+
+OVERLAYS: dict[str, Overlay] = {}
+
+
+def user_dir_of(scope: str | None = None) -> Path:
+    ov = OVERLAYS.get(scope or SCOPE.get())
+    return paths.settings_dir() / ov.folder if ov else paths.settings_dir()
+
+
+def _shipped() -> dict[str, dict]:
+    """The default files, with the entry for this PC as the system has it: Linux (systemd-resolved) knows DoT and no DoH."""
+    raw = _read_dir(paths.defaults_dir(), required=True)
+    if identity.SYSTEM != "Windows":
+        for dev in raw["resolvent.toml"].get("device", []):
+            if dev["id"] == "windows-pc":
+                dev.update(name="This PC (network settings)", protocols=["udp", "dot"])
+    return raw
+
+
+def _defaults() -> dict[str, dict]:
+    raw = _shipped()
+    ov = OVERLAYS.get(SCOPE.get())
+    return ov.under(raw) if ov else raw
+
+
+def _finish(defaults: dict[str, dict], user: dict[str, dict]) -> dict[str, dict]:
+    ov = OVERLAYS.get(SCOPE.get())
+    raw = layer(defaults, user)
+    return ov.after(raw, defaults) if ov else raw
+
+
 def load_raw(user_dir: Path | None = None) -> tuple[dict[str, dict], dict[str, dict]]:
     """Returns (defaults, user overrides) as plain dictionaries."""
-    defaults = _read_dir(paths.defaults_dir(), required=True)
-    user = _read_dir(user_dir or paths.settings_dir(), required=False)
-    return defaults, user
+    return _defaults(), _read_dir(user_dir or user_dir_of(), required=False)
 
 
 def load(user_dir: Path | None = None) -> Config:
-    defaults, user = load_raw(user_dir)
-    return parse(layer(defaults, user))
+    return parse(_finish(*load_raw(user_dir)))
+
+
+def for_run(meta: dict[str, Any], cfg: Config | None) -> Config | None:
+    """The settings that judge a saved test. A test of the router is judged by the router's settings, for the
+    servers that SmartDNS used at that time."""
+    if meta.get("scope") != "router" or cfg is None:
+        return cfg
+    token = SCOPE.set("router")
+    try:
+        cfg = load()
+    except (ConfigError, OSError):
+        pass                            # the section is not set up on this PC: judged by the normal settings
+    finally:
+        SCOPE.reset(token)
+    return dataclasses.replace(cfg, devices=[Device(**d) for d in meta.get("devices", [])] or cfg.devices)
 
 
 def load_defaults() -> Config:
-    return parse(_read_dir(paths.defaults_dir(), required=True))
+    return parse(_shipped())
 
 
 HEADER = "# Your changes to Resolvent's defaults. Resolvent writes this file when you change settings.\n"
@@ -535,9 +593,8 @@ HEADER = "# Your changes to Resolvent's defaults. Resolvent writes this file whe
 
 def save_user(user: dict[str, dict], user_dir: Path | None = None) -> None:
     """Check the whole configuration with these overrides, then write each override file atomically."""
-    d = user_dir or paths.settings_dir()
-    defaults = _read_dir(paths.defaults_dir(), required=True)
-    parse(layer(defaults, user))
+    d = user_dir or user_dir_of()
+    parse(_finish(_defaults(), user))
     d.mkdir(parents=True, exist_ok=True)
     for fname in FILES:
         target = d / fname

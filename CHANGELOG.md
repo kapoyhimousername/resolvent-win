@@ -2,6 +2,70 @@
 
 This file lists what each version of Resolvent added, changed and fixed, and where the change is in the code. The newest version comes first. The evidence behind changes to the measurement is in [docs/METHOD.md](docs/METHOD.md).
 
+## 3.0.0 (built on 31 December 2026)
+
+One app for Windows 11 and Linux. It replaces 2.1.0 on Windows and 1.2.0 on Linux.
+
+### Systems and packages
+
+| Change | Code |
+| --- | --- |
+| The app runs on Linux with everything it does on Windows. Network, Wi-Fi, DNS servers, VPN and security apps are read with the tools of the system and without root | `linnet.py`, `gui/linuxfx.py`, `gui/desktop.py` |
+| A Fedora package (RPM) for Fedora 44 and later, and an archive for other Linux systems | `packaging/` |
+| The dock on Linux shows Resolvent's icon. 1.2.0 used the stock icon `network-workgroup`. The menu entry has a name of its own, so an old entry of 1.2.0 cannot take its place | `packaging/linux`, `identity.DESKTOP_ID` |
+| dnspython 2.9.2 in every package | `pyproject.toml`, `packaging/fedora/build.sh` |
+| License GPL-3.0, with a list of the work of others | `LICENSE`, `THIRD_PARTY_NOTICES.md` |
+
+### Checks before a test
+
+| Change | Before | Now | Code |
+| --- | --- | --- | --- |
+| Locked network | The owner's Converge network could not be tested, and neither could other Converge lines at the same address | No network is locked | `networks.py`, `netcheck.py` |
+| Redirected DNS | Not noticed | Found with several addresses, for IPv4 and IPv6 apart, also when a network redirects only the servers it knows. The message names the PC as a possible cause | `netcheck.py` |
+| Blocked protocols | Only a refusal was noticed | A network that drops packets without an answer is noticed too | `netcheck.py` |
+| IPv6 | Offered when the PC had an address | Offered when a real lookup worked | `netcheck.py` |
+
+### Measurement
+
+- **Internet loss.** A test waits for up to 4 hours, asks the lost lookups again and goes on. After 10 minutes, a red dialog tells about it without stopping anything (`runner.py`, `session.py`, `OfflineDialog.qml`).
+- **Lists.** 95 more domains in the lists that are on: Philippine services, popular in the Philippines, popular in Asia, more servers of phone apps, and a list for gambling websites. No domain was removed (`defaults/domains.toml`, `docs/METHOD.md`).
+- **Resolvers.** 7 more public resolvers (IIJ, CleanBrowsing, DNS4EU in 2 versions, 114DNS, Volcano Engine, CIRA). 18 others have more protocols or addresses, for example DoH3 and DoQ at Quad9 (`defaults/resolvers.toml`, `docs/resolver-sources.md`).
+- **Selected from the start:** Automatic DNS and 13 public resolvers. Quad9 without filter and with ECS, and Gcore are new among them. A selection from an earlier version gets both once (`defaults/resolvers.toml`, `pages/TestPage.qml`).
+- A server with too few checked answers got a distance of 0 ms, as if its answers were the nearest. It now gets the median distance of the other servers (`scoring.py`).
+- Whether a provider answers from a shared cache is decided with 20,000 random draws instead of 300. With 300, a clear case could go the wrong way and shift the scores of a provider by about 2 ms (`stats.median_gap_ci`).
+- Up to 16 bursts per server instead of 10, so half of the longer list still goes in bursts (`plan.py`).
+- Tests from before 3.0.0 can be opened and compared. They do not count toward a recommendation, because they looked up fewer domains (`METHOD` in `plan.py`).
+- A Standard test at home takes about 9 minutes instead of 6, and a Thorough one about 18 instead of 11 to 12.
+
+### Window
+
+- **Test page:** one line for each choice, which opens in place, and a panel with time, size and the start button that stays in view. In a narrow window it is a floating bar (`pages/TestPage.qml`, `pages/test/`).
+- **Results:** the name of the test and 3 views (overview, charts, all numbers) stay at the top (`pages/ResultsPage.qml`).
+- **About:** a smaller logo beside the version, contact details as rows, and the build of the app.
+- **Settings > Resolvers** says that the list is complete, how many servers each resolver has, and which are selected from the start.
+- **Report:** `report.html` has the fonts of the window, its sidebar, and its 3 views. Printed, it has white paper in light mode too, and the details of the servers stand in 2 columns (`htmlreport.py`, `reportkit/`).
+- One handler for the mouse wheel on every page. Cards below the visible part no longer wait for the scroll position (`parts/Wheel.qml`, `parts/Page.qml`).
+- Own fonts (Google Sans Flex and Google Sans Code) and own icons on both systems (`gui/fonts`, `parts/icons.js`).
+- Floating parts are liquid glass that shows the page through it (`parts/FloatGlass.qml`).
+
+### Fixed
+
+- The blurred background of a dialog kept its old size when the window was resized while the dialog was open.
+- The selection mark in the narrow sidebar sat beside its icon.
+- The Windows installer copied a new version over the old one and left libraries of the old version behind. It now clears that folder first. Settings and tests lie elsewhere (`installer/resolvent.iss`).
+- The box of a choice chip touched its border.
+- Rows of the ranking chart and the examples in the resolver editor were 23 px high, less than the 24 px that a pointer needs.
+- With text at 200% and more, the footer of the sidebar, the switches and the dialog about lost internet no longer run out of their boxes. The bubble of a chart stays inside the chart.
+- An error in a command without a window (self-test, test, layout check) ends with a report. The packaged Windows app used to show a message box and wait for a click (`cli.py`).
+
+### For the project
+
+- `docs/files.md` explains every file, and a test compares it with the repository. `docs/decisions.md` and `docs/continue.md` are new.
+- GitHub builds and tries all three packages, on Windows, Fedora 44, Fedora 45 (X11 and Wayland) and Ubuntu 22.04.
+- `tools/verify_resolvers.py`, `tools/verify_domains.py` and `tools/check_network.py` check the lists and the network checks against the real internet.
+- The window test presses with the mouse of the system on Windows and Linux. Every build calculates its results a second time with separate code (`gui/hands.py`, `tools/click_check.py`, `tests/recount.py`).
+- My router, a section for the owner's network, is described in `docs/router-test.md`.
+
 ## 2.1.0 (23 December 2026)
 
 Tested by the owner on a Windows 11 PC on 23 December 2026: the taskbar icon after repeated installs, a Standard test, the report on desktop and phone, and tests from 2.0.0.

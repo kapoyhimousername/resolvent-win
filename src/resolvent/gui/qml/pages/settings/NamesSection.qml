@@ -99,7 +99,7 @@ ColumnLayout {
         Para { visible: sec.deadIn(sec.checked.names).length > 0; small: true; color: theme.c.amb
                text: "No server returned an address for " + sec.deadIn(sec.checked.names).map(function (d) { return d.q }).join(", ") + " in recent tests." }
         BtnRow {
-            Btn { text: "Save list"; accent: true; glyph: "\uE74E"; enabled: sec.canSave; tip: "Tests from now on use the saved list"; onClicked: sec.save() }
+            Btn { text: "Save list"; accent: true; glyph: "save"; enabled: sec.canSave; tip: "Tests from now on use the saved list"; onClicked: sec.save() }
             Btn { text: "Clean up"; tip: "Rewrites each line as the domain that will be saved. Repeats and notes are removed."
                   onClicked: box.text = sec.checked.names.join("\n") }
             Btn { visible: sec.deadIn(sec.checked.names).length > 0; text: "Remove domains with no answer"
@@ -119,7 +119,7 @@ ColumnLayout {
         Para { small: true; visible: sec.dead.length > 0
                text: sec.dead.length + (sec.dead.length === 1 ? " domain" : " domains") + " got no address from any server in the last "
                      + theme.count(sec.page && sec.page.st ? sec.page.st.recent_tests : 0, "test") + ". They are marked in their lists below. A domain with no answer is in no score." }
-        BtnRow { Btn { text: "Add list"; glyph: "\uE710"; accent: true; enabled: sec.editing === ""; onClicked: sec.begin(null) } }
+        BtnRow { Btn { text: "Add list"; glyph: "add"; accent: true; enabled: sec.editing === ""; onClicked: sec.begin(null) } }
         Repeater {
             model: sec.sets
             delegate: ColumnLayout {

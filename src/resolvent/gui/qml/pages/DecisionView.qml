@@ -5,14 +5,12 @@ import QtQuick.Layouts
 import "../parts"
 import "results"
 
-ScrollView {
+Page {
     id: dv
     objectName: "decisionView"
     property var app: null
     property var networks: null
     property string error: ""
-    contentWidth: availableWidth
-    clip: true
     // The width inside a card (the page column is at most 1000 wide).
     readonly property real inner: Math.min(availableWidth - 32, 1000) - 40
     // Peak hours as set in Settings, for example "7 PM to 11 PM" (theme.hours, as everywhere else).
@@ -37,14 +35,14 @@ ScrollView {
             Layout.fillWidth: true
             Heading { eyebrow: "Decide"; title: dv.networks !== null && dv.networks.length === 0 ? "No tests count toward a recommendation yet" : "Recommendations by network"
                       helpTitle: "When does Resolvent recommend a change?"
-                      helpBody: "After 4 Standard or Thorough tests on the same network: 2 at peak hours (" + dv.peakText + " unless the network has its own peak hours) and 2 off-peak, on at least 2 different days. A single test can catch a brief slowdown.\n\nA recommended server was tied with the fastest in at least 3 of every 4 tests and ranked in all of them. Quick, Overnight, Custom, stopped and imported tests are not counted. Tests from before version 2.1.0 are not counted either." }
+                      helpBody: "After 4 Standard or Thorough tests on the same network: 2 at peak hours (" + dv.peakText + " unless the network has its own peak hours) and 2 off-peak, on at least 2 different days. A single test can catch a brief slowdown.\n\nA recommended server was tied with the fastest in at least 3 of every 4 tests and ranked in all of them. Quick, Overnight, Custom, stopped and imported tests are not counted. Tests from before version 3.0.0 are not counted either." }
             Para { visible: dv.error !== ""; text: dv.error; color: theme.c.red }
 Item { visible: dv.networks !== null && dv.networks.length === 0; Layout.fillWidth: true; Layout.preferredHeight: 96
                    DecoField { anchors.fill: parent; fade: Math.max(width * 0.35, 80); clipRadius: 8 } }
             Para { visible: dv.networks !== null && dv.networks.length === 0
-                   text: "A recommendation needs 4 Standard or Thorough tests on a network: 2 at peak hours and 2 off-peak, on at least 2 different days. Quick tests are not counted. Tests from before version 2.1.0 are not counted, because they were measured differently." }
+                   text: "A recommendation needs 4 Standard or Thorough tests on a network: 2 at peak hours and 2 off-peak, on at least 2 different days. Quick tests are not counted. Tests from before version 3.0.0 are not counted, because they were measured differently." }
             BtnRow { visible: dv.networks !== null && dv.networks.length === 0 && !!dv.app
-                     Btn { text: "Go to Test page"; accent: true; glyph: "\uEC4A"; onClicked: dv.app.page = "test" } }
+                     Btn { text: "Go to Test page"; accent: true; glyph: "speed"; onClicked: dv.app.page = "test" } }
         }
         Repeater {
             model: dv.networks || []
@@ -104,7 +102,7 @@ Item { visible: dv.networks !== null && dv.networks.length === 0; Layout.fillWid
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 8
-                    Glyph { code: nc.modelData.ready ? "\uE73E" : "\uE916"; size: 14; color: nc.modelData.ready ? theme.c.grn : theme.c.acc; Layout.alignment: Qt.AlignTop; Layout.topMargin: 2 }
+                    Glyph { code: nc.modelData.ready ? "check" : "clock"; size: 14; color: nc.modelData.ready ? theme.c.grn : theme.c.acc; Layout.alignment: Qt.AlignTop; Layout.topMargin: 2 }
                     Para { text: nc.modelData.next; small: true }
                 }
                 Repeater {
@@ -117,7 +115,7 @@ Item { visible: dv.networks !== null && dv.networks.length === 0; Layout.fillWid
                        text: "Internet provider: " + nc.modelData.providers.join(", ") + ". Tests stay on one network when the internet provider changes its network number." }
                 Para { small: true; visible: Object.keys(nc.modelData.not_counted).length > 0
                        text: "Not counted toward a recommendation: " + Object.keys(nc.modelData.not_counted).map(function (k) { var n = nc.modelData.not_counted[k]
-                             return n + " " + ({custom: "Custom", length: "Quick or Overnight", imported: "imported", stopped: "stopped", method: "pre-2.1.0"})[k] + (n === 1 ? " test" : " tests") }).join(", ") + ". These tests can still be compared." }
+                             return n + " " + ({custom: "Custom", length: "Quick or Overnight", imported: "imported", stopped: "stopped", method: "pre-3.0.0"})[k] + (n === 1 ? " test" : " tests") }).join(", ") + ". These tests can still be compared." }
                 // The tie grid: each resolver against each counted test, oldest first. Filled: tied with the best.
                 Text { visible: nc.modelData.grid.length > 0; text: "Results by test"; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold
                        Layout.fillWidth: true; Layout.topMargin: 6 }

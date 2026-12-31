@@ -106,6 +106,17 @@ def check_resources() -> tuple[str, str]:
     return "pass", f"{len(ICON_SIZES)} icon sizes and the About banner load from resources"
 
 
+def check_fonts() -> tuple[str, str]:
+    """The app's own fonts load, and every icon named in the window's files exists."""
+    from resolvent.gui import theme
+    from resolvent.gui.app import create_application, load_fonts
+    from resolvent.gui.layoutcheck import missing_icons
+
+    found = load_fonts(create_application([sys.argv[0]]))
+    missing = [f for f in (theme.SANS, theme.DISPLAY, theme.MONO) if f not in found] + missing_icons()
+    return ("fail", f"missing: {missing}") if missing else ("pass", ", ".join(found))
+
+
 def check_window() -> tuple[str, str]:
     from resolvent.gui.app import MIN_HEIGHT, MIN_WIDTH, create_application, create_main_window
 
@@ -125,9 +136,8 @@ def check_window() -> tuple[str, str]:
     taskbar = ""
     if sys.platform == "win32":
         # Show and clear progress on the taskbar button once, as a test does (ITaskbarList3).
-        hwnd = int(window.window.winId())
         bar = window._keeper.progress
-        if not (bar.set(hwnd, 0.5, "normal") and bar.set(hwnd, None, "none")):
+        if not (bar.set(window.window, 0.5, "normal") and bar.set(window.window, None, "none")):
             problems.append("taskbar progress did not work")
         else:
             taskbar = ", taskbar progress works"
@@ -232,6 +242,25 @@ def check_config() -> tuple[str, str]:
                     f"{len(cfg.devices)} devices, {len(cfg.domain_sets)} domain sets")
 
 
+def check_router_parts() -> tuple[str, str]:
+    """My router: SSH is in the app, and the password store keeps, returns and deletes a test entry."""
+    import asyncssh
+
+    from resolvent.router import vault
+
+    ssh = f"asyncssh {asyncssh.__version__}"
+    try:
+        store = vault._backend()
+        store.set_password("Resolvent self-test", "entry", "test")
+        ok = store.get_password("Resolvent self-test", "entry") == "test"
+        store.delete_password("Resolvent self-test", "entry")
+    except Exception as e:  # noqa: BLE001
+        if winshell.IS_WINDOWS:
+            return "fail", f"{ssh}. Windows Credential Manager: {type(e).__name__}: {e}"
+        return "pass", f"{ssh}. No password store here ({type(e).__name__}), so passwords would stay in memory"
+    return ("pass", f"{ssh}, {type(store).__name__} works") if ok else ("fail", "the password store returned another value")
+
+
 def _choose_qt_platform() -> None:
     """Draw off screen when Qt's offscreen plugin is available, otherwise use the normal one."""
     if os.environ.get("QT_QPA_PLATFORM"):
@@ -253,10 +282,12 @@ def run(out: str | None = None) -> int:
     _run(report, "taskbar_id", check_taskbar_id)
     _run(report, "version_resource", check_version_resource)
     _run(report, "resources", check_resources)
+    _run(report, "fonts", check_fonts)
     _run(report, "window", check_window)
     _run(report, "settings_watch", check_settings_watch)
     _run(report, "engine", check_engine)
     _run(report, "config", check_config)
+    _run(report, "router_parts", check_router_parts)
     _run(report, "protocols", check_engine_protocols)
     data = asdict(report) | {"passed": report.passed, "finished": time.time()}
     text = json.dumps(data, indent=2)

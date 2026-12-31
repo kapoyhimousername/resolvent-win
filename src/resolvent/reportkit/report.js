@@ -6,13 +6,40 @@
   var KEY = 'resolvent-report-theme', sys = matchMedia('(prefers-color-scheme:dark)');
   function saved() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
   sys.addEventListener('change', function () { if (!saved()) root.dataset.theme = sys.matches ? 'dark' : 'light'; });
-  var tb = d.getElementById('theme');
-  tb.addEventListener('click', function () {
+  $('.theme').forEach(function (tb) { tb.addEventListener('click', function () {
     var t = root.dataset.theme === 'dark' ? 'light' : 'dark';
     function set() { root.dataset.theme = t; }
     if (d.startViewTransition && !calm) d.startViewTransition(set); else set();
     try { localStorage.setItem(KEY, t); } catch (e) { /* the choice lasts until the page closes */ }
-  });
+  }); });
+  // the three views: one shows at a time, chosen by the address (#domains opens Charts at that section)
+  root.classList.add('js');
+  var views = $('.view'), at = -1, side = d.querySelector('.side nav'), pill = d.querySelector('.pill');
+  function openView(id) {
+    var i = views.findIndex(function (v) { return v.id === id || (id && v.querySelector('#' + CSS.escape(id))); });
+    if (i < 0) i = 0;
+    if (i !== at) {
+      if (at >= 0) { root.classList.add('moved'); root.style.setProperty('--dir', i > at ? 1 : -1); }
+      at = i;
+      views.forEach(function (v, k) { v.classList.toggle('on', k === i); });
+      $('[data-view]').forEach(function (e) { if (!e.classList.contains('view')) { var on = e.dataset.view === views[i].dataset.view; e.classList.toggle('on', on); if (e.tagName === 'A') e.setAttribute('aria-current', on); } });
+      secs = $('section[id]', views[i]); cur = null;
+    }
+    return views[i].id !== id && d.getElementById(id);
+  }
+  function go(id, jump) {
+    var section = openView(id);
+    if (section && section !== secs[0]) section.scrollIntoView({behavior: jump || calm ? 'auto' : 'smooth'}); else scrollTo({top: 0, behavior: 'auto'});
+    requestAnimationFrame(onScroll);
+  }
+  addEventListener('hashchange', function () { go(decodeURIComponent(location.hash.slice(1))); });
+  // a press on the place where the page already is still goes there
+  $('a[href^="#"]').forEach(function (a) { a.addEventListener('click', function (e) { if (a.hash === location.hash) { e.preventDefault(); go(a.hash.slice(1)); } }); });
+  function mark(link) {
+    if (!pill || !link || !link.offsetHeight) return;
+    pill.style.setProperty('--py', link.getBoundingClientRect().top - side.getBoundingClientRect().top + 'px');
+    pill.style.setProperty('--ph', link.offsetHeight + 'px'); pill.classList.add('set');
+  }
   // entrances
   if (!calm && 'IntersectionObserver' in window) {
     $('.chart path').forEach(function (p) { p.setAttribute('pathLength', 1); });
@@ -35,7 +62,7 @@
     });
   }
   // floating bar: full near the top and after a scroll up, a pill after a scroll down, hidden on a fast scroll
-  var bar = d.querySelector('.bar'), secs = $('section[id]'), links = $('.links a'), label = d.getElementById('here'), ring = d.querySelector('.ring');
+  var bar = d.querySelector('.bar'), secs = secs || [], links = $('.grp a:not(.vw)'), label = d.getElementById('here'), ring = d.querySelector('.ring');
   var last = scrollY, turn = last, tick = false, tPrev = 0, cur = null, mode = '';
   function setMode(m) { if (m !== mode) { mode = m; bar.classList.toggle('small', m !== 'full'); bar.classList.toggle('hide', m === 'hide'); } }
   function onScroll(now) {
@@ -49,11 +76,13 @@
     ring.style.setProperty('--p', max > 0 ? (y / max).toFixed(3) : 1);
     var here = secs[0]; secs.forEach(function (s) { if (s.getBoundingClientRect().top < innerHeight * .35) here = s; });
     if (max > 0 && y > max - 4) here = secs[secs.length - 1];
-    if (here !== cur) { cur = here; links.forEach(function (a) { a.classList.toggle('on', a.hash === '#' + here.id); if (a.hash === '#' + here.id) label.textContent = a.textContent; }); }
+    if (here !== cur) { cur = here; links.forEach(function (a) { var on = !!here && a.hash === '#' + here.id; a.classList.toggle('on', on); if (on) { label.textContent = a.textContent; if (side && side.contains(a)) mark(a); } }); }
   }
   addEventListener('scroll', function () { if (!tick) { tick = true; requestAnimationFrame(onScroll); } }, {passive: true});
   requestAnimationFrame(onScroll);
   addEventListener('scrollend', function () { if (mode === 'hide') setMode('small'); });
+  openView(decodeURIComponent(location.hash.slice(1)));
+  if (location.hash) requestAnimationFrame(function () { go(decodeURIComponent(location.hash.slice(1)), true); });
   $('.sheet a').forEach(function (a) { a.addEventListener('click', function () { var s = d.querySelector('.sheet'); if (s.hidePopover) s.hidePopover(); }); });
   // tiles tilt a little toward the pointer
   if (!calm && matchMedia('(hover:hover)').matches) $('.lift').forEach(function (t) {
@@ -95,7 +124,6 @@
     });
   });
   // a long ranking shows its first servers until asked for all
-  root.classList.add('js');
   $('.all').forEach(function (b) {
     var table = d.getElementById(b.dataset.for); table.classList.add('few');
     b.addEventListener('click', function () { table.classList.remove('few'); b.remove(); });
@@ -116,6 +144,8 @@
     });
   });
   addEventListener('beforeprint', function () {
+    views.forEach(function (v) { v.classList.add('on'); });
     root.classList.remove('go'); $('[data-end]').forEach(function (n) { n.textContent = n.dataset.end; n.dataset.end = ''; });
     $('details').forEach(function (x) { x.open = true; }); });
+  addEventListener('afterprint', function () { views.forEach(function (v, k) { v.classList.toggle('on', k === at); }); });
 })();

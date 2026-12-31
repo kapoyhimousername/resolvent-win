@@ -66,7 +66,7 @@ ColumnLayout {
                 Para { visible: sec.problemFor("http." + hr.index) !== ""; small: true; color: theme.c.red; text: sec.problemFor("http." + hr.index) }
             }
         }
-        BtnRow { Btn { text: "Add website"; glyph: "\uE710"; enabled: sec.http.length < 40
+        BtnRow { Btn { text: "Add website"; glyph: "add"; enabled: sec.http.length < 40
                        onClicked: { sec.http = sec.http.concat([{url: "https://", light: false}]); sec.dirty = true } } }
         Para { visible: sec.problemFor("http") !== ""; small: true; color: theme.c.red; text: sec.problemFor("http") }
     }
@@ -105,12 +105,12 @@ ColumnLayout {
                        text: sec.problemFor("uncached_zone." + zr.index) }
             }
         }
-        BtnRow { Btn { text: "Add zone"; glyph: "\uE710"; enabled: sec.zones.length < 20
+        BtnRow { Btn { text: "Add zone"; glyph: "add"; enabled: sec.zones.length < 20
                        onClicked: { sec.zones = sec.zones.concat([{zone: "", operator: "", expect: "nxdomain"}]); sec.dirty = true } } }
         Para { visible: sec.problemFor("uncached_zone") !== ""; small: true; color: theme.c.red; text: sec.problemFor("uncached_zone") }
     }
     BtnRow {
-        Btn { text: "Save websites and zones"; accent: true; glyph: "\uE74E"; enabled: sec.dirty && sec.problems.length === 0
+        Btn { text: "Save websites and zones"; accent: true; glyph: "save"; enabled: sec.dirty && sec.problems.length === 0
               tip: "Tests from now on use these"
               onClicked: sec.page.apply("targets_save", {http: sec.http, uncached_zone: sec.zones}, function (ok) { if (ok) { sec.dirty = false; sec.load() } }) }
         Btn { text: "Discard changes"; enabled: sec.dirty; tip: "Returns to the saved websites and zones"; onClicked: sec.load() }

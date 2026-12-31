@@ -1,125 +1,109 @@
-# Checking a build on your PC
+# Checking a build on your PCs
 
-Use this page when you receive a new Resolvent installer during development. It takes about 10 minutes. The user manual is [docs/MANUAL.md](MANUAL.md).
+Use this page when a new build of Resolvent is ready to try, before its release. It names what a build server cannot check: your networks, your router, your desktops and your eyes. The user manual is [MANUAL.md](MANUAL.md).
 
-## Before you start
+Write down every step that looks different, with a picture, and send them together.
 
-- Use a Windows 11 PC on a network that Resolvent may test: the PLDT network with the Deco, another home network, or a phone hotspot.
-- On the Converge network with the Flint 2 router, the test refuses to start. That refusal is correct, so you can use that network to check the lock, but not to check a test.
-- If your antivirus decrypts HTTPS (some call this "encrypted web scan" or "HTTPS scanning"), the test refuses to start until you turn that off.
-
-## 1. Install
-
-1. Run `Resolvent-2.1.0-win-x64-setup.exe`.
-2. Until the installer is signed, Windows warns that the publisher is unknown. Click **More info**, then **Run anyway**.
-3. Keep **Only for me** selected and finish the installer.
-
-## 2. Run the self-test (under a minute)
-
-Open PowerShell (Start, type `PowerShell`, press Enter) and paste:
-
-```powershell
-$exe = "$env:LOCALAPPDATA\Programs\Resolvent\Resolvent.exe"
-Start-Process $exe -ArgumentList '--self-test','--out',"$HOME\rv-selftest.json" -Wait
-Get-Content "$HOME\rv-selftest.json"
-```
-
-A good result:
-
-- The last lines show `"passed": true`.
-- Every check shows `"status": "pass"`.
-- The `protocols` check lists all six protocols. Each one shows `ok` and a time in milliseconds, or `(blocked by this network)`. A network block is not a fault in the app. The Flint 2, for example, refuses DoT on purpose.
-
-A bad result: `"passed": false`, or any check with `"status": "fail"`. Send the whole output.
-
-## 3. Run a Quick test (3 to 5 minutes)
-
-In the same PowerShell window, paste:
-
-```powershell
-Start-Process $exe -ArgumentList '--test','--profile','quick','--out',"$HOME\rv-quick.json",'--log',"$HOME\rv-quick.log" -Wait
-Get-Content "$HOME\rv-quick.log"; Get-Content "$HOME\rv-quick.json"
-```
-
-The window stays empty while the test runs, and PowerShell returns when the test ends.
-
-A good result:
-
-- The log names the network, lists any security software it found, and shows a progress line every 10 seconds.
-- After the DNS queries, the log shows two short phases: checking how near the answers are, and looking up network owners.
-- The result ends with `"ok": true`, `"code": 0`, and `"ranked"` above 0.
-- A line starting with `The fastest server is` names the fastest server, and the line after it names the servers tied with it, if there are any.
-
-Other results:
-
-| Code | Meaning | What to do |
+| Part | Where | Time |
 | --- | --- | --- |
-| 3, "Converge network with the Flint 2 router" | The network is locked | Expected on that network. Switch networks to test |
-| 3, "HTTPS connections are being decrypted" | Something on the PC or network decrypts HTTPS | Turn off HTTPS scanning in the antivirus, or leave the VPN or work network, and run step 3 again |
-| 1 | The test could not run | Send the whole output |
+| 1. Fedora | ThinkBook | 10 minutes |
+| 2. Windows | One Windows 11 PC, then the second one for steps 1 and 2 | 15 minutes |
+| 3. A test | Any PC on the PLDT network | 15 minutes |
+| 4. Internet loss | The same PC | 15 minutes, of which 12 are waiting |
+| 5. IPv6 | A PC on the phone hotspot with Globe Postpaid | 10 minutes |
+| 6. My router | A PC on the Converge network | 25 minutes |
 
-## 4. Check the window (about 30 minutes)
+## 1. Fedora
 
-Do these on each PC you will use Resolvent on. Each step says what a good result looks like. Write down any step that looks different, with a screenshot (Windows key + Shift + S), and send them together.
+1. If Resolvent 1.2.0 is still installed, remove its program. Its settings and reports stay:
 
-### 4.1 Installer and first start (PLDT Wi-Fi)
+   ```
+   rm ~/.local/share/applications/resolvent.desktop ~/.local/bin/resolvent
+   rm -r ~/.local/share/resolvent
+   ```
 
-1. Run the installer. Good: the first and last pages show the Resolvent logo on a dark panel on the left, and the other pages show the app icon at the top right, both sharp.
-2. Open Resolvent from the Start menu. Good: a panel with the logo and a small sweeping radar scope says "Detecting your network" for a few seconds, then the Test page appears. If Windows asks about location, allow it.
-3. Look at the taskbar. Good: the Resolvent icon (not a blank or generic icon) shows while the app is open, and again after you pin it, close it, and open it from the pin.
+2. Install the package in the folder with the RPM:
 
-### 4.2 The Test page
+   ```
+   sudo dnf install ./resolvent-3.0.0-1.noarch.rpm
+   ```
 
-1. Network card. Good: the path shows This PC (Wi-Fi), the router 192.168.254.1 with the Deco's hardware address, PLDT as the internet provider, and Automatic DNS 94.140.14.49, 94.140.14.59.
-2. On the IdeaPad (DNS typed into Windows), a card titled "Manual DNS servers set in Windows" says this PC uses 8.8.4.4, 1.1.1.1, and that the router gives devices 94.140.14.49, 94.140.14.59, which are tested as Automatic DNS. On GELOL that card does not show.
-3. Wi-Fi connection card. Good: signal, band, channel, and Wi-Fi standard.
-4. Click **Edit network**, name it "PLDT Deco", and click **Save**. Good: the card shows the new name. Close Resolvent, open it again, and the name is still there.
-5. Press Tab repeatedly. Good: a blue ring moves from control to control, and the page scrolls to keep it in view.
+   Good: `Complete!`. Bad: an error about a missing package. Send the whole output.
 
-### 4.3 The locked network (Converge Wi-Fi or cable)
+   If an earlier build of the same version is installed, `install` keeps it. Use this instead:
 
-1. Switch the PC to the Converge network while Resolvent is open. Good: within a few seconds the network card changes by itself, the router shows the Flint 2's hardware address, a message says testing is turned off here, and **Start test** stays off.
-2. Switch back to the PLDT Wi-Fi. Good: the PLDT Deco name returns, and **Start test** works again.
+   ```
+   sudo dnf reinstall ./resolvent-3.0.0-1.noarch.rpm
+   ```
+3. Run the self-test:
 
-### 4.4 Window sizes and Windows settings
+   ```
+   resolvent --version
+   resolvent --self-test --out ~/rv-selftest.json
+   grep -E '"(name|status|passed)"' ~/rv-selftest.json
+   ```
 
-1. Snap the window to each Snap layout zone (hover over the maximize button), including a quarter of the screen. Good: nothing is cut off or overlaps, and every page scrolls when it needs to.
-2. Drag the window to its smallest size. Good: it stops at a small size, and the sidebar shows icons only.
-3. Settings > Accessibility > Text size: move it to 150% and click Apply, with Resolvent open. Good: Resolvent's text grows within a second, with nothing cut off. Move it back afterwards.
-4. Settings > Personalization > Colors: switch Transparency effects off and on, with Resolvent open. Good: with it on, the window background (the sidebar and the space around the cards) has a soft tint of your wallpaper's colors, the title bar has the same tint, and both shift a little as you drag the window across the wallpaper. Click another window: the tint turns into a plain color until you click Resolvent again. With transparency off, the background is a plain color.
-5. With transparency effects on, maximize the window, restore it, and maximize it again. Good: no box or strip of another shade anywhere, including in the sidebar.
-6. In Resolvent's Settings > Appearance and files, try Automatic, Light, and Dark. Good: the whole window and the title bar follow.
-7. Look at the Test page, then Results (One test, Compare, Decide) and About. Good: each part of a page sits on a glass card with a soft shadow under it and a light top edge, and each of these screens has one feature card with a stronger rim and an accent tint (Test settings, the fastest server, Scores across tests, the first network in Decide, the logo on About). Settings has no feature card. On a PC that draws with the software renderer, the shadows are missing, which is expected.
-8. Switch between pages, and open a test on the Results page. Good: a page fades in and rises slightly, the cards of the test enter one after another, the large number counts up, and the bars, rings, and charts grow into place. Within about a second, the cards settle. The light behind them keeps drifting slowly, and the radar sweeps while a test runs.
-9. Settings > Accessibility > Visual effects: turn Animation effects off, with Resolvent open, then repeat step 8. Good: pages and cards only fade, with no rising, counting up, growing, or sweeping. Turn Animation effects on again afterwards.
+   Good: `Resolvent 3.0.0` with the build that you were given in brackets, no `"fail"`, and `"passed": true` at the end. Three checks say `"skip"`, because they exist only on Windows.
+4. Open Resolvent from the app overview. Good: the overview, the dock and Alt+Tab show the Resolvent logo. Bad: a plain or gray icon.
+5. In GNOME Settings, switch between Light and Dark with Resolvent open. Good: the window follows within a second.
+6. Drag the window to a quarter of the screen and back. Good: nothing is cut off, and at a small width the panel with **Start test** becomes a bar at the bottom.
 
-### 4.5 A test through the window (about 5 minutes, PLDT Wi-Fi)
+## 2. Windows
 
-1. On the Test page, choose **Quick**, keep the default resolvers and protocols, and click **Start test**.
-2. Safety check 1 is red and names Bitdefender. In Bitdefender, open Protection, click Settings in the Online Threat Prevention panel, and turn off **Encrypted web scan**. Click **Check again**. Good: no red box about decrypted HTTPS. Select the confirmation box and click **Continue**.
-3. Confirm and continue through checks 2 to 4. Good: each **Continue** stays off until you select its confirmation box, and the last button is **Start test**.
-4. While the test runs, switch to another window. Good: Resolvent's taskbar button shows a green progress bar, and it flashes when the test ends.
-5. Turn **Encrypted web scan** on again.
-6. While it runs. Good: a radar dial with tick marks fills and sweeps as the test goes, with "m:ss of m:ss" and "About N min left" in the middle, and 4 tiles beside it (Lookups, Failed, Excluded time, Pace). The radar scope in the sidebar sweeps too.
-7. Click **View results**. Good: the cards enter one after another and settle within about a second. From the top: the **Fastest server** card with the radar scope beside it, a large number that counts up with a line such as "5 ms faster per lookup than Automatic DNS (13%)", 2 bars (the fastest server against Automatic DNS), and the **Evidence** ring with its note. Then **Main results**, **Servers for each device** (try **Same DNS provider**), **Score by server** (try the protocol filter and the sorting, then click a row: the **Details** card shows its score split into its parts), **Lookup times during the test** with the router ping chart (hover over one: a crosshair and the values show), **Consistency**, **Fastest server for each protocol**, **Lookup time by domain** (hover over a cell), **All servers** (click **Show table**, sort a column, then **Copy table** and paste into Excel: the values land in separate cells, with more columns than the window shows), and **Not ranked** and **Notes on this result** when they apply. The window title names the test.
-8. Click **Open report**. Good: one page in your browser with the fastest server at the top, a floating bar that becomes a small button when you scroll down, and "Resolvent 2.1.0" at the bottom. Click **DoH** above the ranking: only DoH rows stay. Click a column title in the table of all servers: the rows sort. Click the round button in the bar: light and dark change. Press Ctrl+P. Good: every details section is open and the colors show in the preview.
-9. Click **Compare**, then **Select counted tests**. Good: a **Networks** card titled "One network: PLDT Deco", **Scores across tests** (a line chart from test to test), **Peak and off-peak scores** bars when both kinds of test are selected, and the **Score by server** table with rank changes such as "#3 → #1". A test that started within 6 hours after the one before is marked "router cache may be warm".
-10. Click **Decide**. Good: the 3 tiles (Peak hours, Off-peak, Days) with rings and counts such as "1 test, 2 needed", the verdict, a line with the test to run next, one decision per device whose verdict gives the count (such as "It was tied with the fastest in 2 of 2 tests."), a row of dots with a line such as "Tests where the first server tied with the fastest: 2 of 2 needed", a line comparing the first pick with Automatic DNS, and the **Results by test** grid (green, gray, red cells with ranks). The **Tied with the fastest, by server** list runs from the most ties to the fewest.
+1. Run `Resolvent-3.0.0-win-x64-setup.exe`. A test build has no signature, so Windows warns: click **More info**, then **Run anyway**. Good: it installs over 2.1.0, and your tests and network names are still there.
+2. Start it from the last page of the installer. Good: the taskbar shows the Resolvent icon at once, and again after you pin it, close it and open it from the pin.
+   The last line of **About** names the build. It has to be the one that you were given.
+3. In PowerShell, run the self-test:
 
-### 4.6 Settings and import
+   ```powershell
+   $exe = "$env:LOCALAPPDATA\Programs\Resolvent\Resolvent.exe"
+   Start-Process $exe -ArgumentList '--self-test','--out',"$HOME\rv-selftest.json" -Wait
+   Get-Content "$HOME\rv-selftest.json" | Select-String '"name"|"status"|"passed"'
+   ```
 
-1. Settings > **Resolvers** > **Add resolver**. Type `tls://1.1.1.1` in the servers box. Good: the line turns red and asks for the server's hostname instead of 1.1.1.1, and **Add resolver** stays off. Click **Show examples**, then click `94.140.14.140`: it is added and explained as unencrypted DNS over UDP and TCP. Replace the box with `9.9.9.9`, give the name "Test", and click **Check supported protocols**. Good: within 10 seconds UDP and TCP answer, and the encrypted ones say "Not checked" because the server's hostname is needed. Change the line to `tls://dns.quad9.net` and check again. Good: DoT answers. Click **Add resolver**. Good: it appears in the list as "added by you", and on the Test page.
-2. On a built-in resolver, click **Show servers**, then **Copy**. Good: the editor opens with its server lines and bootstrap addresses, and the name ends with "(my copy)". Cancel.
-3. **Hide** a resolver, then **Show** it. Good: it leaves and returns on the Test page.
-4. **Domains**: **Edit** a list, add a line `not a name!` and a line `https://Example.ORG/page`. Good: the first is red and **Save list** is off, the second is accepted as example.org. Remove the bad line, click **Clean up**, then **Cancel**.
-5. **Limits and scoring**: under **Home and office internet**, type 25 in "Total lookups per second". Good: red, "Enter a value from 0.5 to 24 per second.", and **Save limits** stays off. Beside the name, the tags "Worth adjusting" and "Medium impact" show, and under the field the default (20 per second) and a Higher and a Lower line. Type 0.5: allowed. Click **Discard changes**. In **Custom test**, set Rounds to 30. Good: red. Set it to 2: "Minutes between rounds" appears. Click **Show Custom on Test page**. Good: the Test page shows a Custom row under the 4 lengths. Click **Remove Custom** afterwards.
-6. **Devices**: **Edit** "TP-Link Deco XE75 Pro", choose a server it uses now in "Pick a server it uses" (for example "Cloudflare 1.1.1.1 (UDP)"), click **Add**, and click **Save devices**. Good: the Deco's decision in Decide now counts the tests that suggested a change ("Tests that suggested a change: …") and speaks of keeping or changing the servers it uses now. Click **Restore built-in devices** afterwards.
-7. Results > **Import 1.2.0 results** (under the list of tests): choose the folder with your 13 runs. Good: "Imported 13 tests.", and they appear in the list as "Imported from 1.2.0" and in Compare.
+   Good: every status is `"pass"`, and `"passed": true` at the end. The check `router_parts` also shows that Windows Credential Manager works.
+4. Settings > Accessibility > Text size: move it to 150% and click Apply, with Resolvent open. Good: the text grows within a second, and nothing is cut off. Move it back.
+5. Settings > Accessibility > Visual effects: turn Animation effects off. Good: pages only fade. Turn it on again.
 
-## 5. Where the results are
+## 3. A test on the PLDT network
 
-Each test writes a folder in `Documents\Resolvent\runs`. `report.html` opens in a browser, `summary.txt` is plain text, and `results.csv` opens in Excel.
+1. Network card. Good: the router 192.168.254.1 with the Deco's hardware address, PLDT as the internet provider, and Automatic DNS 94.140.14.49, 94.140.14.59.
+2. Open each line of the Test page once. Good: it opens in place, and the line shows what is chosen. The mouse wheel scrolls the page wherever the pointer is.
+3. Choose **Standard**, keep the rest, and click **Start test**. Confirm the 4 safety checks. On a PC with Bitdefender, turn off **Encrypted web scan** first and on again after the test.
+4. While it runs, switch to another window. Good: the taskbar button shows the progress. On GNOME, a notification comes at the end.
+5. Click **View results**. Good: the name of the test and the views **Overview**, **Charts** and **All numbers** stay at the top while you scroll.
+6. Click **Open report**. Good: one page in the browser that looks like the window, with a sidebar, the same 3 views and "Resolvent 3.0.0" at the bottom.
+7. Click **Decide**. Good: earlier tests are listed as not counted ("pre-3.0.0"), and it asks for new ones.
 
-## 6. Uninstall (optional)
+## 4. Internet loss
 
-Settings, Apps, Installed apps, Resolvent, Uninstall. Your results in `Documents\Resolvent` stay.
+1. Start a **Standard** test on the PLDT network.
+2. After a minute, unplug the cable between the Deco and the modem (or switch the modem off). Good: within about 20 seconds, the page says that it waits for the internet. The PC stays connected to the Wi-Fi.
+3. Wait 10 minutes. Good: a red dialog appears over the blurred window and shows the time. **Close** closes it, and the test keeps waiting.
+4. Plug the cable in again. Good: the test goes on by itself within about a minute. At the end, no server has a pile of failed lookups from the outage.
+
+Unplugging for less than 10 minutes tests everything except the dialog.
+
+## 5. IPv6
+
+1. Connect a PC to the phone's hotspot with Globe Postpaid, which has IPv6 on the phone.
+2. Open Resolvent and look at **Internet protocol**. Two results are possible, and both are correct when they match the network:
+   - IPv6 can be chosen: the hotspot passes IPv6 on. Run a **Quick** test with **IPv4 and IPv6**, all resolvers and all protocols, and send the test folder. It is the first real check of the IPv6 addresses in the list.
+   - IPv6 is gray: the hotspot gives this PC only IPv4. In November 2026, the iPhone's hotspot gave Windows IPv6 in 2 of 3 tries with Globe, and none with DITO. Turn the hotspot off and on once and try again.
+
+## 6. My router
+
+[router-test.md](router-test.md) describes the section and its setup. On the Converge network:
+
+1. Before you open the section, look at the normal Test page. Good: nothing is gray because of the router. A test would leave out UDP, TCP, DoT, DoH3 and DoQ with their reasons.
+2. Open **About** and press "Version 3.0.0" under the name 7 times. Good: each press gives a ring of light, and small drops count from the third one on. The dialog for the PIN opens. Enter a wrong PIN first. Good: the drops shake, and the section stays closed. Then enter the right one.
+3. Set up the router. Good: the page shows the 2 fingerprints of `router-test.md`. Compare them before you go on.
+4. Good after **Save and connect**: "The router is ready. SmartDNS uses 7 servers.", the speed limits, and the next 24 hours with the modem's power cut.
+5. Look at the normal Test page again. Good: it is gray and leads to My router.
+6. Run a **Quick** test there, and later a **Standard** one.
+7. Close Resolvent and open it again. Good: My router is gone from the sidebar. After 7 presses and the PIN, everything is as it was, and no password is asked.
+8. On the PLDT network, open the section. Good: it says that this PC is not on the router's network, and it sends nothing to the Deco.
+
+## Where the results are
+
+Each test writes a folder in `Resolvent/runs` in your documents folder. For a fault, send the whole folder of the test. `engine.log` in the settings folder helps when a test did not start. It contains no passwords.

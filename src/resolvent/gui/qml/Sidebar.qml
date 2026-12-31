@@ -12,7 +12,7 @@ Item {
     // The selection pill travels to the chosen page with a soft spring, but only right after a click or a
     // key press (intent): a window resize, the compact switch or a text size change moves it at once.
     property bool intent: false
-    readonly property Item currentItem: page === "results" ? navResults : page === "settings" ? navSettings
+    readonly property Item currentItem: page === "results" ? navResults : page === "settings" ? navSettings : page === "router" && navRouter.visible ? navRouter
                                         : page === "about" ? navAbout : navTest
     onPageChanged: { intent = true; intentTimer.restart() }
     Timer { id: intentTimer; interval: 700; onTriggered: side.intent = false }
@@ -55,15 +55,18 @@ Item {
             Text { visible: !side.compact; text: "RESOLVENT"; color: theme.c.tx; font.pixelSize: 13
                    font.weight: Font.Bold; font.letterSpacing: 2.8; Accessible.ignored: true }
         }
-        NavItem { id: navTest; text: "Test"; glyph: "\uEC4A"; compact: side.compact; Layout.fillWidth: true
+        NavItem { id: navTest; text: "Test"; glyph: "speed"; compact: side.compact; Layout.fillWidth: true
                   current: side.page === "test" || side.page === "running"
                   onClicked: side.navigate(side.app && side.app.running ? "running" : "test") }
-        NavItem { id: navResults; text: "Results"; glyph: "\uE9F9"; compact: side.compact; Layout.fillWidth: true
+        NavItem { id: navResults; text: "Results"; glyph: "results"; compact: side.compact; Layout.fillWidth: true
                   current: side.page === "results"; onClicked: side.navigate("results") }
-        NavItem { id: navSettings; text: "Settings"; glyph: "\uE713"; compact: side.compact; Layout.fillWidth: true
+        NavItem { id: navRouter; visible: !!side.app && side.app.router.open; text: "My router"; glyph: "router"; compact: side.compact; Layout.fillWidth: true
+                  current: side.page === "router"; onClicked: side.navigate("router") }
+        NavItem { id: navSettings; text: "Settings"; glyph: "settings"; compact: side.compact; Layout.fillWidth: true
                   current: side.page === "settings"; onClicked: side.navigate("settings") }
-        NavItem { id: navAbout; text: "About"; glyph: "\uE946"; compact: side.compact; Layout.fillWidth: true
-                  current: side.page === "about"; onClicked: side.navigate("about") }
+        NavItem { id: navAbout; text: "About"; glyph: "info"; compact: side.compact; Layout.fillWidth: true
+                  current: side.page === "about"; onClicked: side.navigate("about")
+                  Bubble { shown: reminder.on; anchors { right: parent.right; rightMargin: side.compact ? -2 : 14; top: parent.top; topMargin: side.compact ? -6 : 2 } } }
         // The free space above the version, with a faint scope at its bottom that sweeps while a test runs,
         // like the running gauge. The scope uses only spare room: it hides when the space is too short.
         Item {
@@ -78,15 +81,35 @@ Item {
             }
         }
         ColumnLayout {
-            visible: !side.compact
+            id: foot
+            // About has the version too, so the footer leaves first when large text needs the room.
+            visible: !side.compact && side.height >= navAbout.y + navAbout.height + implicitHeight + 32
             spacing: 2
             Layout.leftMargin: 10
             Layout.fillWidth: true
-            Text { text: "Version " + backend.identity().version; color: theme.c.tx3; font.pixelSize: Math.round(12 * theme.text)
-                   Layout.fillWidth: true; wrapMode: Text.Wrap }
+            Shimmer { text: "Version " + backend.identity().version; color: theme.c.tx3; size: 12; run: reminder.on; Layout.fillWidth: true }
             Text { text: "by " + backend.identity().publisher; color: theme.c.tx3; font.pixelSize: Math.round(12 * theme.text)
                    Layout.fillWidth: true; wrapMode: Text.Wrap }
         }
     }
     property var app: null
+
+    // A quiet reminder that the version number opens something. While About is open, light runs over the version
+    // every few seconds. A drop of glass rises beside About 20 seconds after the start and then every 3 minutes, for
+    // 8 seconds. Nothing of it shows during a test, or once the section is open.
+    Item {
+        id: reminder
+        property bool on: false
+        property int count: 0
+        readonly property bool may: !!side.app && !side.app.busy && !side.app.running && !side.app.router.open && motion.mode !== "off"
+        onMayChanged: if (!may) on = false
+        Timer {
+            interval: reminder.on ? 8000 : reminder.count === 0 ? 20000 : 3 * 60000
+            running: reminder.may; repeat: true
+            onTriggered: { if (!reminder.on) reminder.count += 1; reminder.on = !reminder.on }
+        }
+    }
+    readonly property alias reminding: reminder.on
+    readonly property alias inviting: reminder.may
+    function remind() { reminder.on = true }        // for pictures and tests
 }
