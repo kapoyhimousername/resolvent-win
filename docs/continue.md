@@ -2,7 +2,7 @@
 
 For whoever continues, a person or a language model. Read [AGENTS.md](../AGENTS.md) first, then this page. [files.md](files.md) explains every file.
 
-**Now:** version 3.0.0 is built on branch `dev`. The last release is 2.1.0 on `main`.
+**Now:** version 3.0.0 was released on 1 January 2027 from `main`. Later work goes to `dev`.
 
 ## Stages of 3.0.0
 
@@ -15,17 +15,15 @@ For whoever continues, a person or a language model. Read [AGENTS.md](../AGENTS.
 | 5 | RPM, tar.gz, build checks | Done |
 | 6 | Checks and documents | Done |
 | 7 | The owner approved the resolver list (C07) and tried the first packages. His points (F01 to F07) are in | Done |
-| 8 | Release | Open |
+| 8 | Release | Done, 1 January 2027 |
 
-## The build to release
+## The released build
 
-GitHub run [52988599902](https://github.com/kapoyhimousername/resolvent-win/actions/runs/52988599902) of 31 December 2026, commit `9799381`. Every job passed: tests on both systems, the installer over 2.1.0, real tests in the window with the mouse of the system on Windows, Fedora 44, Fedora 45 and Ubuntu 22.04, the second calculation of their results, the layout at 8 sizes on Windows, and the removal. Later commits up to the release change documents only. If the owner finds a fault, a new build replaces this one here and in [releasing.md](releasing.md).
+GitHub run [52988599902](https://github.com/kapoyhimousername/resolvent-win/actions/runs/52988599902) of 31 December 2026, commit `9799381`. Every job passed: tests on both systems, the installer over 2.1.0, real tests in the window with the mouse of the system on Windows, Fedora 44, Fedora 45 and Ubuntu 22.04, the second calculation of their results, the layout at 8 sizes on Windows, and the removal. Later commits up to the release change documents only.
 
 ## What to do next
 
-1. The owner tries the new build with [checking-a-build.md](checking-a-build.md), above all the version number in About. Fix what he finds.
-2. He merges `dev` into `main`, signs, and makes the tag and the release. A language model cannot push tags to this repository.
-3. After the release, note the hashes of the files in the tracker, as for 2.1.0.
+Nothing is open for 3.0.0. Wishes for later versions are at the end of [requirements-tracker.md](requirements-tracker.md).
 
 ## What nobody could check yet
 

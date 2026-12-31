@@ -12,6 +12,8 @@ How Resolvent tests the owner's Converge network behind the Flint 2 (OpenWrt, Ad
 2. Compare the fingerprints with the table below, then tick the box.
 3. Enter the SSH password, and the user and password of AdGuard Home. **Remember the passwords** puts them into Windows Credential Manager or the keyring of the desktop. Without it, they stay until Resolvent closes.
 
+The setup belongs to one user account on one PC. Resolvent does not read the SSH settings, aliases or keys of the PC. An update or a new installation keeps the setup, so after the PIN the page of the router opens at once. On another PC, the setup comes first. If the password store of a PC does not work, the passwords stay until Resolvent closes, and **Enter passwords again** in **Access** takes them the next time. On a PC of someone else, leave **Remember the passwords** off, or use **Lock and forget** at the end.
+
 **Test.** The page has the same choices as the Test page, with lists and settings of their own. What the router blocks is gray, with the reason. The strip shows the next 24 hours: the test waits during a change of the speed limit, a restart or the power cut of the modem, and goes on afterwards. Change the time of the power cut there when the smart plug changes.
 
 **Results.** The network is called "My router" in Results, Compare and Decide. A test gives two answers for the router: how fast its own tiers are, and which servers SmartDNS should have. For the second, the app takes the measured times of each lookup and works out how fast SmartDNS would be with these servers, with each one replaced, with one more and with one fewer.

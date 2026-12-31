@@ -335,11 +335,21 @@ Status values are the ones above. "Done" needs a test, a build that ran, or the 
 | --- | --- | --- | --- |
 | F01 | Quad9 unfiltered with ECS and Gcore are selected from the start | Done | `test_lists.py`, `test_app_and_engine.py` (saved selections get them too) |
 | F02 | Testing, data and calculations are right | Done | `tests/recount.py` calculates every result again without code of the app: 0 differences. `tests/test_truth.py` measures made-up servers with known delays and faults. Two faults found and fixed: a server with too few checked answers got a distance of 0 ms, and the decision about a shared cache used too few random draws |
-| F03 | The report has the fonts and the layout of the window. Existing reports need no new version | Built, waiting for your check | `test_results_views.py`, pictures at 9 widths in light and dark, print, without scripts |
+| F03 | The report has the fonts and the layout of the window. Existing reports need no new version | Done | `test_results_views.py`, pictures at 9 widths in light and dark, print, without scripts |
 | F04 | No regressions, then the exact steps to sign and release | Done | All earlier tests still run. `docs/releasing.md` |
 | F05 | Settings > Resolvers shows 36 resolvers. If more exist, they have to be visible | Done | 36 is the whole list. The page now says so, and `--ui-test` compares it with the catalog |
-| F06 | Pressing the version in About did nothing, and the shimmer was not visible. Fix both and keep them from coming back | Built, waiting for your check | The effect on the owner's PC could not be reproduced: with the same installer, the dialog opened on a GitHub computer. The button was only as high as its text, lost presses that slid, and gave no sign. It is now 44 px high, counts when the button goes down, and answers every press. The checks press with a real mouse |
+| F06 | Pressing the version in About did nothing, and the shimmer was not visible. Fix both and keep them from coming back | Done | The effect on the owner's PC could not be reproduced: with the same installer, the dialog opened on a GitHub computer. The button was only as high as its text, lost presses that slid, and gave no sign. It is now 44 px high, counts when the button goes down, and answers every press. The checks press with a real mouse |
 | F07 | Every check and fix on Windows and on Linux | Done | GitHub runs them on Windows, Fedora 44, Fedora 45 and Ubuntu 22.04 |
+
+The owner tested the packages on Windows and on Fedora, reported no fault, and published the signed release on 1 January 2027 at 02:48 (Philippine time).
+
+| Release 3.0.0 | |
+| --- | --- |
+| Tag | `v3.0.0` on `main`, commit `2e7e9a7` (pull request 2). The app is the one of build 52988599902, commit `9799381` |
+| Windows | `Resolvent-3.0.0-win-x64-setup.exe`, 70,251,208 bytes, SHA-256 `1896525e175f1832ebec5feccdd42647644150baa4c32f395cf5dab37868961e` |
+| Fedora | `resolvent-3.0.0-1.noarch.rpm`, 7,066,126 bytes, SHA-256 `ca776bd06f29fda1d17ea7c2128f001f274407ca51d324067a001462483ca025` |
+| Other Linux | `Resolvent-3.0.0-linux-x86_64.tar.gz`, 115,428,539 bytes, SHA-256 `bbd3c5b9267c1b4da4ef7f586de1c2d5dbbdf2f070940758c784bbed52c1d0bd` |
+| Signature | Same certificate as 2.1.0, with a DigiCert timestamp of 31 December 2026, 18:26:18 UTC |
 
 ## Later versions
 
