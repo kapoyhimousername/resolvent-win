@@ -19,6 +19,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: python -m pip install -e ".[dev]"
+      - run: python tools/build_resources.py
       - name: Print what happens
         env:
           PYTHONUTF8: "1"
