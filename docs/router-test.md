@@ -2,6 +2,24 @@
 
 How Resolvent tests the owner's Converge network behind the Flint 2 (OpenWrt, AdGuard Home, SmartDNS). The section is called **My router** in the app. Resolvent 1.2.0 for Linux did this first, and this page lists everything taken from it, what was missing, and what is new.
 
+## Using it
+
+**Open it.** Press the version number in **About** 7 times and enter the PIN. **My router** then stands in the sidebar until Resolvent closes. The section can be opened on any network, but it connects only to the saved router.
+
+**Set it up, once on each PC:**
+
+1. The address is 192.168.254.1. **Read the key** asks the device there for its SSH key and sends nothing else.
+2. Compare the fingerprints with the table below, then tick the box.
+3. Enter the SSH password, and the user and password of AdGuard Home. **Remember the passwords** puts them into Windows Credential Manager or the keyring of the desktop. Without it, they stay until Resolvent closes.
+
+**Test.** The page has the same choices as the Test page, with lists and settings of their own. What the router blocks is gray, with the reason. The strip shows the next 24 hours: the test waits during a change of the speed limit, a restart or the power cut of the modem, and goes on afterwards. Change the time of the power cut there when the smart plug changes.
+
+**Results.** The network is called "My router" in Results, Compare and Decide. A test gives two answers for the router: how fast its own tiers are, and which servers SmartDNS should have. For the second, the app takes the measured times of each lookup and works out how fast SmartDNS would be with these servers, with each one replaced, with one more and with one fewer.
+
+**Lock and forget** in **Access** deletes the passwords, the key and the setup. Lists and tests stay.
+
+A reminder appears now and then while the section is closed: a small drop of glass beside About and a shimmer over the version number.
+
 ## The network
 
 Read from the router on 31 December 2026 at 14:20.

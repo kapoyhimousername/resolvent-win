@@ -1,6 +1,6 @@
 # Design rules
 
-These rules describe the look and behavior of the window and the report. They come from the approved mockup of 2.0.0, the owner's reviews, and the layout rules of his guide pages. Read the rule before changing the part it covers.
+These rules describe the look and behavior of the window and the report. They come from the approved mockup of 2.0.0, the owner's reviews, the layout rules of his guide pages, and his app Molt, which 3.0.0 follows for layout and polish. Read the rule before changing the part it covers.
 
 ## Principles
 
@@ -28,7 +28,7 @@ These rules describe the look and behavior of the window and the report. They co
 
 ## Type and spacing
 
-- The window uses Segoe UI Variable. The report uses Bricolage Grotesque for headings and large numbers, Inter for text and JetBrains Mono for labels. All three are embedded with their licenses (`reportkit/fonts`).
+- The window uses Google Sans Flex for text and headings and Google Sans Code for addresses. Both ship with the app under names of their own (`gui/fonts`, made by `tools/make_fonts.py`), so the window looks the same on Windows and Linux. The code font has digits of equal width, and the pair spacing between digits is removed, because it pulled the dots of IP addresses together. The report uses Bricolage Grotesque for headings and large numbers, Inter for text and JetBrains Mono for labels. All three are embedded with their licenses (`reportkit/fonts`).
 - Spacing follows a 4 px grid: 4, 8, 12, 16, 24, 32, 48.
 - A heading sits closer to its content than to the block above it.
 - Text stops at about 72 characters per line. Each sentence of a note starts on its own line (`Para`, `theme.lines()`).
@@ -41,16 +41,25 @@ These rules describe the look and behavior of the window and the report. They co
 - Each card has a lit edge and a highlight at the pointer. The highlight and its layers exist only while the pointer is over the card (`GlassSurface`).
 - In the report, only the floating bar blurs what is behind it. Its cards are frosted without a blur, because a blur behind them changed nothing visible and slowed scrolling.
 
+- What floats over the page (`FloatGlass`: the start bar, the dialogs, the reminder) shows the page through it, blurred and bent at the edge. Everything else is a normal card. Without a graphics card, with transparency off or with reduced motion, it is a solid pane.
+- While a dialog is open, the window behind it is blurred through a layer of the shell. The layer always has the window's size, also while the window is resized.
+- Icons are line drawings in `parts/icons.js`, drawn by `Glyph`. No icon comes from a font of the system.
+- Everything has to work with Qt 6.11, the version of Fedora 44. A line with a gradient, for example, needs 6.12 and is drawn as an area instead.
+
 ## Motion
 
 - `gui/motion.py` holds the durations. Three modes: full, reduced (Windows "Animation effects" is off: only fades), and off (for screenshots).
-- Pages slide in from their side of the sidebar. Cards enter from the top down, and cards below the fold enter when they scroll into view.
+- Pages slide in from their side of the sidebar. Cards enter from the top down. Cards below the fold are there from the start, because a card that waits for the scroll position can stay invisible.
 - Motion explains something: where a page came from, that a value changed, that a press was received. Loops (radar, light, live tiles) stop with Battery Saver.
 - Animate position, scale and opacity. Do not animate a size that makes the page lay out again on each frame.
 - A list builds in steps, the visible part first, so opening a page never blocks a frame for long.
 
 ## The window's layout
 
+- **One line per choice.** A choice is a `Fold`: icon, title, what is chosen now, and a chevron. A press opens it in place. There are no boxes inside boxes.
+- **One main button per page** (`MainButton`). On the Test page it lives in a panel of about 240 px at the right. Below 1,060 px of width, the panel becomes a floating bar at the bottom, and the page fades out under it.
+- **Scrolling** goes through one handler (`Wheel`, used by `Page`). It works over every part of a page, and a wheel over a list inside a page scrolls the page when the list is at its end.
+- **Results** keep the name of the test and the views (overview, charts, all numbers) in place while the cards scroll.
 - It works from 480 x 400 to a full 4K screen, at Windows scaling of 100% to 250% and text sizes of 100% to 225%. `gui/layoutcheck.py` checks all pages at eight combinations for cut or overlapping text.
 - A narrow window turns columns into rows. Wide tables and charts scroll sideways and keep a readable size.
 - A disabled button has a reason beside it.

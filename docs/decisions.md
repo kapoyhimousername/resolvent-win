@@ -21,6 +21,13 @@ What was decided, when, and why. A decision stays until a newer row replaces it.
 | 31 Dec 2026 | An internet loss pauses a test for up to 4 hours | The modem is switched off every day at 4:30 and may stay off until about 8:00 |
 | 31 Dec 2026 | Google Sans Flex and Google Sans Code | Same family as Molt, free license (OFL), one file for all weights and sizes |
 | 31 Dec 2026 | License GPL-3.0 | The owner's choice, and the same as Molt, so both can share code |
+| 31 Dec 2026 | The Fedora package uses Fedora's own Qt and libraries and carries only dnspython | One small package works on every Fedora release. Fedora 44 has dnspython 2.8.0, and the owner wants the newest |
+| 31 Dec 2026 | The menu entry on Linux is named `io.github.kapoyhimousername.Resolvent` and starts `/usr/bin/resolvent` | Version 1.2.0 put `resolvent.desktop` and `resolvent` into the home folder. Both would win over files of the same name in the system |
+| 31 Dec 2026 | Settings on Linux lie in `~/.config/resolvent-app` | `~/.config/resolvent` belongs to 1.2.0, whose files have another form |
+| 31 Dec 2026 | A redirect of known servers is found by comparing 4 providers with each other | Fixed forms of their names were wrong at the first real try (`docs/METHOD.md`) |
+| 31 Dec 2026 | `METHOD` is 3, and tests of 2.1.0 no longer count | The lists that are on grew from 167 to 262 names, and a score over other names is another score |
+| 31 Dec 2026 | The default selection stays Automatic DNS and 11 resolvers | More would make every test longer. The new resolvers can be ticked |
+| 31 Dec 2026 | OneDNS stays out | 5 of its 6 protocols did not answer from abroad |
 | 31 Dec 2026 | PDF reports wait | Not important for this release |
 | 31 Dec 2026 | Privacy is no reason to leave facts out of the documents | The owner makes the repository private later. The PIN, passwords, the certificate and its password still never enter it |
 

@@ -31,6 +31,25 @@ These moments count for no server, so none is blamed for the local network:
 
 A domain that no server can resolve is removed for all of them.
 
+## What is checked before a test
+
+`netcheck.examine()` asks for about 4 seconds, all at once.
+
+| Check | How | Result |
+| --- | --- | --- |
+| All of port 53 is redirected | A lookup to 3 addresses that are reserved for documentation, 2 packets each. No server can exist there | Any answer means a redirect. UDP and TCP to public servers are left out |
+| Only known servers are redirected | 1.1.1.1, 9.9.9.9, 8.8.8.8 and 94.140.14.140 are asked for the name of their server (`id.server`, class CHAOS) | At least 3 answers that are all the same mean a redirect |
+| A protocol is blocked | Each chosen protocol is tried with 2 or 3 well-known servers | No answer from any of them, while the internet works, means that the network blocks it |
+| IPv6 | A real lookup to 3 servers when the network is read | IPv6 can be chosen only when one of them answers |
+
+IPv4 and IPv6 are checked apart.
+
+The second check compares the answers with each other, because nobody promises their form. On 31 December 2026, a GitHub computer got `msp01` from Cloudflare, `res721.dfw` from Quad9, an error from Google and "no such name" from AdGuard. An earlier draft expected other forms, called a clean line redirected, and was caught by the build check. `tools/check_network.py` prints the raw answers of a line.
+
+## When the internet drops out
+
+`runner.py` checks every 15 seconds, and at once when most servers fail. The test then waits. It goes on after the connection was stable for a moment, asks every lookup again that was lost around the outage, and opens the encrypted connections anew. Each server therefore gets the same lookups as without the outage. The limits are 4 hours for one wait, and 3 tries for a lookup. The hour in which each lookup was answered is kept, so a test that slid from off-peak into peak hours counts for the hours in which most of it ran.
+
 ## The score
 
 `scoring.judge()` adds five parts. The first docstring in `scoring.py` has the formulas.
@@ -76,11 +95,22 @@ Failures came in clusters from single providers and favored neither speed. This 
 
 **The app's own share of the time.** On a two-core machine, a lookup in a burst waits about 1 ms longer over UDP and DoT, and 2 to 4 ms longer over DoH, because the app encrypts and reads the answers one after another. The effect is the same for every server of one protocol.
 
+**The domain lists (3.0.0).** 95 names joined the 167 that were on. None was removed or moved.
+
+| Step | Source |
+| --- | --- |
+| Websites | The Chrome ranking (CrUX) of November 2026 for the Philippines and 10 Asian countries gave the candidates. Each chosen website is in the Philippine top 1,000 or, for `asia-popular`, in the top 1,000 of at least 3 other Asian countries. Two are exceptions, `www.airasia.com` and `www.mobilelegends.com`. They are in the Philippine top 5,000. The exact name was taken from the ranking, for example `clearance.nbi.gov.ph` |
+| Servers of phone apps | Cisco's Umbrella list of 31 December 2026 ranks the names that devices look up, apps included. Names were taken from there for the apps that the lists already covered, and for GCash, Maya, BPI, TikTok, Viber, Spotify, YouTube, Discord, X and Apple |
+| Left out | Websites that copy films or books, names that change every few weeks, and single universities |
+| Check | `tools/verify_domains.py` looks up every name with 4 resolvers. On 31 December 2026, 301 of 302 had an address. The one without is `conduit.com` in the old list `legacy`, which is off |
+
+A Standard test at home grew from an estimated 6.0 to 8.2 minutes, and a Thorough one from 11.5 to 15.5. Bursts still take half of the names, so a server now gets up to 16 of them instead of 10.
+
 ## Known limits
 
 - One PC on one line. The results hold for that network.
 - The public servers are measured from the PC. A router with its own cache answers repeated lookups itself, whichever server it uses.
-- The domain lists are chosen by hand. They do not record what a household looks up.
+- The domain lists are chosen by hand. They do not record what a household looks up. The rankings behind them come from Chrome and from companies that use Umbrella.
 - Two servers of one DNS provider may share a cache. The analysis measures this and corrects it when it is beyond the margin of error.
 
 ## Changing the method

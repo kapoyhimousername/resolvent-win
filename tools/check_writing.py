@@ -17,7 +17,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PY = ("addresses", "decide", "headless", "htmlreport", "networks", "plan", "recommend", "report", "runner", "safety",
       "servercheck", "session", "settingsrules", "transports", "engine/main", "gui/bridge")
-DOCS = ("README.md", "AGENTS.md", "CHANGELOG.md", "docs/releasing.md", "docs/release-notes/2.1.0.md", "docs/MANUAL.md", "docs/DESIGN.md", "docs/METHOD.md", "docs/future-releases.md", "docs/checking-a-build.md")
+DOCS = tuple(str(p.relative_to(ROOT)).replace("\\", "/") for p in sorted([*ROOT.glob("*.md"), *ROOT.glob("docs/*.md"), *ROOT.glob("docs/release-notes/*.md")])
+             if p.name not in ("requirements-tracker.md", "WRITING.md"))     # the tracker quotes requests, and the rules quote what they ban
 
 BAN = re.compile(r"\b(seamless(ly)?|robust|powerful|game-changer|delve|leverage[sd]?|elevate[sd]?|intricate|meticulous(ly)?|underscores?|"
                  r"pivotal|realm|tapestry|testament|showcases?|unlock(s|ed)?|empowers?|foster(s|ed)?|holistic|journey|simply|just|very|really|clearly|"

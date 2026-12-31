@@ -1,8 +1,8 @@
 name: Build and test
 
-# Every push to dev or main runs the tests on Linux and the full Windows mock build:
-# tests, PyInstaller build, exe checks, installer, silent install, self-test (with one real query per
-# protocol), a real Quick test from the installed app, silent uninstall.
+# Every push to dev or main builds the three packages, installs each in a clean system, runs real tests with it and
+# removes it: the Windows installer (over the released 2.1.0), the Fedora package on Fedora 44 and 45 (X11 and Wayland),
+# and the Linux archive on Ubuntu 22.04.
 on:
   push:
     branches: [dev, main]
@@ -91,7 +91,18 @@ jobs:
       - name: Build the installer
         run: '& $env:ISCC installer\resolvent.iss'
 
-      - name: Install silently for the current user
+      - name: Install the released version 2.1.0 first, as on the owner's PCs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v2.1.0 --repo $env:GITHUB_REPOSITORY --pattern "*-setup.exe" --dir old
+          $old = Get-ChildItem old\*.exe | Select-Object -First 1
+          $p = Start-Process -FilePath $old.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER','/TASKS=""' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Setup of 2.1.0 exited with code $($p.ExitCode)" }
+          Write-Host "Installed: $((Get-Item "$env:LOCALAPPDATA\Programs\Resolvent\Resolvent.exe").VersionInfo.ProductVersion)"
+          Set-Content "$env:LOCALAPPDATA\Programs\Resolvent\_internal\left-over.txt" 'from 2.1.0'
+
+      - name: Install silently for the current user, over 2.1.0
         run: |
           $setup = Get-ChildItem installer\output\Resolvent-*-setup.exe | Select-Object -First 1
           $p = Start-Process -FilePath $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER',"/LOG=$PWD\install.log" -Wait -PassThru
@@ -105,6 +116,7 @@ jobs:
           if ($entry.DisplayName -ne 'Resolvent') { throw "Installed apps name is '$($entry.DisplayName)'" }
           if ($entry.Publisher -ne 'Vince Retutal') { throw "Installed apps publisher is '$($entry.Publisher)'" }
           if ($entry.DisplayVersion -ne '3.0.0') { throw "Installed apps version is '$($entry.DisplayVersion)'" }
+          if (Test-Path "$env:LOCALAPPDATA\Programs\Resolvent\_internal\left-over.txt") { throw "Files of 2.1.0 are still in the program folder" }
           $size = (Get-ChildItem "$env:LOCALAPPDATA\Programs\Resolvent" -Recurse -File | Measure-Object -Property Length -Sum).Sum
           $setupSize = (Get-Item $setup.FullName).Length
           Write-Host ("Installed size: {0:N1} MB. Installer size: {1:N1} MB." -f ($size / 1MB), ($setupSize / 1MB))

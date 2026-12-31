@@ -69,6 +69,10 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 Name: "trustcert"; Description: "Trust the publisher certificate on this PC (recommended). Windows then knows Resolvent comes from Vince Retutal and has not been changed. For an install only for you, Windows asks you to confirm."
 #endif
 
+; Libraries of an older version would stay beside the new ones. Settings and tests lie elsewhere.
+[InstallDelete]
+Type: filesandordirs; Name: "{app}\_internal"
+
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 #ifdef PublisherCert

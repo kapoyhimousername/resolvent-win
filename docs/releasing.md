@@ -1,6 +1,6 @@
 # Releasing a version
 
-These steps take a tested build on `dev` to a signed release. They take about 20 minutes, and the owner does them on a Windows PC. Do them in order. The commands name version 2.1.0. For a later version, replace the number.
+These steps take a tested build on `dev` to a release for Windows and Linux. They take about 25 minutes, and the owner does them on a Windows PC. Do them in order. The commands name version 3.0.0. For a later version, replace the number.
 
 ## Before you start
 
@@ -8,15 +8,23 @@ These steps take a tested build on `dev` to a signed release. They take about 20
 - This PC has the signing certificate and Inno Setup 6. [signing.md](signing.md) describes both. They are set up once.
 - The app folder of the build still exists. GitHub deletes it 14 days after the build.
 
-| | For 2.1.0 |
+| | For 3.0.0 |
 | --- | --- |
-| Build to sign | [Run 51157720486](https://github.com/kapoyhimousername/resolvent-win/actions/runs/51157720486), commit `43f9a57`, the build the owner tested. GitHub deletes its app folder early on 6 January 2027 (Philippine time) |
-| Changes after that commit | Documents, and the list of files that the writing check reads. The app is the same |
+| Build to release | Filled in after the owner approved the resolver list and tested the packages |
+| Changes after that commit | Documents only |
+
+The three files of the release come from this one build:
+
+| Artifact on GitHub | File | Signed |
+| --- | --- | --- |
+| `resolvent-app-folder` | Becomes `Resolvent-3.0.0-win-x64-setup.exe` in step 4 | On your PC |
+| `resolvent-fedora` | `resolvent-3.0.0-1.noarch.rpm` | No. `dnf` installs a local file without a signature |
+| `resolvent-linux` | `Resolvent-3.0.0-linux-x86_64.tar.gz` | No |
 
 ## 1. Merge dev into main
 
 1. Open [the comparison of `main` and `dev`](https://github.com/kapoyhimousername/resolvent-win/compare/main...dev).
-2. Click **Create pull request**. Type `Resolvent 2.1.0` as the title, then click **Create pull request** again.
+2. Click **Create pull request**. Type `Resolvent 3.0.0` as the title, then click **Create pull request** again.
 3. Click the arrow beside the green button, choose **Create a merge commit**, then click **Merge pull request** and **Confirm merge**. If GitHub says that checks are still running, the merge can go ahead, because the tested build has passed them.
 
 Do not click **Delete branch** afterwards. Later work continues on `dev`.
@@ -38,22 +46,33 @@ Rename-Item resolvent-win-main resolvent-win
 (Select-String 'define AppVersion' .\resolvent-win\installer\resolvent.iss).Line
 ```
 
-A good result: the last line shows `#define AppVersion "2.1.0"`. If it shows another version, the merge in step 1 did not happen. If the rename fails because a file is in use, close the windows that have the folder open and paste the block again.
+A good result: the last line shows `#define AppVersion "3.0.0"`. If it shows another version, the merge in step 1 did not happen. If the rename fails because a file is in use, close the windows that have the folder open and paste the block again.
 
 ## 3. Download the app folder
 
 1. Open the build to sign from the table above. Sign in to GitHub first, because the download needs it.
-2. Scroll down to **Artifacts** and click **resolvent-app-folder**. The browser saves a zip file of about 100 MB in Downloads.
+2. Scroll down to **Artifacts** and click **resolvent-app-folder**. The browser saves a zip file of about 100 MB in Downloads. Click **resolvent-fedora** and **resolvent-linux** too.
 3. In the same PowerShell window, paste:
 
 ```powershell
-$app = "$HOME\Downloads\resolvent-app-2.1.0"
+$app = "$HOME\Downloads\resolvent-app-3.0.0"
 $zip = Get-ChildItem "$HOME\Downloads\resolvent-app-folder*.zip" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 Expand-Archive -LiteralPath $zip.FullName $app -Force
 (Get-Item "$app\Resolvent.exe").VersionInfo.FileVersion
 ```
 
-A good result: `2.1.0.0`. If it shows `2.0.0.0`, the newest zip in Downloads is from the earlier release. Delete the folder `resolvent-app-2.1.0`, download the artifact again, and repeat the block.
+A good result: `3.0.0.0`. If it shows another number, the newest zip in Downloads is from an earlier release. Delete the folder `resolvent-app-3.0.0`, download the artifact again, and repeat the block.
+
+4. Unpack the two Linux packages, so that the files themselves can be uploaded:
+
+```powershell
+$linux = "$HOME\Downloads\resolvent-linux-3.0.0"
+foreach ($n in 'resolvent-fedora','resolvent-linux') { $z = Get-ChildItem "$HOME\Downloads\$n*.zip" | Sort-Object LastWriteTime -Descending | Select-Object -First 1; Expand-Archive -LiteralPath $z.FullName $linux -Force }
+Get-ChildItem $linux | Select-Object Name, Length
+Get-FileHash "$linux\*" -Algorithm SHA256 | Format-List Path, Hash
+```
+
+A good result: the two files of the table above, and a hash for each.
 
 ## 4. Sign
 
@@ -61,10 +80,10 @@ In the same window, paste:
 
 ```powershell
 cd "$HOME\Documents\resolvent-win\tools\signing"
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Sign-Release.ps1 -BuildDir "$HOME\Downloads\resolvent-app-2.1.0"
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Sign-Release.ps1 -BuildDir "$HOME\Downloads\resolvent-app-3.0.0"
 ```
 
-A good result: `OK   Resolvent.exe`, then `OK   Resolvent-2.1.0-win-x64-setup.exe`, then `Signed installer:` with its path. The end of [signing.md](signing.md) explains the error messages.
+A good result: `OK   Resolvent.exe`, then `OK   Resolvent-3.0.0-win-x64-setup.exe`, then `Signed installer:` with its path. The end of [signing.md](signing.md) explains the error messages.
 
 Open the folder with the signed installer:
 
@@ -74,8 +93,8 @@ explorer "$HOME\Documents\resolvent-win\installer\output\signed"
 
 ## 5. Check the signed installer
 
-1. Run `Resolvent-2.1.0-win-x64-setup.exe` from that folder. It installs over the test build, and settings and results stay.
-2. Start Resolvent from the last page. The sidebar shows "Version 2.1.0".
+1. Run `Resolvent-3.0.0-win-x64-setup.exe` from that folder. It installs over the test build, and settings and results stay.
+2. Start Resolvent from the last page. The sidebar shows "Version 3.0.0".
 3. In PowerShell, paste:
 
 ```powershell
@@ -87,18 +106,18 @@ A good result: `Status : Valid`, and the certificate's subject starts with `CN=V
 ## 6. Publish the release
 
 1. Open [a new release](https://github.com/kapoyhimousername/resolvent-win/releases/new).
-2. Click **Choose a tag** (newer pages say **Select tag**), type `v2.1.0`, and click **Create new tag: v2.1.0 on publish**.
+2. Click **Choose a tag** (newer pages say **Select tag**), type `v3.0.0`, and click **Create new tag: v3.0.0 on publish**.
 3. Set **Target** to `main`.
-4. Type `Resolvent 2.1.0` as the title.
-5. Copy the text of [release-notes/2.1.0.md](release-notes/2.1.0.md) into the description. The button **Copy raw file** above the file copies it.
-6. Drag the signed installer from the folder of step 4 into the box "Attach binaries". Wait until its name and size appear.
+4. Type `Resolvent 3.0.0` as the title.
+5. Copy the text of [release-notes/3.0.0.md](release-notes/3.0.0.md) into the description. The button **Copy raw file** above the file copies it.
+6. Drag 3 files into the box "Attach binaries": the signed installer from the folder of step 4, and the RPM and the tar.gz from `Downloads\resolvent-linux-3.0.0`. Wait until the name and size of each appear.
 7. Leave **Set as a pre-release** off and **Set as the latest release** on. Click **Publish release**.
 
-A good result: the [Releases page](https://github.com/kapoyhimousername/resolvent-win/releases) shows "Resolvent 2.1.0" with the label **Latest**, and the installer is under **Assets**.
+A good result: the [Releases page](https://github.com/kapoyhimousername/resolvent-win/releases) shows "Resolvent 3.0.0" with the label **Latest**, and the 3 files are under **Assets**.
 
 ## 7. Clean up
 
-- In Downloads, delete `resolvent-app-2.1.0`, the two zip files, and the unsigned test installer. Two installers with the same name are easy to confuse.
+- In Downloads, delete `resolvent-app-3.0.0`, `resolvent-linux-3.0.0`, the zip files, and the unsigned test installer. Two installers with the same name are easy to confuse.
 - Delete the `resolvent-win-old-...` folder in Documents when nothing in it is needed.
 
 ## For the next version
