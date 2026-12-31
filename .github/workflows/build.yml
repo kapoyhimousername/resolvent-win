@@ -134,6 +134,13 @@ jobs:
           $skipped = $report.checks | Where-Object { $_.status -eq 'skip' }
           if ($skipped) { throw "On the installed Windows app no check may be skipped: $($skipped.name -join ', ')" }
 
+      - name: The app folder names its build, read as in docs/releasing.md
+        run: |
+          $app = "$PWD\dist\Resolvent"
+          Start-Process "$app\Resolvent.exe" -ArgumentList '--version','--out',"`"$app.txt`"" -Wait
+          Get-Content "$app.txt"
+          if ((Get-Content "$app.txt") -notlike "Resolvent * (build $($env:GITHUB_SHA.Substring(0, 7)) of *)") { throw "This is not the build of $env:GITHUB_SHA" }
+
       - name: Run a real Quick test from the installed app (all six protocols)
         timeout-minutes: 15
         run: |
