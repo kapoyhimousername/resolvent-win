@@ -174,7 +174,8 @@ ColumnLayout {
         Rectangle {
             visible: lc.hoverX >= 0
             readonly property real anchorX: visible ? plot.px(lc.hoverX) : 0
-            x: anchorX + 12 + width > plot.width ? anchorX - 12 - width : anchorX + 12
+            // Beside the point, on the side with room, and never past the chart's edge.
+            x: Math.max(0, Math.min(plot.width - width, anchorX + 12 + width > plot.width ? anchorX - 12 - width : anchorX + 12))
             y: 8
             width: tipCol.implicitWidth + 16; height: tipCol.implicitHeight + 12
             radius: 6; color: theme.c.solid; border.color: theme.c.stroke2
