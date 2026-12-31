@@ -31,7 +31,7 @@ from urllib.parse import urlsplit
 
 import tomli_w
 
-from . import paths
+from . import identity, paths
 
 FILES = ("resolvent.toml", "resolvers.toml", "domains.toml", "targets.toml")
 PROTOCOLS = ("udp", "tcp", "dot", "doh", "doh3", "doq")
@@ -538,8 +538,18 @@ def user_dir_of(scope: str | None = None) -> Path:
     return paths.settings_dir() / ov.folder if ov else paths.settings_dir()
 
 
-def _defaults() -> dict[str, dict]:
+def _shipped() -> dict[str, dict]:
+    """The default files, with the entry for this PC as the system has it: Linux (systemd-resolved) knows DoT and no DoH."""
     raw = _read_dir(paths.defaults_dir(), required=True)
+    if identity.SYSTEM != "Windows":
+        for dev in raw["resolvent.toml"].get("device", []):
+            if dev["id"] == "windows-pc":
+                dev.update(name="This PC (network settings)", protocols=["udp", "dot"])
+    return raw
+
+
+def _defaults() -> dict[str, dict]:
+    raw = _shipped()
     ov = OVERLAYS.get(SCOPE.get())
     return ov.under(raw) if ov else raw
 
@@ -575,7 +585,7 @@ def for_run(meta: dict[str, Any], cfg: Config | None) -> Config | None:
 
 
 def load_defaults() -> Config:
-    return parse(_read_dir(paths.defaults_dir(), required=True))
+    return parse(_shipped())
 
 
 HEADER = "# Your changes to Resolvent's defaults. Resolvent writes this file when you change settings.\n"

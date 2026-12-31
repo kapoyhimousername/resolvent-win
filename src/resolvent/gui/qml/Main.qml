@@ -142,6 +142,8 @@ Window {
         id: shell
         objectName: "shell"
         anchors.fill: parent
+        layer.enabled: win.blurred
+        layer.effect: MultiEffect { autoPaddingEnabled: false; blurEnabled: true; blur: opening.visible ? 1.0 : 0.55 * win.veil; blurMax: 48 }
         // While the opening panel covers the window, the page behind it takes no clicks, hover (tooltips),
         // or Tab: the panel is only drawn on top and does not stop input by itself.
         enabled: !opening.visible
@@ -193,16 +195,9 @@ Window {
     readonly property bool veiled: opening.visible || checks.shown || netEditor.visible || resolverEditor.visible || unlock.visible || offline.visible
     property real veil: veiled ? 1 : 0
     Behavior on veil { enabled: motion.on; NumberAnimation { duration: motion.slow; easing.type: Easing.OutCubic } }
-    // The picture takes the place of the window while it is blurred. Without that, sharp text shines through where the
-    // window has no background of its own (the sidebar).
+    // The blurred picture takes the place of the shell (a layer), so no sharp text shines through where the window has
+    // no background of its own (the sidebar), and the picture always has the window's size.
     readonly property bool blurred: veil > 0.01 && GraphicsInfo.api !== GraphicsInfo.Software
-    ShaderEffectSource { id: still; anchors.fill: shell; sourceItem: win.blurred ? shell : null; hideSource: win.blurred; live: true; visible: false }
-    MultiEffect {
-        anchors.fill: shell
-        source: still
-        visible: win.blurred
-        blurEnabled: true; blur: opening.visible ? 1.0 : 0.55 * win.veil; blurMax: 48
-    }
     Rectangle {
         id: opening
         anchors.fill: parent

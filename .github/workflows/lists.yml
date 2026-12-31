@@ -12,6 +12,8 @@ on:
       - "tools/resolver_candidates.toml"
       - "tools/verify_resolvers.py"
       - "tools/verify_domains.py"
+      - "tools/check_network.py"
+      - "src/resolvent/netcheck.py"
   workflow_dispatch:
 
 permissions:
@@ -27,6 +29,8 @@ jobs:
         with:
           python-version: "3.13"
       - run: python -m pip install -e .
+      - name: What the network checks see here
+        run: python tools/check_network.py
       - name: Resolvers
         run: python tools/verify_resolvers.py --out resolvers.json | tee resolvers.md
       - name: Domains

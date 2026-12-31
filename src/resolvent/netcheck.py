@@ -27,6 +27,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 import dns.message
+import dns.rcode
 import dns.rdatatype
 
 from . import transports

@@ -36,10 +36,11 @@ AbstractButton {
         NumberAnimation { target: ic; property: "scale"; to: 1; duration: motion.slow; easing.type: Easing.OutBack; easing.overshoot: 3 }
     }
     contentItem: RowLayout {
-        spacing: 12
-        Item { Layout.preferredWidth: n.compact ? 0 : 4 }
-        Glyph { id: ic; code: n.glyph; size: 16; color: n.current ? theme.c.acc : theme.c.tx2
-                Layout.alignment: n.compact ? Qt.AlignHCenter : Qt.AlignLeft; Layout.fillWidth: n.compact }
+        spacing: n.compact ? 0 : 12
+        Item { Layout.preferredWidth: 4; Layout.fillWidth: n.compact }
+        Glyph { id: ic; code: n.glyph; size: n.compact ? 20 : 16; color: n.current ? theme.c.acc : theme.c.tx2
+                Layout.preferredWidth: size; Layout.preferredHeight: size }
+        Item { visible: n.compact; Layout.preferredWidth: 4; Layout.fillWidth: true }
         Text { visible: !n.compact; text: n.text; color: theme.c.tx; font.pixelSize: Math.round(14 * theme.text)
                font.weight: n.current ? Font.DemiBold : Font.Normal; elide: Text.ElideRight; Layout.fillWidth: true }
     }

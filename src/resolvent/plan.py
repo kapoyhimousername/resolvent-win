@@ -20,7 +20,7 @@ from .config import ENCRYPTED, Config, Profile
 METHOD = 3
 BURST_SIZE = 8         # lookups sent at the same moment to one server, as when a page opens
 BURST_SHARE = 0.5      # share of the common names that are looked up in bursts, the rest one at a time
-BURST_MAX = 10         # bursts per server and round at most
+BURST_MAX = 16         # bursts per server and round at most
 
 PROTO_LABEL = {"udp": "UDP", "tcp": "TCP", "dot": "DoT", "doh": "DoH", "doh3": "DoH3", "doq": "DoQ"}
 

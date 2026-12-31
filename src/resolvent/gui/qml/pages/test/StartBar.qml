@@ -9,6 +9,11 @@ Item {
     required property var pg
     property Item source: null
     height: row.implicitHeight + 20
+    Rectangle {      // the page fades out under the bar, so no cut line of text shows below it
+        anchors { left: parent.left; right: parent.right; leftMargin: -14; rightMargin: -14; bottom: parent.bottom; bottomMargin: -12 }
+        height: parent.height * 0.6 + 12
+        gradient: Gradient { GradientStop { position: 0; color: Qt.alpha(theme.c.win, 0) } GradientStop { position: 0.75; color: theme.c.win } }
+    }
     FloatGlass { anchors.fill: parent; radius: Math.min(26, height / 2); source: sb.visible ? sb.source : null; origin: Qt.point(sb.x, sb.y) }
     GridLayout {
         id: row

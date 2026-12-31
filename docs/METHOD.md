@@ -12,7 +12,7 @@ A device sends its lookups to one server for weeks. The score estimates what one
 | --- | --- | --- |
 | Every server gets the same names | Common domains, repeats, and uncached zones are drawn once per test | `plan.py` |
 | Order | Random over all servers, so a slow minute hits all of them | `plan.py`, `runner.py` |
-| Bursts | Half of the common domains go in groups of 8, at most 10 groups per server and round. The groups are the same for every server | `BURST_SIZE`, `BURST_SHARE`, `BURST_MAX` |
+| Bursts | Half of the common domains go in groups of 8, at most 16 groups per server and round. The groups are the same for every server | `BURST_SIZE`, `BURST_SHARE`, `BURST_MAX` |
 | Speed | 20 lookups a second in total, 2 per server, 1 per uncached zone. Mobile data: 5, 1 and 0.5 | `defaults/resolvent.toml` |
 | Lost UDP packets | A second packet after 1 second, as Windows does | `transports.py` |
 | Connections | DoT, DoH, DoH3 and DoQ keep one connection open. Separate lookups measure a new connection | `transports.py` |

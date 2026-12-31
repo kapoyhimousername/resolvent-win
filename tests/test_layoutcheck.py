@@ -204,6 +204,12 @@ def _walk_with_view(app, view):
         def activeFocusItem(self):
             return view.activeFocusItem()
 
+        def requestActivate(self):
+            view.requestActivate()
+
+        def isActive(self):
+            return True
+
     real_send = app.sendEvent
 
     class App:

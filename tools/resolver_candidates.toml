@@ -28,6 +28,6 @@ doh = "anycast.dns.nextdns.io/dns-query"
 
 [[candidate]]
 id = "ultradns-2"
-source = "https://vercara.digicert.com/ultradns-public"
+source = "https://vercara.digicert.com/ultra-dns-public"
 ips = ["156.154.70.5", "156.154.71.5"]
 plain = true

@@ -146,20 +146,25 @@ Item {
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
         ShapePath {                            // the rim: lit where the edge faces the light, shaded opposite
-            fillColor: "transparent"
-            strokeWidth: gs.px * (gs.dpr >= 1.75 ? 2 : 1)
-            strokeGradient: LinearGradient {      // from the light (the pointer, or the top left) across
+            // It is the area between two rounded rectangles, because a line with a gradient needs Qt 6.12 and Fedora 44
+            // has 6.11.
+            id: rim
+            readonly property real sw: gs.px * (gs.dpr >= 1.75 ? 2 : 1)
+            readonly property real o: gs.px * 1.5 - sw / 2      // the outer edge
+            readonly property real i: gs.px * 1.5 + sw / 2      // the inner edge
+            strokeWidth: -1
+            fillRule: ShapePath.OddEvenFill
+            fillGradient: LinearGradient {      // from the light (the pointer, or the top left) across
                 x1: gs.width * 0.25 + (gs.light.x - gs.width * 0.25) * gs.lightAmt; y1: gs.light.y * gs.lightAmt
                 x2: gs.width - x1; y2: gs.height - y1
                 GradientStop { position: 0; color: Qt.rgba(gs.rimLitC.r, gs.rimLitC.g, gs.rimLitC.b, Math.min(1, gs.rimLitC.a * (1 + 0.4 * gs.up))) }
                 GradientStop { position: 0.55; color: gs.s.rimShade }
                 GradientStop { position: 1; color: gs.s.rimShade }
             }
-            PathRectangle {
-                x: gs.px * 1.5; y: gs.px * 1.5; width: gs.width - gs.px * 3; height: gs.height - gs.px * 3
-                radius: Math.max(0, gs.r - gs.px * 1.5)
-                topLeftRadius: Math.max(0, gs.rBig - gs.px * 1.5); bottomRightRadius: Math.max(0, gs.rBig - gs.px * 1.5)
-            }
+            PathRectangle { x: rim.o; y: rim.o; width: gs.width - 2 * rim.o; height: gs.height - 2 * rim.o; radius: Math.max(0, gs.r - rim.o)
+                            topLeftRadius: Math.max(0, gs.rBig - rim.o); bottomRightRadius: Math.max(0, gs.rBig - rim.o) }
+            PathRectangle { x: rim.i; y: rim.i; width: gs.width - 2 * rim.i; height: gs.height - 2 * rim.i; radius: Math.max(0, gs.r - rim.i)
+                            topLeftRadius: Math.max(0, gs.rBig - rim.i); bottomRightRadius: Math.max(0, gs.rBig - rim.i) }
         }
     }
 }
