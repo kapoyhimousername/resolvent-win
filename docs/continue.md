@@ -17,6 +17,10 @@ For whoever continues, a person or a language model. Read [AGENTS.md](../AGENTS.
 | 7 | The owner approves the resolver list (C07) and tries the packages | Waiting for the owner |
 | 8 | Release | Open |
 
+## The build to try
+
+GitHub run [52935643701](https://github.com/kapoyhimousername/resolvent-win/actions/runs/52935643701) of 31 December 2026, commit `8d8ba06`. Every job passed: tests on both systems, the installer over 2.1.0, real tests in the window on Windows, Fedora 44, Fedora 45 and Ubuntu 22.04, the layout at 8 sizes on Windows, and the removal. Later commits up to the release change documents only, unless the owner changes the resolver list or finds a fault. In that case a new build replaces this one.
+
 ## What to do next
 
 1. Wait for the owner's answer about the resolver list. He approves `resolvers.toml` as it is or sends a changed version. A changed version is final. Update [resolver-sources.md](resolver-sources.md) with it.
