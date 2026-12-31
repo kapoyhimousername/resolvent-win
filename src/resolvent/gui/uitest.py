@@ -2,8 +2,8 @@
 
 It picks a Quick test of two resolvers over UDP, clicks Start, ticks each of the four safety checks and
 clicks Continue, waits for the test to finish, and then opens the results, Compare (with an earlier test
-if there is one), and Decide. Each step is checked, and a JSON report says which passed. CI runs it from
-the installed app on Windows.
+if there is one), and Decide. At the end it tries the hidden section with a wrong PIN. Each step is checked, and a JSON report says which passed. CI runs it from
+the installed app on Windows, Fedora and Ubuntu.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from typing import Any
 
 from PySide6.QtCore import QMetaObject, QObject
 
+from resolvent import identity
 from resolvent.gui.layoutcheck import _wait, find, walk
 
 RESOLVERS = ["cloudflare", "google"]
@@ -38,7 +39,7 @@ def _buttons(main: Any, text: str, within: Any = None) -> list[QObject]:
     out = []
     for item in walk(within if within is not None else main.window.contentItem()):
         name = item.metaObject().className()
-        if (name.startswith("Btn_QMLTYPE") or name.startswith("CheckChip_QMLTYPE")) and item.isVisible():
+        if name.startswith(("Btn_QMLTYPE", "MainButton_QMLTYPE", "CheckChip_QMLTYPE")) and item.isVisible():
             if str(item.property("text") or item.property("title") or "") == text:
                 out.append(item)
     return out
@@ -92,7 +93,8 @@ def run(out_path: str | None = None) -> int:
 
     w = main.window
     step("the taskbar button takes its icon and name from the window",
-         sys.platform != "win32" or not getattr(sys, "frozen", False) or main.identity_ok is True)
+         app.desktopFileName() == identity.DESKTOP_ID if sys.platform.startswith("linux")
+         else sys.platform != "win32" or not getattr(sys, "frozen", False) or main.identity_ok is True)
     if not step("the window reads the network", _until(app, lambda: not w.property("busy"), 90),
                 str(w.property("fatal") or "")):
         return finish()
@@ -162,4 +164,21 @@ def run(out_path: str | None = None) -> int:
         return n is not None and (hasattr(n, "toVariant") or isinstance(n, list))
 
     step("Decide answers", _until(app, decided, 30), str(dv.property("error") or ""))
+
+    # The hidden section: six presses do nothing, the seventh asks for the PIN, and a wrong PIN opens nothing.
+    w.setProperty("page", "about")
+    _wait(app, 0.5)
+    unlock = main.window.findChild(QObject, "unlockDialog")
+    for _ in range(6):
+        QMetaObject.invokeMethod(w, "knock")
+    step("six presses on the version open nothing", unlock is not None and not unlock.property("opened"))
+    QMetaObject.invokeMethod(w, "knock")
+    if step("the seventh press asks for the PIN", unlock is not None and _until(app, lambda: bool(unlock.property("opened")), 5)):
+        from PySide6.QtCore import Q_ARG
+        QMetaObject.invokeMethod(unlock, "typeIn", Q_ARG("QVariant", "000000"))
+        step("a wrong PIN is refused", _until(app, lambda: bool(unlock.property("error")), 20), str(unlock.property("error") or ""))
+        router = w.property("router")
+        router = router.toVariant() if hasattr(router, "toVariant") else router
+        step("the section stays closed", not (router or {}).get("open"))
+        QMetaObject.invokeMethod(unlock, "close")
     return finish()

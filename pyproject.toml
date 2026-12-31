@@ -1,27 +1,30 @@
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "resolvent"
-version = "2.1.0"
-description = "Resolvent: a DNS resolver benchmark for Windows 11"
+version = "3.0.0"
+description = "Resolvent: a DNS resolver benchmark for Windows 11 and Linux"
 readme = "README.md"
 requires-python = ">=3.13"
-license = { text = "Proprietary" }
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
 authors = [{ name = "Vince Retutal" }]
 dependencies = [
-    "dnspython[doq]>=2.9",
+    "dnspython[doq]>=2.9.2",       # packaging/fedora/build.sh reads this version
     "httpx[http2]>=0.28",
     "aioquic>=1.3",                # dnspython enables DoQ only with aioquic 1.3 or later
     "certifi>=2024.2.2",
     "tomli-w>=1.0",
     "PySide6-Essentials>=6.8",
+    "asyncssh>=2.24",              # My router: SSH to the router. Fedora 44 has 2.24
+    "keyring>=25",                 # My router: the password store of the system
 ]
 
 [project.optional-dependencies]
 dev = [
-    "dnspython[doh]>=2.9",      # the fake network's own tests ask it over DoH with dnspython
+    "dnspython[doh]>=2.9.2",     # the fake network's own tests ask it over DoH with dnspython
     "pytest>=8",
     "pytest-asyncio>=0.24",
     "pytest-timeout>=2.3",
@@ -42,6 +45,9 @@ resolvent = "resolvent.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+resolvent = ["defaults/*", "reportkit/*", "gui/fonts/*", "gui/qml/**/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

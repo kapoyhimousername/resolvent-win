@@ -14,7 +14,9 @@ import subprocess
 import threading
 from collections.abc import Callable
 
-DESKTOP_FILE = "resolvent"          # packaging/resolvent.desktop, also the app id that Wayland gives the window
+from resolvent import identity
+
+DESKTOP_FILE = identity.DESKTOP_ID   # packaging/linux/, also the app id that Wayland gives the window
 _GNOME = "org.gnome.desktop.interface"
 
 
@@ -67,7 +69,7 @@ def notify(title: str, text: str) -> bool:
     if not shutil.which("notify-send"):
         return False
     try:
-        subprocess.Popen(["notify-send", "--app-name=Resolvent", "--icon=resolvent",
+        subprocess.Popen(["notify-send", "--app-name=Resolvent", "--icon=" + DESKTOP_FILE,
                           "--hint=string:desktop-entry:" + DESKTOP_FILE, title, text],
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return True

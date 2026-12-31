@@ -16,8 +16,8 @@ from .config import ENCRYPTED, Config, Profile
 
 # How tests are measured. Raised when results of an older version cannot be added to newer ones: Decide counts
 # only tests with the current number (1: up to 2.0.0. 2: the same uncached zones for every server, lookups in
-# bursts, 20 lookups a second).
-METHOD = 2
+# bursts, 20 lookups a second. 3: more domains in the built-in lists).
+METHOD = 3
 BURST_SIZE = 8         # lookups sent at the same moment to one server, as when a page opens
 BURST_SHARE = 0.5      # share of the common names that are looked up in bursts, the rest one at a time
 BURST_MAX = 10         # bursts per server and round at most

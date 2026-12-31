@@ -1,7 +1,8 @@
 """Where Resolvent keeps its files.
 
-Settings:  %APPDATA%\\Resolvent
-Reports:   the user's Documents folder (wherever Windows puts it, OneDrive included) \\Resolvent
+Settings:  %APPDATA%\\Resolvent, on Linux ~/.config/resolvent-app
+Reports:   the user's Documents folder (wherever Windows puts it, OneDrive included) \\Resolvent, on Linux
+           ~/Documents/Resolvent
 Defaults:  shipped inside the app (resolvent/defaults)
 
 Setting RESOLVENT_HOME puts both settings and reports under that folder. Tests use it.
@@ -55,7 +56,8 @@ def settings_dir() -> Path:
     appdata = os.environ.get("APPDATA")
     if sys.platform == "win32" and appdata:
         return Path(appdata) / "Resolvent"
-    return Path.home() / ".config" / "resolvent-win"
+    # "resolvent" belongs to version 1.2.0, whose files have another form.
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "resolvent-app"
 
 
 def reports_dir() -> Path:

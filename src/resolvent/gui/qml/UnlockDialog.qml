@@ -11,6 +11,7 @@ GlassDialog {
     property bool busy: false
     function begin() { pin.text = ""; error = ""; busy = false; open(); pin.forceActiveFocus() }
     onOpened: pin.forceActiveFocus()
+    function typeIn(digits) { pin.text = digits }    // for the window test
     function send() {
         if (busy || pin.text.length !== 6) return
         busy = true; error = ""
@@ -53,7 +54,7 @@ GlassDialog {
                 inputMethodHints: Qt.ImhDigitsOnly | Qt.ImhSensitiveData
                 validator: RegularExpressionValidator { regularExpression: /[0-9]*/ }
                 enabled: !ud.busy
-                Accessible.name: "PIN, 6 digits"
+                Accessible.name: "PIN with 6 digits"
                 Accessible.passwordEdit: true
                 onTextChanged: if (text.length === 6) ud.send()
             }

@@ -1,158 +1,33 @@
-# Servers that tools/verify_resolvers.py tries besides the built-in catalog: providers that could join it, and
-# protocols that a built-in one may offer too. A server goes into the catalog only after it answered here, and
-# only with an address from the source named with it (docs/resolver-sources.md).
+# Servers that tools/verify_resolvers.py tries besides the built-in catalog. A server goes into the catalog only after it
+# answered there, and only with an address that its provider publishes (docs/resolver-sources.md).
 # "hosts" gives a name that is looked up. "ips" gives fixed addresses.
-
-[[candidate]]
-id = "iij"
-source = "https://public.dns.iij.jp/"
-hosts = ["public.dns.iij.jp"]
-dot = "public.dns.iij.jp"
-doh = "public.dns.iij.jp/dns-query"
-
-[[candidate]]
-id = "cleanbrowsing-security"
-source = "https://cleanbrowsing.org/filters/"
-ips = ["185.228.168.9", "185.228.169.9", "2a0d:2a00:1::2", "2a0d:2a00:2::2"]
-plain = true
-dot = "security-filter-dns.cleanbrowsing.org"
-doh = "doh.cleanbrowsing.org/doh/security-filter/"
-
-[[candidate]]
-id = "dns4eu-unfiltered"
-source = "https://www.joindns4.eu/for-public"
-ips = ["86.54.11.100", "86.54.11.200", "2a13:1001::86:54:11:100", "2a13:1001::86:54:11:200"]
-plain = true
-dot = "unfiltered.joindns4.eu"
-doh = "unfiltered.joindns4.eu/dns-query"
-
-[[candidate]]
-id = "dns4eu"
-source = "https://www.joindns4.eu/for-public"
-ips = ["86.54.11.1", "86.54.11.201", "2a13:1001::86:54:11:1", "2a13:1001::86:54:11:201"]
-plain = true
-dot = "protective.joindns4.eu"
-doh = "protective.joindns4.eu/dns-query"
+# The entries below were tried on 31 December 2026 and did not join, or joined only in part.
 
 [[candidate]]
 id = "onedns-pure"
 source = "https://www.onedns.net/personal"
-ips = ["117.50.10.10", "52.80.52.52", "2400:7fc0:849e:200::8", "2404:c2c0:85d8:901::8"]
+ips = ["117.50.10.10", "52.80.52.52"]
 plain = true
 dot = "dot-pure.onedns.net"
 doh = "doh-pure.onedns.net/dns-query"
 
 [[candidate]]
-id = "bytedance"
-source = "https://www.volcengine.com/docs/6758"
-ips = ["180.184.1.1", "180.184.2.2"]
-plain = true
-
-[[candidate]]
-id = "dns114"
-source = "https://www.114dns.com/"
-ips = ["114.114.114.114", "114.114.115.115"]
-plain = true
-
-[[candidate]]
-id = "cira"
-source = "https://www.cira.ca/en/canadian-shield/configure/summary-cira-canadian-shield-dns-resolver-addresses/"
-ips = ["149.112.121.10", "149.112.122.10", "2620:10A:80BB::10", "2620:10A:80BC::10"]
-plain = true
-dot = "private.canadianshield.cira.ca"
-doh = "private.canadianshield.cira.ca/dns-query"
-
-# ---- more protocols of providers that are in the catalog
-
-[[candidate]]
-id = "he"
-source = "https://dns.he.net/"
-ips = ["74.82.42.42", "2001:470:20::2"]
-dot = "ordns.he.net"
-doh = "ordns.he.net/dns-query"
-
-[[candidate]]
-id = "twnic"
-source = "https://101.101.101.101/index_en.html"
-ips = ["101.101.101.101", "101.102.103.104", "2001:de4::101", "2001:de4::102"]
-plain = true
-dot = "101.101.101.101"
-doh = "dns.twnic.tw/dns-query"
-
-[[candidate]]
-id = "twnic-name"
-source = "https://101.101.101.101/index_en.html"
-ips = ["101.101.101.101"]
-hosts = ["dns.twnic.tw"]
-dot = "dns.twnic.tw"
-doh = "dns.twnic.tw/dns-query"
-
-[[candidate]]
 id = "dns360"
 source = "https://sdns.360.net/dnsPublic.html"
-ips = ["101.226.4.6", "218.30.118.6", "123.125.81.6", "140.207.198.6"]
-hosts = ["dot.360.cn", "doh.360.cn"]
+ips = ["140.207.198.6"]
 plain = true
 dot = "dot.360.cn"
 doh = "doh.360.cn/dns-query"
 
 [[candidate]]
-id = "opendns"
-source = "https://support.opendns.com/hc/en-us/articles/360038086532"
-ips = ["208.67.222.222", "208.67.220.220", "2620:119:35::35", "2620:119:53::53"]
-dot = "dns.opendns.com"
-doh = "dns.opendns.com/dns-query"
-
-[[candidate]]
-id = "opendns-sandbox"
-source = "https://support.opendns.com/hc/en-us/articles/360038086532"
-ips = ["208.67.222.2", "208.67.220.2"]
-dot = "sandbox.opendns.com"
-doh = "sandbox.opendns.com/dns-query"
-
-[[candidate]]
-id = "nextdns"
+id = "nextdns-anycast"
 source = "https://help.nextdns.io/"
 ips = ["45.90.28.0", "45.90.30.0"]
-hosts = ["anycast.dns.nextdns.io"]
 dot = "anycast.dns.nextdns.io"
 doh = "anycast.dns.nextdns.io/dns-query"
 
 [[candidate]]
-id = "nextdns-unicast"
-source = "https://help.nextdns.io/"
-hosts = ["dns.nextdns.io"]
-dot = "dns.nextdns.io"
-doh = "dns.nextdns.io/dns-query"
-
-[[candidate]]
-id = "gcore"
-source = "https://gcore.com/public-dns"
-ips = ["95.85.95.85", "2.56.220.2", "2a03:90c0:999d::1", "2a03:90c0:9992::1"]
-plain = true
-
-[[candidate]]
-id = "cloudflare-alt"
-source = "https://developers.cloudflare.com/1.1.1.1/"
-ips = ["162.159.36.1", "162.159.46.1"]
-plain = true
-dot = "one.one.one.one"
-doh = "cloudflare-dns.com/dns-query"
-
-[[candidate]]
-id = "ultradns"
+id = "ultradns-2"
 source = "https://vercara.digicert.com/ultradns-public"
-ips = ["156.154.70.1", "156.154.71.1", "156.154.70.5", "156.154.71.5"]
-plain = true
-
-[[candidate]]
-id = "level3"
-source = "address in the catalog since 1.2.0"
-ips = ["4.2.2.1", "4.2.2.2", "209.244.0.3"]
-plain = true
-
-[[candidate]]
-id = "verisign"
-source = "https://www.verisign.com/en_US/security-services/public-dns/index.xhtml"
-ips = ["64.6.64.6", "64.6.65.6"]
+ips = ["156.154.70.5", "156.154.71.5"]
 plain = true

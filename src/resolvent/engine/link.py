@@ -59,7 +59,10 @@ def engine_command(address: str) -> list[str]:
     """The command line that starts the engine, for frozen and source runs alike."""
     if getattr(sys, "frozen", False):
         return [sys.executable, "--engine", "--link", address]
-    return [sys.executable, "-m", "resolvent", "--engine", "--link", address]
+    # The Fedora package keeps the app outside Python's own folders, so the engine is told where this copy lies.
+    root = str(Path(__file__).resolve().parents[2])
+    start = f"import sys; sys.path[0] = {root!r}; from resolvent.cli import main; sys.exit(main())"
+    return [sys.executable, "-c", start, "--engine", "--link", address]
 
 
 def engine_log() -> Path | None:

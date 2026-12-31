@@ -288,6 +288,12 @@ def keyboard_walk(app: Any, main: Any, pages: tuple[str, ...] = ("test", "result
     from PySide6.QtCore import QEvent, Qt
     from PySide6.QtGui import QKeyEvent
 
+    # Without a window manager (Xvfb) nothing gives the window the focus, so ask for it. A desktop without a keyboard
+    # (Weston without a screen) cannot give it. The X11 run covers the walk then.
+    main.window.requestActivate()
+    _wait(app, 0.5)
+    if not main.window.isActive() and app.platformName() == "wayland":
+        return []
     out: list[str] = []
     main.resize(*size)
     for page in pages:
@@ -395,6 +401,7 @@ def _router_pages(app: Any, main: Any, shots: str, catalog: Any) -> tuple[list[s
         page = find(main, "routerTestPage")
         if page is not None and state.get("set_up"):
             QMetaObject.invokeMethod(page, "openAll", Q_ARG("QVariant", True))
+        problems += keyboard_walk(app, main, pages=("router",))
         for pages in (("router",), ("test",)) if state.get("set_up") else (("router",),):
             p, e = sweep(app, main, pages=pages, sizes=sizes)
             problems += [x.replace(f"{pages[0]} ", f"{pages[0]} ({name}) ", 1) for x in p]

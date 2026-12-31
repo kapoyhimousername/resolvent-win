@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Resolvent
+GenericName=DNS benchmark
+Comment=Find the DNS server that works best on this network
+Exec=/usr/bin/resolvent
+Icon=io.github.kapoyhimousername.Resolvent
+Terminal=false
+Categories=Network;Utility;
+Keywords=DNS;resolver;benchmark;network;
+StartupWMClass=io.github.kapoyhimousername.Resolvent
+StartupNotify=true

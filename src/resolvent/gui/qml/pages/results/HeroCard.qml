@@ -33,7 +33,7 @@ Card {
     readonly property var ev: tally && tally.evidence ? tally.evidence
                               : {tied: 0, runs: 0, total: 4, recommended: false, note: hc.dec ? notCounted : noCounted}
     readonly property string notCounted: "This server was not in any test on this network that counts toward a recommendation."
-    readonly property string noCounted: "No tests on this network count toward a recommendation yet. A recommendation needs 4 Standard or Thorough tests: 2 at peak hours and 2 off-peak, on at least 2 different days. Tests from before version 2.1.0 do not count, because they were measured differently."
+    readonly property string noCounted: "No tests on this network count toward a recommendation yet. A recommendation needs 4 Standard or Thorough tests: 2 at peak hours and 2 off-peak, on at least 2 different days. Tests from before version 3.0.0 do not count, because they were measured differently."
     // A stable bearing for each server (from its id), so a server sits at the same place in every test.
     function bearing(uid) {
         var h = 2166136261

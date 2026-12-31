@@ -4,7 +4,7 @@
 
 Each server gets a common name and a random .org name that nobody owns, up to three times. "ok" means that the first
 had an address and the second was reported as missing. DoH3 is also tried where only DoH is listed, and DoQ where only DoT is listed, to find protocols that a provider
-has added. Run it on an open network: the workflow .github/workflows/resolvers.yml does so, over IPv4. IPv6 needs a PC
+has added. Run it on an open network: the workflow .github/workflows/lists.yml does so, over IPv4. IPv6 needs a PC
 with working IPv6.
 """
 
