@@ -378,11 +378,12 @@ def shoot(app: Any, main: Any, folder: str, name: str, pages: tuple[str, ...] | 
     main.theme.setMode("auto")
 
 
-def _router_pages(app: Any, main: Any, shots: str, catalog: Any) -> tuple[list[str], list[str]]:
+def _router_pages(app: Any, main: Any, shots: str, catalog: Any) -> tuple[list[str], int]:
     """The hidden section with made-up states, the normal page while it is open, and its two dialogs."""
     from resolvent.gui import sampledata
 
-    problems, elided = [], []
+    problems: list[str] = []
+    elided = 0
     sizes = by_width(zones(main.window.devicePixelRatio()))
     detected = sampledata.networks()[-1][1]
     main.window.setProperty("detected", dict(detected, router={"open": True, "here": True}))
@@ -495,14 +496,18 @@ def run(out_path: str | None = None, wait_s: float = 60.0) -> int:
         # Every line of the Test page open, on the network with the most cards.
         main.window.setProperty("detected", sampledata.networks()[0][1])
         test_page = find(main, "testPage")
-        QMetaObject.invokeMethod(test_page, "openAll", Q_ARG("QVariant", True))
+        if test_page is None:
+            problems.append("the Test page was not found, so its open lines were not checked")
+        else:
+            QMetaObject.invokeMethod(test_page, "openAll", Q_ARG("QVariant", True))
         _wait(app, 0.5)
         pn, en = sweep(app, main, pages=("test",), sizes=by_width(zones(main.window.devicePixelRatio())))
         problems += [p.replace("test ", "test (lines open) ", 1) for p in pn]
         elided += en
         if shots:
             shoot(app, main, shots, "test-open", None)
-        QMetaObject.invokeMethod(test_page, "openAll", Q_ARG("QVariant", False))
+        if test_page is not None:
+            QMetaObject.invokeMethod(test_page, "openAll", Q_ARG("QVariant", False))
         p4, e4 = _router_pages(app, main, shots, catalog)
         problems += p4
         elided += e4

@@ -2,8 +2,8 @@
 
     python tools/verify_resolvers.py [--out results.json] [--family ipv4|ipv6] [--only id,id]
 
-Each server gets a common name and a name that does not exist, up to three times. "ok" means that both answers were
-right. DoH3 is also tried where only DoH is listed, and DoQ where only DoT is listed, to find protocols that a provider
+Each server gets a common name and a random .org name that nobody owns, up to three times. "ok" means that the first
+had an address and the second was reported as missing. DoH3 is also tried where only DoH is listed, and DoQ where only DoT is listed, to find protocols that a provider
 has added. Run it on an open network: the workflow .github/workflows/resolvers.yml does so, over IPv4. IPv6 needs a PC
 with working IPv6.
 """
@@ -34,7 +34,7 @@ async def ask(protocol: str, ip: str, port: int, host: str, path: str) -> tuple[
         t = transports.make(protocol, ip, port, host, path, 5.0, 1.0)
         try:
             a = await asyncio.wait_for(t.query(KNOWN), 12)
-            b = await asyncio.wait_for(t.query(f"rv{secrets.token_hex(5)}.{KNOWN}"), 12) if a.ok else a
+            b = await asyncio.wait_for(t.query(f"rv{secrets.token_hex(8)}.org"), 12) if a.ok else a
         except Exception as e:  # noqa: BLE001
             why = type(e).__name__
             continue
