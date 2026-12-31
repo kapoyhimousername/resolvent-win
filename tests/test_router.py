@@ -535,6 +535,8 @@ async def test_a_whole_router_test(router, fake_resolver, monkeypatch):
         return True
 
     monkeypatch.setattr(session.Runner, "_ask_online", lambda self: fine())
+    # At 18:01, 23:01 and 4:28 the guard would hold this test, as the ones above check. It must pass at any time of the day.
+    monkeypatch.setattr(guard.schedule, "now_in", lambda events, t: None)
     s = await e.router.prepare({"profile": "tiny", "choices": {"resolvers": ["a", "b", "router-smartdns"], "protocols": ["udp", "doh"],
                                                                 "family": "ipv6", "budget": "mobile"}}, base)
     assert s.prepared.meta["choices"]["family"] == "ipv4" and s.prepared.meta["network"]["id"] == "net1-router"
