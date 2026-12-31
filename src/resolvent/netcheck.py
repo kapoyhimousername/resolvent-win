@@ -10,9 +10,11 @@ Redirected DNS. A router, a provider or a program on this PC can answer every qu
 
 1. A query to addresses where no server can exist (reserved for documentation). An answer means that all of
    port 53 is redirected. Several addresses get two packets each, so one lost packet hides nothing.
-2. Some networks redirect only the servers they know. So 1.1.1.1 and 9.9.9.9 are asked for their own name
-   (id.server, class CHAOS). Cloudflare answers with the code of its site and Quad9 with a name under
-   pch.net. When both answers come and neither fits, something else has answered.
+2. Some networks redirect only the servers they know. So four providers are asked for the name of their server
+   (id.server, class CHAOS). Each handles this in its own way. On 31 December 2026 Cloudflare gave "msp01", Quad9
+   gave "res721.dfw", Google an error and AdGuard "no such name". When at least three answer and all answers are the
+   same, one device has answered for all of them. The check compares the answers with each other and expects no
+   certain text, because the providers change the form of their names (tools/check_network.py shows the answers).
 
 Blocked protocols. Each protocol is tried with 2 or 3 well-known servers. When none answers and the internet
 works otherwise, the network blocks that protocol, whether it refuses it or drops it silently.
@@ -21,7 +23,6 @@ works otherwise, the network blocks that protocol, whether it refuses it or drop
 from __future__ import annotations
 
 import asyncio
-import re
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from typing import Any
@@ -34,11 +35,10 @@ from . import transports
 
 NOWHERE = {"ipv4": ("192.0.2.1", "198.51.100.1", "203.0.113.1"),              # RFC 5737
            "ipv6": ("2001:db8::53", "2001:db8:1::53", "3fff::53")}            # RFC 3849 and RFC 9637
-IDENTITY = {"ipv4": (("1.1.1.1", r"[A-Z]{3}"), ("9.9.9.9", r".*\.pch\.net\.?")),
-            "ipv6": (("2606:4700:4700::1111", r"[A-Z]{3}"), ("2620:fe::fe", r".*\.pch\.net\.?"))}
 
 _CF, _GG, _Q9 = ("1.1.1.1", "2606:4700:4700::1111"), ("8.8.8.8", "2001:4860:4860::8888"), ("9.9.9.9", "2620:fe::fe")
 _AG, _ALI = ("94.140.14.140", "2a10:50c0::1:ff"), ("223.5.5.5", "2400:3200::1")
+IDENTITY = {"ipv4": tuple(x[0] for x in (_CF, _Q9, _GG, _AG)), "ipv6": tuple(x[1] for x in (_CF, _Q9, _GG, _AG))}
 REFERENCES: dict[str, tuple[tuple[tuple[str, str], int, str], ...]] = {
     "udp": ((_CF, 53, ""), (_GG, 53, ""), (_Q9, 53, "")),
     "tcp": ((_CF, 53, ""), (_GG, 53, ""), (_Q9, 53, "")),
@@ -107,11 +107,11 @@ async def redirect(family: str) -> tuple[str, str]:
     hits = [ip for ip, r in zip(NOWHERE[family], answers, strict=True) if r is not None]
     if hits:
         return "all", f"{hits[0]} answered on port 53, and no server exists there."
-    who = await asyncio.gather(*(_udp_ask(ip, "id.server", "TXT", "CH") for ip, _ in IDENTITY[family]))
-    told = [(ip, _txt(r), bool(re.fullmatch(want, _txt(r)))) for (ip, want), r in zip(IDENTITY[family], who, strict=True)
-            if r is not None]
-    if len(told) == len(IDENTITY[family]) and not any(ok for _, _, ok in told):
-        return "known servers", " ".join(f"{ip} gave its name as {name or 'nothing'}." for ip, name, _ in told)
+    who = await asyncio.gather(*(_udp_ask(ip, "id.server", "TXT", "CH") for ip in IDENTITY[family]))
+    told = [(ip, dns.rcode.to_text(r.rcode()), _txt(r)) for ip, r in zip(IDENTITY[family], who, strict=True) if r is not None]
+    if len(told) >= 3 and len({(code, name) for _, code, name in told}) == 1:
+        return "known servers", (f"{', '.join(ip for ip, _, _ in told)} are servers of different providers. All gave the same "
+                                 f"answer to the question for their name ({told[0][2] or told[0][1]}).")
     return "", "No answer came from addresses without a server."
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dns.message
+import dns.rcode
 import dns.rrset
 import pytest
 
@@ -19,7 +20,9 @@ class Net:
             if got is None:
                 return None
             r = dns.message.make_response(dns.message.make_query(name, rdtype, rdclass))
-            if got:
+            if got in ("SERVFAIL", "NXDOMAIN", "REFUSED"):
+                r.set_rcode(dns.rcode.from_text(got))
+            elif got:
                 r.answer.append(dns.rrset.from_text(name + ".", 60, rdclass, rdtype, f'"{got}"' if rdtype == "TXT" else got))
             return r
 
@@ -42,7 +45,8 @@ def real(ip, name, rdtype):
     if ip in netcheck.NOWHERE["ipv4"] + netcheck.NOWHERE["ipv6"]:
         return None
     if name == "id.server":
-        return "MNL" if ip in ("1.1.1.1", "2606:4700:4700::1111") else "res100.mnl.rrdns.pch.net"
+        fam = "ipv6" if ":" in ip else "ipv4"       # as a GitHub computer saw it on 31 December 2026
+        return dict(zip(netcheck.IDENTITY[fam], ("msp01", "res721.dfw", "SERVFAIL", "NXDOMAIN"), strict=True))[ip]
     return "2001:db8::7" if rdtype == "AAAA" else "192.0.2.7"
 
 
@@ -64,22 +68,25 @@ async def test_one_answer_out_of_three_is_enough(monkeypatch):
     assert (await netcheck.redirect("ipv4"))[0] == "all"
 
 
-async def test_a_network_that_redirects_only_known_servers_is_found(monkeypatch):
+@pytest.mark.parametrize("same", ["my-router", "REFUSED", "NXDOMAIN", ""])
+async def test_a_network_that_redirects_only_known_servers_is_found(monkeypatch, same):
+    """One device answers for every provider, whatever it says about its name."""
     def answers(ip, name, t):
         if ip in netcheck.NOWHERE["ipv4"]:
             return None
-        return "my-router" if name == "id.server" else "192.0.2.7"
+        return same if name == "id.server" else "192.0.2.7"
 
     Net(monkeypatch, answers)
     assert (await netcheck.redirect("ipv4"))[0] == "known servers"
 
 
-@pytest.mark.parametrize("silent", ["1.1.1.1", "9.9.9.9", "both"])
-async def test_servers_that_do_not_tell_their_name_are_no_proof(monkeypatch, silent):
-    """One name missing, or one server unreachable, says nothing about a redirect."""
+@pytest.mark.parametrize("names", [("MNL", "res100.mnl.rrdns.pch.net", "x", "y"), ("REFUSED", "REFUSED", "REFUSED", "res1.sin"),
+                                   (None, "res721.dfw", "SERVFAIL", "NXDOMAIN"), (None, None, "SERVFAIL", "SERVFAIL"), (None,) * 4])
+async def test_other_names_or_silence_are_no_proof(monkeypatch, names):
+    """The providers may change their answers, and a server may be out of reach. Neither means a redirect."""
     def answers(ip, name, t):
-        if name == "id.server" and silent in (ip, "both"):
-            return None
+        if name == "id.server":
+            return names[netcheck.IDENTITY["ipv4"].index(ip)]
         return real(ip, name, t)
 
     Net(monkeypatch, answers)

@@ -23,8 +23,7 @@ async def main() -> None:
     for ip in netcheck.NOWHERE[family]:
         r = await netcheck._udp_ask(ip, "example.com")
         print(f"{ip:24} example.com      {'no answer, as it should be' if r is None else r.to_text()!r}")
-    servers = [ip for ip, _ in netcheck.IDENTITY[family]] + [ips[family == 'ipv6'] for ips in (netcheck._GG, netcheck._AG)]
-    for ip in servers:
+    for ip in netcheck.IDENTITY[family]:
         for name in ("id.server", "hostname.bind", "version.bind"):
             r = await netcheck._udp_ask(ip, name, "TXT", "CH")
             print(f"{ip:24} CH {name:14} {'no answer' if r is None else (netcheck.dns.rcode.to_text(r.rcode()), netcheck._txt(r))}")
