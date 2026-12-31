@@ -98,7 +98,7 @@ def test_engine_commands_config_estimate_runs_and_watch(tmp_path, monkeypatch):
         assert est["estimate"]["units"] == 4 and est["estimate"]["total_s"] > 0
         assert engine.call("runs") == []
         watch = engine.call("watch")
-        assert watch["watching"] is (sys.platform == "win32")
+        assert watch["watching"] is True
         with pytest.raises(RuntimeError):
             engine.call("summary", run_id="does-not-exist")
         first = engine.call("detect", timeout=60)["network"]

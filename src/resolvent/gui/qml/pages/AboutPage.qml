@@ -56,13 +56,13 @@ ScrollView {
                 columns: parent && parent.width >= need ? 2 : 1
                 columnSpacing: 16; rowSpacing: 8
                 Text { id: l1; text: "Email"; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text) }
-                Btn { id: b1; text: pg.me.email; glyph: "\uE715"; tip: "Opens a new message in your mail app"; onClicked: backend.openUrl("mailto:" + pg.me.email) }
+                Btn { id: b1; text: pg.me.email; glyph: "mail"; tip: "Opens a new message in your mail app"; onClicked: backend.openUrl("mailto:" + pg.me.email) }
                 Text { id: l2; text: "Facebook"; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text) }
-                Btn { id: b2; text: "Facebook profile"; glyph: "\uE8A7"; tip: pg.me.facebook; onClicked: backend.openUrl(pg.me.facebook) }
+                Btn { id: b2; text: "Facebook profile"; glyph: "out"; tip: pg.me.facebook; onClicked: backend.openUrl(pg.me.facebook) }
                 Text { id: l3; text: "Discord"; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text) }
                 Text { text: pg.me.discord; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold }
                 Text { id: l4; text: "Source code and manual"; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text) }
-                Btn { id: b4; text: "Resolvent on GitHub"; glyph: "\uE8A7"; tip: pg.me.repo; onClicked: backend.openUrl(pg.me.repo) }
+                Btn { id: b4; text: "Resolvent on GitHub"; glyph: "out"; tip: pg.me.repo; onClicked: backend.openUrl(pg.me.repo) }
             }
         }
         Item { Layout.preferredHeight: 16 }

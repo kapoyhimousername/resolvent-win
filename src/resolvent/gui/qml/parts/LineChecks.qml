@@ -14,7 +14,7 @@ ColumnLayout {
             required property var modelData
             Layout.fillWidth: true
             spacing: 8
-            Glyph { code: modelData.ok ? "\uE73E" : "\uE711"; size: 12; color: modelData.ok ? theme.c.grn : theme.c.red
+            Glyph { code: modelData.ok ? "check" : "close"; size: 12; color: modelData.ok ? theme.c.grn : theme.c.red
                     Layout.alignment: Qt.AlignTop; Layout.topMargin: 3 }
             Text {
                 Layout.fillWidth: true

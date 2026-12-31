@@ -250,7 +250,6 @@ def sweep(app: Any, main: Any, pages: tuple[str, ...] = PAGES, sizes: tuple[tupl
     return list(dict.fromkeys(problems)), elided
 
 
-ICON_FONT = "Segoe Fluent Icons"
 
 
 def _same_words(tip: str, name: str) -> bool:
@@ -265,27 +264,22 @@ def _same_words(tip: str, name: str) -> bool:
 
 
 def missing_icons() -> list[str]:
-    """Icons written in the QML files (as \\uE... escapes) that the icon font does not have, so they would
-    show as boxes or as a fallback letter. Reads the files, so icons on pages or states that are not on
-    screen are checked too. Checked only where the font exists (Windows 11); elsewhere an empty list."""
+    """Icon names in the QML files that parts/icons.js does not hold (they would show nothing), and characters of
+    an icon font, which other systems do not have. Reads the files, so states that are not on screen count too."""
     import re
-
-    from PySide6.QtGui import QFont, QFontDatabase, QFontMetrics
 
     from resolvent.gui.app import QML_DIR
 
-    literal = sorted(str(f.relative_to(QML_DIR)) for f in QML_DIR.rglob("*.qml")
-                     if re.search("[\ue000-\uf8ff]", f.read_text(encoding="utf-8")))
-    if literal:     # an icon typed as the character itself would escape the font check below
-        return [f"{f}: write icons as \\uE... escapes, not as the character" for f in literal]
-    if ICON_FONT not in QFontDatabase.families():
-        return []
-    fm = QFontMetrics(QFont(ICON_FONT))
+    names = set(re.findall(r"^\s+(\w+):", (QML_DIR / "parts" / "icons.js").read_text(encoding="utf-8"), re.M))
     out = set()
     for f in QML_DIR.rglob("*.qml"):
-        for m in re.finditer(r"\\u([EF][0-9A-Fa-f]{3})", f.read_text(encoding="utf-8")):
-            if not fm.inFontUcs4(int(m.group(1), 16)):
-                out.add(f"icon U+{m.group(1).upper()} in {f.name} is not in {ICON_FONT}")
+        text = f.read_text(encoding="utf-8")
+        if re.search("[\ue000-\uf8ff]|\\\\u[EFef][0-9A-Fa-f]{3}", text):
+            out.add(f"{f.name}: use a name from parts/icons.js, not a character of an icon font")
+        for m in re.finditer(r"\b(?:glyph|code|icon|codeOn)\s*:([^;\n]*)", text):
+            for word in re.findall(r'"([a-z][A-Za-z0-9]*)"', re.sub(r'[=!]==?\s*"[^"]*"', "", m.group(1).split(", ")[0])):
+                if word not in names:
+                    out.add(f"icon {word!r} in {f.name} is not in parts/icons.js")
     return sorted(out)
 
 
@@ -573,11 +567,7 @@ def run(out_path: str | None = None, wait_s: float = 60.0) -> int:
                 shoot(app, main, shots, f"safety{step + 1}", None)
         QMetaObject.invokeMethod(checks, "dismiss")
         _wait(app, 0.4)
-    from PySide6.QtGui import QFontDatabase
-
-    icon_font = ICON_FONT in QFontDatabase.families()
     problems += missing_icons()
-    report["icon_font"] = icon_font
     report.update({"qml_errors": main.errors, "problems": problems, "elided": elided, "elided_texts": [f"{t} (first at {ELIDED[t]})" for t in sorted(ELIDED)],
                    "passed": not problems and not main.errors and report["ready"]})
     text = json.dumps(report, indent=1)

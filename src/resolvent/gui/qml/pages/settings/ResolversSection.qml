@@ -38,7 +38,7 @@ ColumnLayout {
                 background: Rectangle { radius: 4; color: theme.c.card2; border.color: parent.activeFocus ? theme.c.acc : theme.c.stroke2 }
                 onTextChanged: sec.filter = text
             }
-            Btn { text: "Add resolver"; glyph: "\uE710"; accent: true; onClicked: resolverEditor.begin(null, false) }
+            Btn { text: "Add resolver"; glyph: "add"; accent: true; onClicked: resolverEditor.begin(null, false) }
         }
         Para { small: true; text: sec.shown.length + " of " + (sec.page ? sec.page.list.length : 0) + " resolvers" }
         Repeater {
@@ -108,7 +108,7 @@ ColumnLayout {
                         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
                         text: row.expanded ? (function () { var t = backend.fromEndpoints(row.r.resolver.endpoint || [])
                                 return t.lines + (t.pins ? "\n\n# Fixed addresses for the names\n" + t.pins : "") })() : ""
-                        font.family: "Consolas"; font.pixelSize: Math.round(12 * theme.text); color: theme.c.tx2
+                        font.family: theme.mono; font.pixelSize: Math.round(12 * theme.text); color: theme.c.tx2
                         wrapMode: Text.WrapAnywhere; textFormat: Text.PlainText
                     }
                 }

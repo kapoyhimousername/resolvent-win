@@ -64,7 +64,7 @@ Item {
     // Import sits with the list of tests (it adds tests to it), not in the toolbar, so a short window
     // keeps its height for the results.
     component ImportBtn: Btn {
-        text: "Import 1.2.0 results"; glyph: "\uE8B5"
+        text: "Import 1.2.0 results"; glyph: "load"
         tip: "Copies tests from Resolvent 1.2.0 for Linux and analyzes them with the current rules. The original files stay as they are. Imported tests do not count toward a recommendation."
         onClicked: importDialog.open()
     }
@@ -166,7 +166,7 @@ Item {
             Layout.fillHeight: true
             Heading { eyebrow: "Results"; title: "Tests (" + pg.runs.length + ")"
                       helpTitle: "Where are tests saved?"
-                      helpBody: "Each test has its own folder in Documents\\Resolvent\\runs. Tests imported from Resolvent 1.2.0 are marked. They do not count toward a recommendation." }
+                      helpBody: "Each test has its own folder in " + backend.shortPaths.reports + ". Tests imported from Resolvent 1.2.0 are marked. They do not count toward a recommendation." }
             ListView {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -193,9 +193,9 @@ Item {
                     Layout.fillWidth: true
                     Heading { eyebrow: "Results"; title: "Tests (" + pg.runs.length + ")"
                               helpTitle: "Where are tests saved?"
-                      helpBody: "Each test has its own folder in Documents\\Resolvent\\runs. Tests imported from Resolvent 1.2.0 are marked. They do not count toward a recommendation." }
+                      helpBody: "Each test has its own folder in " + backend.shortPaths.reports + ". Tests imported from Resolvent 1.2.0 are marked. They do not count toward a recommendation." }
                     Para { visible: !!pg.current; text: pg.current ? pg.runName(pg.current) + ", " + pg.runWhen(pg.current) : "" }
-                    BtnRow { Btn { text: "Choose another test"; glyph: "\uEA37"; onClicked: picker.open() }
+                    BtnRow { Btn { text: "Choose another test"; glyph: "list"; onClicked: picker.open() }
                              ImportBtn {} }
                 }
                 Card {
@@ -205,7 +205,7 @@ Item { visible: pg.runs.length === 0 && pg.error === ""; Layout.fillWidth: true;
                    DecoField { anchors.fill: parent; fade: Math.max(width * 0.35, 80); clipRadius: 8 } }
                     Para { text: pg.error !== "" ? pg.error : pg.runs.length ? "Loading results…" : "No tests yet. Results appear here when a test finishes." }
                     BtnRow { visible: pg.runs.length === 0 && pg.error === ""
-                             Btn { text: "Go to Test page"; accent: true; glyph: "\uEC4A"; onClicked: pg.app.page = "test" }
+                             Btn { text: "Go to Test page"; accent: true; glyph: "speed"; onClicked: pg.app.page = "test" }
                              ImportBtn { visible: pg.narrow } }
                 }
                 HeroCard {

@@ -19,22 +19,22 @@ Item {
     anchors.fill: parent
 
     readonly property var steps: [
-        {cat: "antivirus", red: true, glyph: "\uEA18", title: "Turn off antivirus web protection",
+        {cat: "antivirus", red: true, glyph: "shield", title: "Turn off antivirus web protection",
          body: "Web protection in antivirus apps can open encrypted connections to inspect them. This delays encrypted DNS and can change which servers look fastest. Turn it off during the test. Turn it back on afterward.",
-         confirm: "Web protection is off or not present", button: "Open Windows Security", page: "security",
+         confirm: "Web protection is off or not present", button: backend.windows ? "Open Windows Security" : "", page: "security",
          buttonTip: "Opens Windows Security to show which antivirus is active. Turn off web protection in that antivirus app."},
-        {cat: "vpn", red: false, glyph: "\uE705", title: "Disconnect from any VPN",
+        {cat: "vpn", red: false, glyph: "vpn", title: "Disconnect from any VPN",
          body: "A VPN sends DNS and all other traffic through another network. The results would then measure the VPN's network instead of this one.",
          confirm: "No VPN is connected", button: "Open VPN settings", page: "vpn",
-         buttonTip: "Opens Settings > Network & internet > VPN. VPN apps can also have their own switch."},
-        {cat: "adblock", red: false, glyph: "\uECE4", title: "Pause ad blockers and network filters",
+         buttonTip: (backend.windows ? "Opens Settings > Network & internet > VPN." : "Opens the network settings.") + " VPN apps can also have their own switch."},
+        {cat: "adblock", red: false, glyph: "block", title: "Pause ad blockers and network filters",
          body: "Ad blockers and filters that work on the whole PC can answer or block DNS lookups before they reach a server. Browser extensions do not affect the test.",
-         confirm: "No ad blocker or filter is running on this PC", button: "Open Installed apps", page: "apps",
-         buttonTip: "Opens the list of installed apps. Pause a filtering app in the app itself."},
-        {cat: "dnsapp", red: false, glyph: "\uE968", title: "Close DNS apps",
+         confirm: "No ad blocker or filter is running on this PC", button: backend.windows ? "Open Installed apps" : "Open the system monitor", page: backend.windows ? "apps" : "tasks",
+         buttonTip: (backend.windows ? "Opens the list of installed apps." : "Shows what is running.") + " Pause a filtering app in the app itself."},
+        {cat: "dnsapp", red: false, glyph: "network", title: "Close DNS apps",
          body: "A DNS app or a DNS server on this PC can answer lookups in place of the servers being tested.",
-         confirm: "No DNS app is running", button: "Open Installed apps", page: "apps",
-         buttonTip: "Opens the list of installed apps. Close a DNS app or local DNS server during the test."}
+         confirm: "No DNS app is running", button: backend.windows ? "Open Installed apps" : "Open the system monitor", page: backend.windows ? "apps" : "tasks",
+         buttonTip: (backend.windows ? "Opens the list of installed apps." : "Shows what is running.") + " Close a DNS app or local DNS server during the test."}
     ]
     readonly property var cur: steps[step]
     readonly property var found: report && report.by_category ? (report.by_category[cur.cat] || []) : []
@@ -148,8 +148,8 @@ Item {
                 }
             }
             BtnRow {
-                Btn { text: sc.cur.button; glyph: "\uE713"; tip: sc.cur.buttonTip; onClicked: backend.openSettings(sc.cur.page) }
-                Btn { visible: sc.step === 0; text: "Check again"; glyph: "\uE72C"; tip: "Looks again for running security apps and HTTPS decryption"; enabled: !sc.checking; onClicked: sc.recheck() }
+                Btn { visible: sc.cur.button !== ""; text: sc.cur.button; glyph: "settings"; tip: sc.cur.buttonTip; onClicked: backend.openSettings(sc.cur.page) }
+                Btn { visible: sc.step === 0; text: "Check again"; glyph: "refresh"; tip: "Looks again for running security apps and HTTPS decryption"; enabled: !sc.checking; onClicked: sc.recheck() }
             }
             CheckChip {
                 id: confirmBox

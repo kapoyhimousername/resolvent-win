@@ -9,7 +9,7 @@ import time
 
 import pytest
 
-from resolvent import config, decide, plan, session, winnet
+from resolvent import config, decide, netcheck, plan, session, winnet
 from tests.fakenet import MISSING_ZONE, OK_ZONE, Behavior
 from tests.fakenet.servers import HOST
 
@@ -22,14 +22,10 @@ def isolated(tmp_path, monkeypatch, real_certs):
     monkeypatch.setenv("RESOLVENT_HOME", str(tmp_path / "home"))
     monkeypatch.setenv("RESOLVENT_EXTRA_CA", str(real_certs.ca_path))
 
-    async def no_preflight(protocols, family):
-        return {}, {}
+    async def all_fine(protocols, family):
+        return netcheck.Checks()
 
-    async def no_redirect(ip, timeout=1.5):
-        return False, "test"
-
-    monkeypatch.setattr(session, "preflight", no_preflight)
-    monkeypatch.setattr(session, "redirect_probe", no_redirect)
+    monkeypatch.setattr(session, "examine", all_fine)
 
 
 def fake_config(endpoints: dict[str, object], *, zone: str = MISSING_ZONE.rstrip(".")) -> config.Config:
@@ -63,11 +59,15 @@ def fake_snapshot() -> winnet.Snapshot:
     return winnet.Snapshot(True, ad, [ad], True, False, gateway="192.0.2.1", dns=["192.0.2.53"])
 
 
-async def run_once(cfg: config.Config, ping=None, protocols=PROTOS):
+async def always_online() -> bool:
+    return True
+
+
+async def run_once(cfg: config.Config, ping=None, protocols=PROTOS, online=always_online):
     choices = plan.Choices([r.id for r in cfg.resolvers], list(protocols), "ipv4", "household")
     prepared = await session.prepare(cfg, "tiny", choices, None, fake_snapshot(), seed=7, network_dns=[])
     events: list[dict] = []
-    s = session.Session(cfg, prepared, emit=events.append, ping=ping or (lambda ip: 1.0))
+    s = session.Session(cfg, prepared, emit=events.append, ping=ping or (lambda ip: 1.0), online=online)
     summary = await s.run()
     return s, summary, events
 

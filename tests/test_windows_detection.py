@@ -125,22 +125,6 @@ async def test_interception_check_detects_a_substituted_certificate(fake_resolve
         safety._handshake = original  # type: ignore[assignment]
 
 
-def test_lock_needs_the_flint2_mac_or_converge_itself():
-    from resolvent import networks
-
-    def snap(gw, mac):
-        ad = winnet.Adapter(1, "{x}", "Wi-Fi", "w", 71, "wifi", True, "")
-        return winnet.Snapshot(True, ad, [ad], True, False, gateway=gw, gateway_mac=mac)
-
-    flint = "94:83:c4:d1:46:0f"
-    deco = "5c:e9:31:90:27:f9"     # the PLDT Deco network also uses gateway 192.168.254.1
-    assert networks.lock_state(snap("192.168.254.1", flint), "")[0]           # provider lookup failed: still locked
-    assert networks.lock_state(snap("192.168.254.1", deco), "17639")[0]       # Converge provider with that gateway
-    assert not networks.lock_state(snap("192.168.254.1", deco), "")[0]        # Deco, provider unknown: not locked
-    assert not networks.lock_state(snap("192.168.254.1", deco), "10139")[0]   # Deco on PLDT/Smart
-    assert not networks.lock_state(snap("192.168.68.1", deco), "17639")[0]    # Converge elsewhere
-
-
 def test_windows11_profile_subkey_names_decode():
     # A real subkey name from a Windows 11 PC (published in a blog about stale profile DNS servers)
     assert winnet.decode_profile_key("052756D69657D6027596D2649602358656271647F6E6027457563747") == \
@@ -280,9 +264,8 @@ def test_a_named_network_is_found_when_the_router_mac_is_missing_from_one_scan()
     assert networks._same_router(both, snap("", adguard), "9299")[0] == ""               # two candidates: none
 
 
-
 def test_networks_on_the_same_subnet_are_told_apart():
-    """The PLDT Deco and the Converge Flint 2 both use 192.168.254.x by the user's choice. Ids and the lock
+    """The PLDT Deco and the Converge Flint 2 both use 192.168.254.x by the user's choice. Ids
     must come from the router itself (its MAC) and the provider, never from the shared address."""
     from resolvent import networks
 
@@ -300,13 +283,6 @@ def test_networks_on_the_same_subnet_are_told_apart():
     assert networks.network_id(snap(deco, adguard), "9299") == networks.network_id(snap(deco, router), "9299")
     # MAC unknown: the handed-out DNS servers still tell the two apart
     assert networks.network_id(snap("", adguard), "") != networks.network_id(snap("", router), "")
-    # the lock: Flint 2 by MAC; Deco never by address; unknown MAC and provider at that address: stay locked
-    assert networks.lock_state(snap(flint, router), "")[0]
-    assert not networks.lock_state(snap(deco, adguard), "")[0]
-    locked, why = networks.lock_state(snap("", adguard), "")
-    assert locked and "could not be read" in why
-    assert not networks.lock_state(snap("", adguard), "9299")[0]          # provider known: PLDT, not Converge
-    assert networks.lock_state(snap("", router), "17639")[0]              # provider known: Converge
 
 
 def test_the_provider_is_the_same_whatever_order_the_records_come_in():
@@ -349,15 +325,6 @@ def test_without_a_router_mac_the_id_follows_the_provider_family_not_the_network
     assert networks.network_id(snap, "9299") == networks.network_id(snap, "10139")      # PLDT both days
     assert networks.network_id(snap, "4775") == networks.network_id(snap, "132199")     # Globe both days
     assert networks.network_id(snap, "9299") != networks.network_id(snap, "4775")       # PLDT is not Globe
-
-
-def test_the_flint2_network_locks_on_any_of_converges_networks():
-    from resolvent import networks
-
-    ad = winnet.Adapter(1, "{x}", "Wi-Fi", "w", 71, "wifi", True, "")
-    snap = winnet.Snapshot(True, ad, [ad], True, False, gateway="192.168.254.1", gateway_mac="")
-    assert networks.lock_state(snap, "17639")[0] and networks.lock_state(snap, "56207")[0]
-    assert not networks.lock_state(snap, "10139")[0]          # the PLDT Deco, through Smart Broadband
 
 
 def test_the_wifi_name_finds_a_router_whose_mac_changed_but_never_a_neighbours_network():

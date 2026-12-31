@@ -11,8 +11,7 @@ ping(ip)          one ICMP echo to an IPv4 address, in milliseconds (IcmpSendEch
 network_names()   the names Windows gave networks it has seen, keyed by gateway MAC (no location
                   permission needed, unlike the Wi-Fi API)
 
-On Linux (tests and development) the same functions read /etc/resolv.conf and /proc/net/route, and
-ping() returns None.
+On Linux the same functions come from linnet.py.
 """
 
 from __future__ import annotations
@@ -22,9 +21,11 @@ import ipaddress
 import socket
 import struct
 import sys
+import threading
 from dataclasses import asdict, dataclass, field
-from pathlib import Path
 from typing import Any
+
+from . import linnet
 
 IS_WINDOWS = sys.platform == "win32"
 
@@ -521,62 +522,21 @@ def _network_names_windows() -> dict[str, str]:
     return out
 
 
-# ======================================================================== Linux (tests, development)
-
-def _snapshot_linux() -> Snapshot:
-    dns: list[str] = []
-    try:
-        for line in Path("/etc/resolv.conf").read_text().splitlines():
-            parts = line.split()
-            if len(parts) >= 2 and parts[0] == "nameserver":
-                dns.append(parts[1])
-    except OSError:
-        pass
-    gw, dev = "", ""
-    try:
-        for line in Path("/proc/net/route").read_text().splitlines()[1:]:
-            f = line.split()
-            if len(f) > 2 and f[1] == "00000000":
-                gw = socket.inet_ntoa(struct.pack("<I", int(f[2], 16)))
-                dev = f[0]
-                break
-    except OSError:
-        pass
-    ipv4 = False
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.connect((PROBE_V4, 53))
-            ipv4 = True
-    except OSError:
-        pass
-    ipv6 = False
-    try:
-        with socket.socket(socket.AF_INET6, socket.SOCK_DGRAM) as s:
-            s.connect((PROBE_V6, 53))
-            ipv6 = _is_global_v6(s.getsockname()[0])
-    except OSError:
-        pass
-    ad = Adapter(0, dev, dev or "network", dev, IF_TYPE_ETHERNET, "ethernet", True, "", dns=dns,
-                 gateways=[gw] if gw else [])
-    return Snapshot(bool(dns) or ipv4, ad, [ad], ipv4, ipv6, gateway=gw, dns=dns, network_dns=list(dns),
-                    hotspot=HOTSPOT_GATEWAYS.get(gw, ""))
-
-
 # ======================================================================== public
 
 def snapshot() -> Snapshot:
     try:
-        return _snapshot_windows() if IS_WINDOWS else _snapshot_linux()
+        return _snapshot_windows() if IS_WINDOWS else linnet.snapshot()
     except OSError as e:
         return Snapshot(False, None, [], False, False, note=f"Could not read the network settings: {e}")
 
 
 def ping(ip: str, timeout_ms: int = 1000) -> float | None:
-    return _ping_windows(ip, timeout_ms) if IS_WINDOWS else None
+    return _ping_windows(ip, timeout_ms) if IS_WINDOWS else linnet.ping(ip, timeout_ms)
 
 
 def network_names() -> dict[str, str]:
-    return _network_names_windows() if IS_WINDOWS else {}
+    return _network_names_windows() if IS_WINDOWS else linnet.network_names()
 
 
 def if_octets(index: int) -> tuple[int, int] | None:
@@ -587,16 +547,7 @@ def if_octets(index: int) -> tuple[int, int] | None:
         if _GetIfEntry(ctypes.byref(row)) != 0:
             return None
         return int(row.dwInOctets), int(row.dwOutOctets)
-    try:
-        for line in Path("/proc/net/dev").read_text().splitlines()[2:]:
-            name, _, rest = line.partition(":")
-            f = rest.split()
-            if name.strip() and len(f) >= 9 and name.strip() != "lo":
-                return int(f[0]) % 2**32, int(f[8]) % 2**32
-    except OSError:
-        pass
-    return None
-
+    return linnet.if_octets(index)
 
 
 # ======================================================================== change notices
@@ -606,7 +557,7 @@ class ChangeWatcher:
 
     Windows sends interface and route changes through NotifyIpInterfaceChange and NotifyRouteChange2.
     DNS servers typed into Windows settings live in the registry, so a third thread waits on
-    RegNotifyChangeKeyValue for the TCP/IP interface keys. On Linux it does nothing (tests)."""
+    RegNotifyChangeKeyValue for the TCP/IP interface keys. On Linux, linnet.watch() does this work."""
 
     def __init__(self, on_change: Any) -> None:
         self.on_change = on_change
@@ -614,6 +565,7 @@ class ChangeWatcher:
         self._callbacks: list[Any] = []     # kept alive while Windows may call them
         self._stop_event: Any = None
         self._threads: list[Any] = []
+        self._linux_stop = threading.Event()
 
     def _fire(self, *_args: Any) -> None:
         try:
@@ -623,7 +575,7 @@ class ChangeWatcher:
 
     def start(self) -> bool:
         if not IS_WINDOWS:
-            return False
+            return linnet.watch(self._fire, self._linux_stop)
         from ctypes import wintypes
 
         cb_type = ctypes.WINFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int)
@@ -636,8 +588,6 @@ class ChangeWatcher:
             if fn(0, cb, None, False, ctypes.byref(h)) == 0:   # AF_UNSPEC, no initial notification
                 self._callbacks.append(cb)
                 self._handles.append(h)
-        import threading
-
         k32 = ctypes.WinDLL("kernel32")
         k32.CreateEventW.restype = wintypes.HANDLE
         self._stop_event = k32.CreateEventW(None, True, False, None)
@@ -678,6 +628,7 @@ class ChangeWatcher:
 
     def stop(self) -> None:
         if not IS_WINDOWS:
+            self._linux_stop.set()
             return
         cancel = _iphlp.CancelMibChangeNotify2
         for h in self._handles:

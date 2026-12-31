@@ -55,14 +55,14 @@ Item {
             Text { visible: !side.compact; text: "RESOLVENT"; color: theme.c.tx; font.pixelSize: 13
                    font.weight: Font.Bold; font.letterSpacing: 2.8; Accessible.ignored: true }
         }
-        NavItem { id: navTest; text: "Test"; glyph: "\uEC4A"; compact: side.compact; Layout.fillWidth: true
+        NavItem { id: navTest; text: "Test"; glyph: "speed"; compact: side.compact; Layout.fillWidth: true
                   current: side.page === "test" || side.page === "running"
                   onClicked: side.navigate(side.app && side.app.running ? "running" : "test") }
-        NavItem { id: navResults; text: "Results"; glyph: "\uE9F9"; compact: side.compact; Layout.fillWidth: true
+        NavItem { id: navResults; text: "Results"; glyph: "results"; compact: side.compact; Layout.fillWidth: true
                   current: side.page === "results"; onClicked: side.navigate("results") }
-        NavItem { id: navSettings; text: "Settings"; glyph: "\uE713"; compact: side.compact; Layout.fillWidth: true
+        NavItem { id: navSettings; text: "Settings"; glyph: "settings"; compact: side.compact; Layout.fillWidth: true
                   current: side.page === "settings"; onClicked: side.navigate("settings") }
-        NavItem { id: navAbout; text: "About"; glyph: "\uE946"; compact: side.compact; Layout.fillWidth: true
+        NavItem { id: navAbout; text: "About"; glyph: "info"; compact: side.compact; Layout.fillWidth: true
                   current: side.page === "about"; onClicked: side.navigate("about") }
         // The free space above the version, with a faint scope at its bottom that sweeps while a test runs,
         // like the running gauge. The scope uses only spare room: it hides when the space is too short.

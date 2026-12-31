@@ -48,7 +48,7 @@ AbstractButton {
             color: c.on ? theme.c.acc : "transparent"
             border.color: c.on ? theme.c.acc : theme.c.stroke2
             Behavior on color { enabled: motion.on; ColorAnimation { duration: motion.fast } }
-            Glyph { id: mark; anchors.centerIn: parent; visible: c.on; code: "\uE73E"; size: 11; color: theme.c.accTx }
+            Glyph { id: mark; anchors.centerIn: parent; visible: c.on; code: "check"; size: 11; color: theme.c.accTx }
             SequentialAnimation {
                 id: tick
                 NumberAnimation { target: mark; property: "scale"; from: 0.2; to: 1.35; duration: motion.fast; easing.type: Easing.OutCubic }

@@ -20,6 +20,8 @@ from typing import Any
 from PySide6.QtCore import Property, QObject, QPoint, QRect, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter
 
+from resolvent import winshell
+
 SHRINK = 24        # the wallpaper is placed at 1/24 of its size on screen (enough to place it precisely)
 BLUR = 4           # then shrunk 4 times more (1/96), which blurs it as heavily as Mica
 STEPS = 5          # then enlarged twice per step, five times (32x, to 1/3 of the screen), for smooth gradients
@@ -127,6 +129,10 @@ class Backdrop(QObject):
     def refresh(self) -> None:
         from resolvent.gui import winfx
 
+        # Wayland tells no app where its window lies on the desktop, so on Linux there is no wallpaper under
+        # the window. The glass then shows the window's own light (parts/LightField.qml).
+        if not winshell.IS_WINDOWS:
+            return
         wp = winfx.wallpaper()
         screens = [(sc.geometry(), sc.devicePixelRatio()) for sc in QGuiApplication.screens()]
         if not screens:

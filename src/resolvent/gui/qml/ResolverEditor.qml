@@ -155,7 +155,7 @@ Popup {
                 RowLayout {
                     Layout.fillWidth: true
                     Label { text: "Servers (one per line)" }
-                    Btn { text: ed.showExamples ? "Hide examples" : "Show examples"; glyph: "\uE946"
+                    Btn { text: ed.showExamples ? "Hide examples" : "Show examples"; glyph: "info"
                           tip: ed.showExamples ? "" : "Lists every accepted format and what it tests"; onClicked: ed.showExamples = !ed.showExamples }
                 }
                 Rectangle {
@@ -188,7 +188,7 @@ Popup {
                                     wrapMode: Text.Wrap
                                     color: theme.c.tx2
                                     font.pixelSize: Math.round(12 * theme.text)
-                                    text: "<font face='Consolas' color='" + theme.c.acc + "'>" + ex.modelData.line.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+                                    text: "<font face='" + theme.mono + "' color='" + theme.c.acc + "'>" + ex.modelData.line.replace(/&/g, "&amp;").replace(/</g, "&lt;")
                                           + "</font>&nbsp;&nbsp;" + ex.modelData.words.replace(/&/g, "&amp;").replace(/</g, "&lt;")
                                 }
                             }
@@ -219,12 +219,12 @@ Popup {
                                font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
                         Para { small: true; text: "Add the protocols the server supports. The DNS provider's website usually lists its DoT, DoH and DoQ addresses. If it does not, write the address or hostname here and select Check supported protocols." }
                         BtnRow {
-                            Btn { text: ed.probing ? "Checking 6 protocols…" : "Check supported protocols"; glyph: "\uE721"
+                            Btn { text: ed.probing ? "Checking 6 protocols…" : "Check supported protocols"; glyph: "find"
                                   enabled: !ed.probing && ed.checked.servers > 0 && ed.checked.errors === 0
                                   tip: "Sends 1 lookup over each of the 6 protocols to the first server in the list. This takes up to 10 seconds."
                                   onClicked: ed.check() }
                             Btn { visible: !!ed.probe && ed.probe.results.some(function (r) { return r.ok && ed.checked.protocols.indexOf(r.protocol) < 0 })
-                                  text: "Add protocols that answered"; glyph: "\uE710"; tip: "Adds a line for each protocol that answered and is not in the list yet"
+                                  text: "Add protocols that answered"; glyph: "add"; tip: "Adds a line for each protocol that answered and is not in the list yet"
                                   onClicked: ed.addAnswered() }
                         }
                         BusyIndicator { visible: ed.probing; running: visible; Layout.preferredHeight: 28; Layout.preferredWidth: 28 }
@@ -234,7 +234,7 @@ Popup {
                                 required property var modelData
                                 Layout.fillWidth: true
                                 spacing: 8
-                                Glyph { code: modelData.ok ? "\uE73E" : modelData.skipped ? "\uE946" : "\uE711"; size: 12
+                                Glyph { code: modelData.ok ? "check" : modelData.skipped ? "info" : "close"; size: 12
                                         color: modelData.ok ? theme.c.grn : modelData.skipped ? theme.c.tx3 : theme.c.red
                                         Layout.alignment: Qt.AlignTop; Layout.topMargin: 3 }
                                 Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.c.tx2; font.pixelSize: Math.round(12 * theme.text)

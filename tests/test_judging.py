@@ -62,6 +62,9 @@ async def test_a_dropped_connection_is_retried_once_and_marked_as_a_reconnect():
         counts = {"queries": 0, "errors": 0}
         repeat_names: set = set()
         disturbed: list = []
+        offline_since = None
+        lost: list = []
+        answered_by_hour: dict = {}
         name_fail: dict = {}
         name_ok: set = set()
         recs: list = []

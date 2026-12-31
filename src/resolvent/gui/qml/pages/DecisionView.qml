@@ -44,7 +44,7 @@ Item { visible: dv.networks !== null && dv.networks.length === 0; Layout.fillWid
             Para { visible: dv.networks !== null && dv.networks.length === 0
                    text: "A recommendation needs 4 Standard or Thorough tests on a network: 2 at peak hours and 2 off-peak, on at least 2 different days. Quick tests are not counted. Tests from before version 2.1.0 are not counted, because they were measured differently." }
             BtnRow { visible: dv.networks !== null && dv.networks.length === 0 && !!dv.app
-                     Btn { text: "Go to Test page"; accent: true; glyph: "\uEC4A"; onClicked: dv.app.page = "test" } }
+                     Btn { text: "Go to Test page"; accent: true; glyph: "speed"; onClicked: dv.app.page = "test" } }
         }
         Repeater {
             model: dv.networks || []
@@ -104,7 +104,7 @@ Item { visible: dv.networks !== null && dv.networks.length === 0; Layout.fillWid
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 8
-                    Glyph { code: nc.modelData.ready ? "\uE73E" : "\uE916"; size: 14; color: nc.modelData.ready ? theme.c.grn : theme.c.acc; Layout.alignment: Qt.AlignTop; Layout.topMargin: 2 }
+                    Glyph { code: nc.modelData.ready ? "check" : "clock"; size: 14; color: nc.modelData.ready ? theme.c.grn : theme.c.acc; Layout.alignment: Qt.AlignTop; Layout.topMargin: 2 }
                     Para { text: nc.modelData.next; small: true }
                 }
                 Repeater {

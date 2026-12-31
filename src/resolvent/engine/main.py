@@ -473,8 +473,7 @@ class Engine:
         return {"snapshot": self.snapshot.to_dict(), "network": net.to_dict(), "wifi": w.to_dict()}
 
     async def cmd_network_update(self, msg: dict[str, Any]) -> Any:
-        """Rename the current network, set its type (home or mobile data), or its peak hours, and save it.
-        The locked Converge and Flint 2 network keeps its lock whatever its name."""
+        """Rename the current network, set its type (home or mobile data), or its peak hours, and save it."""
         net = self.network
         if net is None:
             raise RuntimeError("the network has not been read yet")
@@ -516,8 +515,6 @@ class Engine:
         if self.network is None:
             await self.cmd_detect({})
         assert self.network is not None
-        if self.network.locked:
-            raise PermissionError(self.network.lock_reason)
         choices = plan.Choices(**msg["choices"])
         profile = msg.get("profile") or cfg.settings["default_profile"]
         prepared = await session.prepare(cfg, profile, choices, self.network, self.snapshot,
@@ -595,7 +592,7 @@ class Engine:
         return {"watching": self.watching}
 
     async def _watch(self, started: asyncio.Event) -> None:
-        """Waits for Windows change notices, then reads the network again after a short settling time
+        """Waits for change notices of the system, then reads the network again after a short settling time
         (DHCP and DNS settle a moment after the link changes). Nothing is polled."""
         changed = asyncio.Event()
         watcher = winnet.ChangeWatcher(lambda: self.loop.call_soon_threadsafe(changed.set))
@@ -610,13 +607,23 @@ class Engine:
                 snap = await self.blocking(winnet.snapshot)
                 if snap.key() == last:
                     continue
+                running = bool(self.run_task and not self.run_task.done())
+                stopped = False
+                if running and self.session:
+                    state = self.session.link_changed(snap)
+                    if state == "other":
+                        # Settings can arrive one after the other when a connection returns: look once more.
+                        await asyncio.sleep(SETTLE_S * 3)
+                        snap = await self.blocking(winnet.snapshot)
+                        state = self.session.link_changed(snap)
+                    if state == "other":
+                        self.session.stop("the network changed during the test")
+                        stopped = True
                 last = snap.key()
                 self.snapshot = snap
                 self.network = None       # identify again before the next test
-                running = bool(self.run_task and not self.run_task.done())
-                if running and self.session:
-                    self.session.stop("the network changed during the test")
-                self.send({"event": "network", "data": {"snapshot": snap.to_dict(), "test_stopped": running}})
+                self.send({"event": "network", "data": {"snapshot": snap.to_dict(), "test_stopped": stopped,
+                                                        "test_running": running and not stopped}})
         finally:
             await self.blocking(watcher.stop)
 

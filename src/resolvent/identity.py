@@ -7,6 +7,10 @@ The taskbar ID and the installer AppId must never change between versions.
 
 from __future__ import annotations
 
+import sys
+
+SYSTEM = "Windows" if sys.platform == "win32" else "Linux" if sys.platform.startswith("linux") else "This PC"
+
 APP_NAME = "Resolvent"
 VERSION = "2.1.0"
 VERSION_TUPLE = (2, 1, 0, 0)

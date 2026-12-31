@@ -85,7 +85,7 @@ ColumnLayout {
             }
         }
         BtnRow {
-            Btn { text: "Save limits"; accent: true; glyph: "\uE74E"; enabled: lc.s.dirty[lc.budget] && lc.probs.length === 0
+            Btn { text: "Save limits"; accent: true; glyph: "save"; enabled: lc.s.dirty[lc.budget] && lc.probs.length === 0
                   tip: "Tests from now on keep to these limits"
                   onClicked: lc.s.page.apply("limits_save", {budget: lc.budget, values: lc.s.lim[lc.budget]}, function (ok) { if (ok) lc.s.load(lc.budget) }) }
             Btn { text: "Discard changes"; enabled: lc.s.dirty[lc.budget]; tip: "Returns to the saved limits"; onClicked: lc.s.load(lc.budget) }
@@ -157,7 +157,7 @@ ColumnLayout {
             delegate: Para { required property var modelData; small: true; color: theme.c.red; text: modelData.error }
         }
         BtnRow {
-            Btn { text: sec.st && sec.st.custom_saved ? "Save Custom" : "Show Custom on Test page"; accent: true; glyph: "\uE74E"
+            Btn { text: sec.st && sec.st.custom_saved ? "Save Custom" : "Show Custom on Test page"; accent: true; glyph: "save"
                   enabled: (sec.dirty.custom || (!!sec.st && !sec.st.custom_saved)) && sec.customProblems.length === 0
                   tip: sec.st && sec.st.custom_saved ? "" : "Saves these values and adds Custom to the Test page"
                   onClicked: sec.page.apply("custom_save", {profile: sec.custom}, function (ok) { if (ok) sec.load("custom") }) }
@@ -196,7 +196,7 @@ ColumnLayout {
             }
         }
         BtnRow {
-            Btn { text: "Save scoring"; accent: true; glyph: "\uE74E"; enabled: sec.dirty.scoring && sec.scoringProblems.length === 0
+            Btn { text: "Save scoring"; accent: true; glyph: "save"; enabled: sec.dirty.scoring && sec.scoringProblems.length === 0
                   tip: "Each test is scored again with these values the next time it is opened"
                   onClicked: sec.page.apply("analysis_save", {analysis: sec.scoring}, function (ok) { if (ok) sec.load("scoring") }) }
             Btn { text: "Discard changes"; enabled: sec.dirty.scoring; tip: "Returns to the saved scoring values"; onClicked: sec.load("scoring") }

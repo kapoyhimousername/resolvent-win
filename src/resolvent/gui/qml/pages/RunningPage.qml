@@ -178,11 +178,11 @@ ScrollView {
             Connections { target: pg; function onStateChanged() { if (pg.state === "finished") doneEcho.play() } }
             Para { visible: pg.detail !== ""; text: pg.state === "failed" ? pg.detail : "The test ended early because " + (pg.detail === "stopped by you" ? "you stopped it" : pg.detail) + ". The results cover what was measured until then." }
             BtnRow {
-                Btn { visible: pg.state === "running"; text: "Stop test"; glyph: "\uE711"; tip: "Ends the test now. The results cover what was measured until then. A stopped test does not count toward a recommendation."
+                Btn { visible: pg.state === "running"; text: "Stop test"; glyph: "stop"; tip: "Ends the test now. The results cover what was measured until then. A stopped test does not count toward a recommendation."
                       onClicked: { pg.state = "stopping"; pg.app.call("stop", {}) } }
-                Btn { visible: pg.state === "finished"; text: "View results"; glyph: "\uE9D9"; accent: true
+                Btn { visible: pg.state === "finished"; text: "View results"; glyph: "pulse"; accent: true
                       onClicked: pg.app.page = "results" }
-                Btn { visible: pg.state === "finished" || pg.state === "failed"; text: "New test"; glyph: "\uE768"; tip: "Returns to the Test page"
+                Btn { visible: pg.state === "finished" || pg.state === "failed"; text: "New test"; glyph: "play"; tip: "Returns to the Test page"
                       onClicked: { pg.state = "idle"; pg.app.page = "test" } }
             }
             Para { visible: pg.state === "finished"; small: true

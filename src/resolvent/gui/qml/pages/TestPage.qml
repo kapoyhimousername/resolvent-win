@@ -68,7 +68,7 @@ ScrollView {
         return h + (h === 1 ? " hour" : " hours")
     }
     readonly property var est: estimates[profile] || null
-    readonly property bool canStart: net && !net.locked && picked.length > 0 && protocols.length > 0
+    readonly property bool canStart: net && picked.length > 0 && protocols.length > 0
                                      && est && est.units > 0 && !(app && app.running)
 
     ColumnLayout {
@@ -95,70 +95,59 @@ ScrollView {
                       text: pg.net ? "Nearest Cloudflare data center: " + pg.net.cloudflare_site : ""
                       tip: "The Cloudflare data center that answers from this network. It shows roughly where your internet traffic leaves the country." }
             }
-            Rectangle {
-                visible: !!pg.net && pg.net.locked
-                Layout.fillWidth: true
-                implicitHeight: lockText.implicitHeight + 24
-                radius: 6; color: theme.c.track; border.color: theme.c.stroke2
-                RowLayout {
-                    anchors.fill: parent; anchors.margins: 12; spacing: 10
-                    Glyph { code: "\uE946"; size: 18; color: theme.c.tx2; Layout.alignment: Qt.AlignTop }
-                    Para { id: lockText; text: pg.net ? pg.net.lock_reason : "" }
-                }
-            }
             PathDiagram {
                 visible: !!pg.snap && !!pg.net
                 revealKey: pg.net && pg.snap ? pg.net.id + ":" + pg.snap.gateway : undefined
                 nodes: !pg.snap || !pg.net ? [] : [
-                    {glyph: ({wifi: "\uE701", ethernet: "\uE839", mobile: "\uE8EA"})[pg.snap.adapter ? pg.snap.adapter.kind : ""] || "\uE968",
+                    {glyph: ({wifi: "wifi", ethernet: "ethernet", mobile: "phone"})[pg.snap.adapter ? pg.snap.adapter.kind : ""] || "network",
                      title: "This PC", sub: !pg.snap.adapter ? "" : (function (a) {
                          var kind = ({wifi: "Wi-Fi", ethernet: "Cable", mobile: "Mobile data"})[a.kind] || ""
                          return kind && kind !== a.name ? kind + " (" + a.name + ")" : a.name })(pg.snap.adapter),
-                     tip: "The network connection Windows uses for internet access"},
-                    {glyph: "\uE968", title: pg.snap.hotspot || "Router", sub: pg.snap.gateway + (pg.snap.gateway_mac ? "\n" + pg.snap.gateway_mac.toUpperCase() : ""),
+                     tip: "The network connection this PC uses for internet access"},
+                    {glyph: "network", title: pg.snap.hotspot || "Router", sub: pg.snap.gateway + (pg.snap.gateway_mac ? "\n" + pg.snap.gateway_mac.toUpperCase() : ""),
                      tip: "The router's IP address and hardware (MAC) address. The MAC address identifies this network."},
-                    {glyph: "\uE774", title: "Internet provider", sub: pg.net.provider && pg.net.provider.shown ? pg.net.provider.shown : "Not known",
+                    {glyph: "globe", title: "Internet provider", sub: pg.net.provider && pg.net.provider.shown ? pg.net.provider.shown : "Not known",
                      tip: "Identified from your public IP address and its network number (ASN). A provider can have several network numbers. Resolvent treats them as one provider."},
-                    {glyph: "\uE8F1", title: "Automatic DNS", sub: (pg.snap.network_dns || []).join(", ") || "None given",
+                    {glyph: "server", title: "Automatic DNS", sub: (pg.snap.network_dns || []).join(", ") || "None given",
                      tip: "The DNS servers your router gives devices when they connect. Resolvent tests them as Automatic DNS. Every other server is compared with them."}]
             }
             Rectangle {   // mobile data is metered: say how much the chosen test uses
-                visible: !!pg.net && pg.net.kind === "mobile" && !pg.net.locked
+                visible: !!pg.net && pg.net.kind === "mobile"
                 Layout.fillWidth: true
                 implicitHeight: meteredText.implicitHeight + 24
                 radius: 6; color: theme.c.ambBg; border.color: theme.c.amb
                 RowLayout {
                     anchors.fill: parent; anchors.margins: 12; spacing: 10
-                    Glyph { code: "\uE7BA"; size: 18; color: theme.c.amb; Layout.alignment: Qt.AlignTop }
+                    Glyph { code: "warn"; size: 18; color: theme.c.amb; Layout.alignment: Qt.AlignTop }
                     Para { id: meteredText
                            text: "Mobile data connection. " + (pg.est ? "The selected test uses about " + pg.est.data_mb + " MB of data. " : "")
                                  + "Tests on mobile data send fewer lookups per second to leave room for other traffic." }
                 }
             }
             BtnRow {
-                Btn { text: "Detect again"; glyph: "\uE72C"; tip: "Reads the connection again after you switch networks"
+                Btn { text: "Detect again"; glyph: "refresh"; tip: "Reads the connection again after you switch networks"
                       onClicked: { pg.app.detected = null; pg.app.detect() } }
-                Btn { visible: !!pg.net; text: "Edit network"; glyph: "\uE70F"
+                Btn { visible: !!pg.net; text: "Edit network"; glyph: "edit"
                       tip: "Name, connection type and peak hours"
                       onClicked: pg.app.editNetwork(pg.net) }
             }
         }
 
-        // ---------------------------------------------------------------- DNS typed into Windows
+        // ---------------------------------------------------------------- DNS typed in on this PC
         Card {
             visible: !!pg.snap && !!pg.snap.adapter && pg.snap.adapter.dns_manual
             Layout.fillWidth: true
             border.color: theme.c.ambBg
             Heading {
                 eyebrow: "DNS settings"
-                title: "Manual DNS servers set in Windows"
+                title: "Manual DNS servers set on this PC"
                 helpTitle: "Do manual DNS servers affect the test?"
                 helpBody: "No. Resolvent sends each lookup directly to the server being tested. Automatic DNS is tested with the servers your router gives devices, because your phones and other devices use those."
             }
             Para { text: pg.snap && pg.snap.adapter ? "This PC uses " + pg.snap.dns.join(", ") + ". "
                        + (pg.snap.adapter.dns_dhcp.length ? "Your router gives devices " + pg.snap.adapter.dns_dhcp.join(", ") + ". These are tested as Automatic DNS."
                                                           : "The servers your router gives devices could not be read. Automatic DNS is tested with the servers this PC uses.") : "" }
-            Btn { text: "Open network settings"; glyph: "\uE701"; tip: "Opens Windows Settings > Network & internet. DNS servers are set in each connection's properties."
+            Btn { text: "Open network settings"; glyph: "wifi"; tip: (backend.windows ? "Opens Windows Settings > Network & internet." : "Opens the network settings.") + " DNS servers are set in each connection's properties."
                   onClicked: backend.openSettings(pg.snap && pg.snap.adapter && pg.snap.adapter.kind === "ethernet" ? "ethernet" : "wifi") }
         }
 
@@ -170,13 +159,13 @@ ScrollView {
                 eyebrow: "Wi-Fi"
                 title: pg.wifi && pg.wifi.access === "denied" ? "Wi-Fi details unavailable" : "Wi-Fi connection"
                 helpTitle: "Why are Wi-Fi details shown?"
-                helpBody: "A weak signal or a crowded channel slows every server at random moments. These details help explain unusual results. They are saved with each test and change no score. Windows shows them only to apps with location access."
+                helpBody: "A weak signal or a crowded channel slows every server at random moments. These details help explain unusual results. They are saved with each test and change no score." + (backend.windows ? " Windows shows them only to apps with location access." : "")
             }
             Para {
                 visible: !!pg.wifi && pg.wifi.access === "denied"
                 text: "To show signal strength, band and channel, turn on Let desktop apps access your location in Windows Settings. Tests run without it."
             }
-            Btn { visible: !!pg.wifi && pg.wifi.access === "denied"; text: "Open location settings"; glyph: "\uE81D"; tip: "Opens Windows Settings > Privacy & security > Location"
+            Btn { visible: !!pg.wifi && pg.wifi.access === "denied"; text: "Open location settings"; glyph: "place"; tip: "Opens Windows Settings > Privacy & security > Location"
                   onClicked: backend.openSettings("location") }
             Flow {
                 visible: !!pg.wifi && pg.wifi.access === "ok"
@@ -290,7 +279,7 @@ ScrollView {
                 }
                 Para { visible: !customRow.prof; small: true; Layout.fillWidth: true
                        text: "Settings has a Custom test for a length of your own. Custom tests can be compared with other tests. They do not count toward a recommendation because their length can change." }
-                Btn { id: customBtn; text: customRow.prof ? "Edit Custom test" : "Set up Custom test"; glyph: "\uE713"
+                Btn { id: customBtn; text: customRow.prof ? "Edit Custom test" : "Set up Custom test"; glyph: "settings"
                       tip: "Opens Settings > Limits and scoring"; onClicked: pg.app.openSettings("limits") }
                 Item { visible: !customRow.prof; Layout.fillWidth: true }
             }
@@ -377,29 +366,29 @@ ScrollView {
             Heading {
                 eyebrow: "Preparation"; title: "Before you test"
                 helpTitle: "Why prepare the PC?"
-                helpBody: "Downloads, streaming and updates share the connection with the test and slow every server at random moments. The buttons open the matching Windows settings. They change nothing by themselves."
+                helpBody: "Downloads, streaming and updates share the connection with the test and slow every server at random moments. The buttons open the matching settings of " + backend.system + ". They change nothing by themselves."
             }
-            Para { text: "Keep the PC awake and plugged in. Pause downloads and Windows Update. Close apps that stream or sync files. Resolvent checks for antivirus web protection, VPNs, ad blockers and DNS apps when you start." }
+            Para { text: "Keep the PC awake and plugged in. Pause downloads and updates. Close apps that stream or sync files. Resolvent checks for antivirus web protection, VPNs, ad blockers and DNS apps when you start." }
             BtnRow {
-                Btn { text: "Power and sleep"; glyph: "\uE7E8"
+                Btn { text: "Power and sleep"; glyph: "power"
                       tip: "Opens the sleep settings. The PC stays awake during a test when sleep is set to Never."
                       onClicked: backend.openSettings("power") }
-                Btn { text: "Windows Update"; glyph: "\uE777"
+                Btn { text: backend.windows ? "Windows Update" : "Software updates"; glyph: "update"
                       tip: "Pause updates so that a download does not start during the test"
                       onClicked: backend.openSettings("update") }
                 Btn { text: pg.snap && pg.snap.adapter && pg.snap.adapter.kind === "ethernet" ? "Ethernet settings" : "Wi-Fi settings"
-                      glyph: pg.snap && pg.snap.adapter && pg.snap.adapter.kind === "ethernet" ? "\uE839" : "\uE701"
+                      glyph: pg.snap && pg.snap.adapter && pg.snap.adapter.kind === "ethernet" ? "ethernet" : "wifi"
                       tip: "Opens this connection's properties and DNS servers"
                       onClicked: backend.openSettings(pg.snap && pg.snap.adapter && pg.snap.adapter.kind === "ethernet" ? "ethernet" : "wifi") }
-                Btn { text: "Network adapters"; glyph: "\uE968"
+                Btn { text: "Network adapters"; glyph: "network"
                       tip: "Lists every network adapter on this PC and its DNS settings"
                       onClicked: backend.openSettings("adapters") }
-                Btn { text: "VPN"; glyph: "\uE705"; tip: "Opens the VPN settings. Disconnect any VPN before the test."
+                Btn { text: "VPN"; glyph: "vpn"; tip: "Opens the VPN settings. Disconnect any VPN before the test."
                       onClicked: backend.openSettings("vpn") }
-                Btn { text: "Windows Security"; glyph: "\uEA18"; tip: "Shows which antivirus is active"
+                Btn { visible: backend.windows; text: "Windows Security"; glyph: "shield"; tip: "Shows which antivirus is active"
                       onClicked: backend.openSettings("security") }
-                Btn { text: "Task Manager"; glyph: "\uF120"
-                      tip: "The Network column on the Processes tab shows which apps use the connection"
+                Btn { text: backend.windows ? "Task Manager" : "System monitor"; glyph: "pulse"
+                      tip: backend.windows ? "The Network column on the Processes tab shows which apps use the connection" : "Shows which apps use the connection"
                       onClicked: backend.openTaskManager() }
             }
         }
@@ -425,9 +414,9 @@ ScrollView {
                                  + (pg.skipped.length && !/[.]$/.test(pg.skipped[0].reason) ? "." : "") }
                 }
                 Btn {
-                    text: "Start test"; glyph: "\uE768"; accent: true
+                    text: "Start test"; glyph: "play"; accent: true
                     enabled: pg.canStart
-                    tip: pg.net && pg.net.locked ? "Testing is turned off on this network" : "Resolvent runs 4 safety checks on this PC before the test starts"
+                    tip: "Resolvent runs 4 safety checks on this PC before the test starts"
                     onClicked: pg.app.startChecks(pg.profile, pg.choices())
                 }
             }

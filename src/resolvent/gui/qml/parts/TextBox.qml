@@ -17,7 +17,7 @@ ScrollView {
     clip: true
     TextArea {
         id: area
-        font.family: "Consolas"
+        font.family: theme.mono
         font.pixelSize: Math.round(13 * theme.text)
         color: theme.c.tx
         placeholderTextColor: theme.c.tx3

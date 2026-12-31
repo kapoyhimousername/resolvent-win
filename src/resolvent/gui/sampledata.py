@@ -172,7 +172,7 @@ def _adapter(kind: str, name: str, dns: list[str], dhcp: list[str], manual: bool
 
 
 def _detected(kind: str, name: str, as_name: str, *, dns: list[str], dhcp: list[str], manual: bool = False,
-              locked: bool = False, net_kind: str = "home", wifi_access: str = "ok",
+              net_kind: str = "home", wifi_access: str = "ok",
               gateway: str = "192.168.254.1", hotspot: str = "") -> dict[str, Any]:
     ad = _adapter(kind, "Wi-Fi" if kind == "wifi" else "Ethernet", dns, dhcp, manual, gateway)
     return {
@@ -182,8 +182,7 @@ def _detected(kind: str, name: str, as_name: str, *, dns: list[str], dhcp: list[
         "network": {"id": "sample-" + name.lower().replace(" ", "-"), "name": name, "kind": net_kind,
                     "adapter": kind, "gateway": gateway, "gateway_mac": "", "dns": dns, "ipv4": True,
                     "ipv6": False, "public4": {"ip": "", "asn": "9299", "as_name": as_name, "country": "PH"},
-                    "public6": {"ip": "", "asn": "", "as_name": "", "country": ""}, "locked": locked,
-                    "lock_reason": "This is the Converge and Flint 2 network, where testing is turned off." if locked else "",
+                    "public6": {"ip": "", "asn": "", "as_name": "", "country": ""},
                     "known": True, "peak_hours": [19, 23], "hotspot": hotspot, "windows_name": "",
                     "cloudflare_site": "MNL"},
         "wifi": {"present": kind == "wifi", "access": wifi_access, "interface": "Wi-Fi",
@@ -197,7 +196,7 @@ def _detected(kind: str, name: str, as_name: str, *, dns: list[str], dhcp: list[
 
 def networks() -> list[tuple[str, dict[str, Any]]]:
     """Network details for the Test page, covering every card: typed-in DNS, Wi-Fi details or the location
-    prompt, a long provider name, mobile data, and the locked Converge and Flint 2 network."""
+    prompt, a long provider name, mobile data and a cable connection."""
     pldt = "PLDT-AS-AP Philippine Long Distance Telephone Company, PH"
     return [
         ("wifi-typed-dns", _detected("wifi", "PLDT Deco (sample)", pldt, dns=["8.8.4.4", "1.1.1.1"],
@@ -207,7 +206,7 @@ def networks() -> list[tuple[str, dict[str, Any]]]:
         ("mobile", _detected("wifi", "iPhone hotspot (sample)", "GLOBE-TELECOM-AS Globe Telecoms, PH",
                              dns=["172.20.10.1"], dhcp=["172.20.10.1"], net_kind="mobile",
                              gateway="172.20.10.1", hotspot="iPhone hotspot")),
-        ("locked", _detected("ethernet", "Converge and Flint 2 (sample)",
+        ("cable", _detected("ethernet", "Converge (sample)",
                              "CONVERGE-AS Converge ICT Solutions Inc., PH", dns=["192.168.254.1"],
-                             dhcp=["192.168.254.1"], locked=True)),
+                             dhcp=["192.168.254.1"])),
     ]

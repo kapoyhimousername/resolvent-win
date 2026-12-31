@@ -1,7 +1,7 @@
 """Creates the application and the main window.
 
 The window is written in QML (resolvent/gui/qml). Python provides three objects to it: `backend` (the engine
-link and helpers), `theme` (colors that follow Windows), and the compiled resources (icons and the banner).
+link and helpers), `theme` (colors that follow the system), and the compiled resources (icons and the banner).
 The taskbar ID is set before any window exists, so the taskbar shows Resolvent's own icon.
 """
 
@@ -19,6 +19,7 @@ MIN_WIDTH = 480    # the narrowest Snap Layout zone at 200% scaling on a 1920 x 
 MIN_HEIGHT = 400   # quarter zones and short screens; every page scrolls below this
 ICON_SIZES = (16, 20, 24, 32, 40, 48, 64, 96, 256, 512)
 QML_DIR = Path(__file__).resolve().parent / "qml"
+FONT_DIR = Path(__file__).resolve().parent / "fonts"
 
 
 def app_icon():  # -> QIcon
@@ -32,10 +33,29 @@ def app_icon():  # -> QIcon
     return icon
 
 
+def load_fonts(app: Any) -> list[str]:
+    """Register the app's own fonts and use them for all text. Returns the families found."""
+    from PySide6.QtGui import QFont, QFontDatabase
+
+    from resolvent.gui import theme
+
+    found: set[str] = set()
+    for f in sorted(FONT_DIR.glob("*.ttf")):
+        found.update(QFontDatabase.applicationFontFamilies(QFontDatabase.addApplicationFont(str(f))))
+    if theme.SANS in found:
+        font = QFont(app.font())
+        # The system's own fonts follow for letters these have not (Japanese and Chinese network names).
+        font.setFamilies([theme.SANS, *QFont(app.font()).families()])
+        app.setFont(font)
+    return sorted(found)
+
+
 def create_application(argv: Sequence[str] | None = None):  # -> QApplication
     # The taskbar ID must be set before the first window is created.
     winshell.set_app_user_model_id(identity.AUMID)
     from PySide6.QtWidgets import QApplication
+
+    from resolvent.gui import linuxfx
 
     existing = QApplication.instance()
     app = existing if isinstance(existing, QApplication) else QApplication(
@@ -44,7 +64,10 @@ def create_application(argv: Sequence[str] | None = None):  # -> QApplication
     app.setApplicationDisplayName(identity.APP_NAME)
     app.setApplicationVersion(identity.VERSION)
     app.setOrganizationName(identity.PUBLISHER)
+    # On Wayland the dock finds the icon through the .desktop file with this name (packaging/resolvent.desktop).
+    app.setDesktopFileName(linuxfx.DESKTOP_FILE)
     app.setWindowIcon(app_icon())
+    load_fonts(app)
     _set_style()
     return app
 
@@ -52,13 +75,13 @@ def create_application(argv: Sequence[str] | None = None):  # -> QApplication
 def _keeper_class():
     from PySide6.QtCore import QObject, Slot
 
-    from resolvent.gui import winfx
+    from resolvent.gui import desktop
 
     class GeometryKeeper(QObject):
         """Window services for Main.qml: saves the size and place when the window is closed with the title
         bar's X, and shows test progress on the taskbar button."""
         target: Any = None
-        progress = winfx.TaskbarProgress()
+        progress = desktop.Progress()
 
         @Slot()
         def save(self) -> None:
@@ -70,13 +93,13 @@ def _keeper_class():
             """Flash the taskbar button when a test ends while the window is in the background."""
             if self.target is None or self.target.window.isActive():
                 return False
-            return winfx.flash(int(self.target.window.winId()))
+            return desktop.attention(self.target.window)
 
         @Slot(float, str, result=bool)
         def taskbar(self, value: float, state: str) -> bool:  # noqa: D401
             if self.target is None:
                 return False
-            return self.progress.set(int(self.target.window.winId()), value if value >= 0 else None, state)
+            return self.progress.set(self.target.window, value if value >= 0 else None, state)
 
     return GeometryKeeper
 
@@ -102,7 +125,7 @@ class MainWindow:
         from PySide6.QtQml import QQmlApplicationEngine
 
         from resolvent import paths
-        from resolvent.gui import bridge, winfx
+        from resolvent.gui import bridge, desktop, winfx
         from resolvent.gui.backdrop import Backdrop
         from resolvent.gui.theme import Theme
 
@@ -139,8 +162,8 @@ class MainWindow:
         # Closing with the title bar's X: Main.qml calls keeper.save() while the window is still on screen.
         self._keeper.target = self
         theme: Any = self.theme
-        self.theme.set_mica(winfx.apply(self.window, bool(theme.dark)))
-        self.motion.set_low_power(winfx.battery_saver_on())
+        self.theme.set_mica(desktop.apply(self.window, bool(theme.dark)))
+        self.motion.set_low_power(desktop.low_power())
         # the taskbar button's icon and name come from the window itself, not from the Start menu shortcut
         # (blank icon when started from the installer's last page, before Windows has read the new shortcut)
         self.identity_ok: bool | None = None       # checked by the UI test on the installed app
@@ -155,12 +178,11 @@ class MainWindow:
         self.theme.changed.connect(lambda: winfx.set_dark_title_bar(self.window, bool(theme.dark)))
         self._watch_backdrop()
         # Follow changes to the text size, transparency effects, and the wallpaper made in Settings while the
-        # window is open. Windows wakes a background thread, and the signal carries the change to the
+        # window is open. The system wakes a background thread, and the signal carries the change to the
         # window's thread.
         self._settings_relay = _relay_class()(self.engine)
-        self._settings_relay.changed.connect(self._windows_setting_changed)
-        winfx.watch_user_keys([winfx.ACCESSIBILITY_KEY, winfx.PERSONALIZE_KEY, winfx.DESKTOP_KEY, winfx.COLORS_KEY],
-                              self._settings_relay.changed.emit)
+        self._settings_relay.changed.connect(self._system_setting_changed)
+        desktop.watch(self._settings_relay.changed.emit)
         if start_engine:
             self.backend.start()
 
@@ -180,18 +202,20 @@ class MainWindow:
                 self.window.setPosition(x, y)
         self.maximized = bool(ui.get("maximized", False))
 
-    def _windows_setting_changed(self, key: str) -> None:
-        from resolvent.gui import winfx
+    def _system_setting_changed(self, what: str) -> None:
+        from resolvent.gui import desktop
 
         theme: Any = self.theme
-        if key == winfx.ACCESSIBILITY_KEY:
+        if what == "text":
             self.theme.reload_text()
-        elif key in (winfx.DESKTOP_KEY, winfx.COLORS_KEY):
+        elif what == "motion":
+            self.motion.refresh()
+        elif what == "picture":
             self.backdrop.refresh()
             self.motion.refresh()   # "Animation effects" is kept with the desktop settings (UserPreferencesMask)
         else:
-            self.theme.set_mica(winfx.apply(self.window, bool(theme.dark)))
-            self.motion.set_low_power(winfx.battery_saver_on())
+            self.theme.set_mica(desktop.apply(self.window, bool(theme.dark)))
+            self.motion.set_low_power(desktop.low_power())
 
     def _watch_backdrop(self) -> None:
         """Build the Mica picture, rebuild it when screens change, and keep the title bar's color in step
@@ -200,7 +224,7 @@ class MainWindow:
         from PySide6.QtCore import QTimer
         from PySide6.QtGui import QGuiApplication
 
-        from resolvent.gui import winfx
+        from resolvent.gui import desktop
 
         app = QGuiApplication.instance()
         for sig in (app.screenAdded, app.screenRemoved):  # type: ignore[union-attr]
@@ -218,7 +242,7 @@ class MainWindow:
         def activated() -> None:
             if w.isActive():
                 theme: Any = self.theme
-                self.theme.set_mica(winfx.apply(w, bool(theme.dark)))
+                self.theme.set_mica(desktop.apply(w, bool(theme.dark)))
             self._caption_timer.start()
 
         w.activeChanged.connect(activated)
@@ -309,7 +333,7 @@ def create_main_window(start_engine: bool = False) -> MainWindow:
 
 
 def _set_style() -> None:
-    """One fixed style on every PC. The Windows default (Fluent) follows the Windows light or dark setting by
+    """One fixed style on every PC. The default of Windows (Fluent) follows its light or dark setting by
     itself, so it would ignore the theme chosen in Settings. Every control here is drawn by the app's own
     parts, and the few built-in ones (tooltips, scroll bars) take their colors from the theme."""
     from PySide6.QtQuickControls2 import QQuickStyle

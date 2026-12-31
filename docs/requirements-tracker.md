@@ -249,10 +249,90 @@ The owner tested the build of commit `43f9a57` on 23 December 2026 and confirmed
 | SHA-256 | `1de8e441505f08b41d86fa461623ba2381740bd3037b82e771773cf262c005c6` |
 | Signature | Same certificate as 2.0.0, with a DigiCert timestamp of 23 December 2026, 03:03:41 UTC |
 
+## Version 3.0.0 (requests of 31 December 2026)
+
+Status values are the ones above. "Done" needs a test, a build that ran, or the owner's own check. `docs/continue.md` says what is being worked on now, and `docs/decisions.md` gives the reasons.
+
+### Base
+
+| ID | Requirement | Status |
+| --- | --- | --- |
+| A01 | One code base for Windows and Fedora. Packages: an installer for Windows, an RPM and a tar.gz for Linux, built the way Molt does it | Planned |
+| A02 | The Linux app has everything of the Windows app. Gaps of 1.2.0 that 2.1.0 closed stay closed, and gaps of 2.1.0 that 1.2.0 had closed are closed again | Planned |
+| A03 | Google Sans Flex in the window, Google Sans Code for addresses and logs | Planned |
+| A04 | Icons are part of the app on both systems and no longer come from a Windows font | Planned |
+| A05 | The dock and taskbar icon is Resolvent's own on Windows and on Linux, with a check on both. 1.2.0 used the stock icon `network-workgroup` | Planned |
+| A06 | The newest dnspython that works, in both packages | Planned |
+| A07 | No network is locked any more. The redirect check replaces the lock | Planned |
+| A08 | Redirect check: several packets to several addresses, IPv4 and IPv6 each, and a check for networks that redirect only known servers | Planned |
+| A09 | A network that silently drops port 53, 853 or 443 is noticed before the test. The affected protocols are skipped with the reason | Planned |
+| A10 | The message about redirected DNS names the PC as a possible cause (a DNS app) | Planned |
+| A11 | IPv6 is tested with real lookups. The choices are gray only when those fail | Planned |
+| A12 | Internet loss during a test: wait until the connection is stable, then ask the lost lookups again. Limit: 4 hours. Then the test ends and keeps what it has | Planned |
+| A13 | After 10 minutes without internet, a dialog with a red tint appears over a blurred window. It interrupts nothing, can be closed, and leaves by itself when the internet returns | Planned |
+| A14 | License GPL-3.0 | Planned |
+
+### Window
+
+| ID | Requirement | Status |
+| --- | --- | --- |
+| B01 | Molt as the reference for layout and polish. The graphics, light, glass and motion of Resolvent stay and get better | Planned |
+| B02 | Test page: plain rows, folded choices, and a fixed panel at the right with one main button. About 240 px wide, a floating glass bar below 1060 px | Planned |
+| B03 | About: a smaller logo beside the version, contact details as rows | Planned |
+| B04 | Results: views inside a result with a header that stays in place | Planned |
+| B05 | Smaller borders and boxes, no boxes inside boxes | Planned |
+| B06 | One wheel handler for every page. Cards below the fold no longer wait invisibly | Planned |
+| B07 | The compact scale of 2.1.0 stays | Planned |
+
+### Lists
+
+| ID | Requirement | Status |
+| --- | --- | --- |
+| C01 | No lists from the internet. Larger built-in lists, each name picked by hand and checked | Planned |
+| C02 | Existing domains stay unchanged. New lists: Philippine services, popular in the Philippines, regional, global | Planned |
+| C03 | Servers behind phone apps are researched separately | Planned |
+| C04 | Gambling sites get a list of their own. It is on | Planned |
+| C05 | Every built-in list is on, except `legacy` | Planned |
+| C06 | More resolvers and providers. Each address has a source and a real check for UDP, TCP, DoT, DoH, DoH3 and DoQ, IPv4 and IPv6 | Planned |
+| C07 | The owner approves the final resolver list before the release. His version replaces it when he sends one | Planned |
+
+### My router
+
+| ID | Requirement | Status |
+| --- | --- | --- |
+| D01 | A section for the owner's Flint 2 that stays hidden. Seven presses on the version in About open a glass dialog for a PIN | Planned |
+| D02 | The PIN does not appear in the code, tests, documents or commit messages. The code holds a salted scrypt hash | Planned |
+| D03 | First setup: the router's key fingerprint, compared by the owner, then the passwords. No password is sent before the key matches | Planned |
+| D04 | The section closes with the app. Seven presses and the PIN open it again with everything as it was | Planned |
+| D05 | "Lock and forget" deletes the passwords, the key and the setup | Planned |
+| D06 | Passwords are kept in Windows Credential Manager or the Linux keyring. One entry is enough for all tests. A refused password is never repeated by itself | Planned |
+| D07 | One SSH connection for the whole test. It reconnects by itself and survives internet loss, because the router stays reachable | Planned |
+| D08 | Upstreams, ports, schedule and state are read from the router before each test | Planned |
+| D09 | Tiers: AdGuard Home on port 53 and SmartDNS on port 5335 | Planned |
+| D10 | Guards: outage flag, 10 minutes after a boot, speed switches, reboot, restarts of the 3 services, an editable time for the modem's power cut | Planned |
+| D11 | IPv4 (A) lookups only, because the router answers AAAA and HTTPS lookups itself | Planned |
+| D12 | Names that AdGuard Home blocks count neither as failures nor toward speed | Planned |
+| D13 | The race of all upstreams, each swap, one server more and one fewer | Planned |
+| D14 | The same options as a normal test. What the router blocks is gray with the reason | Planned |
+| D15 | Own settings: resolvers, domains, websites, limits, choices. They are separate from normal tests and survive a restart | Planned |
+| D16 | With the section open on this router, the normal Test page is gray and links to My router. Before that, nothing is gray | Planned |
+| D17 | A test does not start while a VPN carries the traffic | Planned |
+| D18 | Reminder: a small glass bubble without words near About, and a shimmer on the version that starts by itself. Seldom, never during a test, gone while the section is open | Planned |
+
+### Work
+
+| ID | Requirement | Status |
+| --- | --- | --- |
+| E01 | Everything is recorded in the repository, so any person or language model can continue | Planned |
+| E02 | Every file has a row in `docs/files.md`, and a test checks it | Planned |
+| E03 | Tests cover faults and abnormal cases besides normal ones | Planned |
+| E04 | Every document is current at the release | Planned |
+| E05 | No regression from 2.1.0 or from the router test of 1.2.0 | Planned |
+
 ## Later versions
 
 | Requirement | Decision | Status |
 | --- | --- | --- |
 | Public launch: nothing tied to one home, provider or country (23 December 2026) | Blueprint in `docs/future-releases.md`, section 5. No change now, because the app is shared with friends and family in the Philippines | Deferred |
-| License | Options listed in the same section. None chosen | Deferred |
+| License | GPL-3.0, chosen on 31 December 2026 for 3.0.0 | In progress |
 | Name, email, city and Discord name in the app and documents | The owner agrees that they are public | Done |

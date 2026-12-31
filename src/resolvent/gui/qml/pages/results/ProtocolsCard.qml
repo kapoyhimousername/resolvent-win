@@ -50,7 +50,7 @@ Card {
                             id: badgeRow
                             anchors.centerIn: parent
                             spacing: 4
-                            Glyph { visible: parent.parent.enc; code: "\uE72E"; size: 10; color: theme.c.cy; anchors.verticalCenter: parent.verticalCenter }
+                            Glyph { visible: parent.parent.enc; code: "lock"; size: 10; color: theme.c.cy; anchors.verticalCenter: parent.verticalCenter }
                             Text { text: pc.protoNames[modelData.p]; color: parent.parent.enc ? theme.c.cy : theme.c.tx2
                                    font.pixelSize: Math.round(11 * theme.text); font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
                         }

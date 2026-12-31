@@ -3,7 +3,7 @@
 It picks a Quick test of two resolvers over UDP, clicks Start, ticks each of the four safety checks and
 clicks Continue, waits for the test to finish, and then opens the results, Compare (with an earlier test
 if there is one), and Decide. Each step is checked, and a JSON report says which passed. CI runs it from
-the installed app on Windows. On a locked network it stops at the lock and says so.
+the installed app on Windows.
 """
 
 from __future__ import annotations
@@ -95,11 +95,6 @@ def run(out_path: str | None = None) -> int:
          sys.platform != "win32" or not getattr(sys, "frozen", False) or main.identity_ok is True)
     if not step("the window reads the network", _until(app, lambda: not w.property("busy"), 90),
                 str(w.property("fatal") or "")):
-        return finish()
-    det = w.property("detected")
-    det = det.toVariant() if hasattr(det, "toVariant") else det
-    if det["network"].get("locked"):
-        step("the network is locked, so the test stops here", True, det["network"].get("lock_reason", ""))
         return finish()
 
     page = need(main, "testPage")

@@ -155,14 +155,14 @@ ColumnLayout {
                 }
             }
         }
-        BtnRow { Btn { text: "Add device"; glyph: "\uE710"; tip: "A device, router or app whose DNS servers you can set"
+        BtnRow { Btn { text: "Add device"; glyph: "add"; tip: "A device, router or app whose DNS servers you can set"
                        onClicked: { sec.devices = sec.devices.concat([{id: "", name: "", protocols: ["udp"], slots: 2, min_operators: 2, current: [],
                                                                        filtering: ["none", "security"], selection: "failover"}])
                                     sec.editing = sec.devices.length - 1; sec.dirty = true } } }
     }
 
     BtnRow {
-        Btn { text: "Save devices"; accent: true; glyph: "\uE74E"; enabled: sec.dirty && !sec.anyProblem
+        Btn { text: "Save devices"; accent: true; glyph: "save"; enabled: sec.dirty && !sec.anyProblem
               tip: "New tests and tests opened again use these devices"
               onClicked: sec.page.apply("devices_save", {devices: sec.devices}, function (ok) { if (ok) { sec.dirty = false; sec.load() } }) }
         Btn { text: "Discard changes"; enabled: sec.dirty; tip: "Returns to the saved devices"; onClicked: sec.load() }

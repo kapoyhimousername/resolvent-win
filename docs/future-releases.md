@@ -2,6 +2,8 @@
 
 Things Vince asked to keep for a later release of Resolvent. None of them is in 2.1.0. Each entry says what was asked, what the current release does, and what has to be settled before the work starts.
 
+> Sections 1 to 3 are settled by version 3.0.0 (`docs/requirements-tracker.md`). They leave this file with the release.
+
 ## 1. Testing on the Converge and Flint 2 network
 
 **Asked for:** Resolvent for Windows should also test the Converge and Flint 2 network in a later release.

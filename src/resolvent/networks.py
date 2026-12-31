@@ -4,10 +4,9 @@ identify() looks at the adapter, the gateway and its MAC address, and the public
 network owner (found over DNS: OpenDNS tells the address, Team Cymru tells the owner). From these it
 builds a stable id, so results from the same network line up across runs.
 
-The Converge network with the Flint 2 router is recognized and locked: its DNS is tested with the
-Linux tool on the router side, so this app shows it but does not test it.
+IPv6 counts only when a real lookup over IPv6 gets an answer (netcheck.ipv6_works).
 
-Saved networks live in %APPDATA%\\Resolvent\\networks.json with your name for each one, its type (home
+Saved networks live in networks.json in the settings folder, with your name for each one, its type (home
 or mobile data), and its peak hours.
 """
 
@@ -26,15 +25,12 @@ from typing import Any
 import dns.message
 import dns.rdatatype
 
-from . import paths, providers, transports, winnet
+from . import netcheck, paths, providers, transports, winnet
 
-FLINT2_GATEWAY = "192.168.254.1"
-# The Flint 2's LAN MAC address, seen as the gateway by every PC on that network (Wi-Fi and cable alike).
-# The PLDT network with the Deco also uses gateway 192.168.254.1, so the address alone cannot tell them apart.
-FLINT2_MACS = {"94:83:c4:d1:46:0f"}
 OPENDNS_V4 = "208.67.222.222"
 OPENDNS_V6 = "2620:119:35::35"
 LOOKUP_VIA = ("1.1.1.1", "8.8.8.8")
+ipv6_works = netcheck.ipv6_works        # a name of its own, so tests can replace it
 
 
 @dataclass
@@ -58,8 +54,6 @@ class Network:
     ipv6: bool
     public4: PublicInfo = field(default_factory=PublicInfo)
     public6: PublicInfo = field(default_factory=PublicInfo)
-    locked: bool = False
-    lock_reason: str = ""
     known: bool = False             # seen before (saved in networks.json)
     peak_hours: list[int] = field(default_factory=lambda: [19, 23])
     hotspot: str = ""
@@ -306,31 +300,6 @@ def save(net: Network, saved: dict[str, dict[str, Any]] | None = None, named: bo
     os.replace(tmp, p)
 
 
-LOCK_REASON = ("This is the Converge network with the Flint 2 router. Its DNS is tested with the Linux version of "
-               "Resolvent on the ThinkBook. Testing is turned off here.")
-
-
-UNSURE_REASON = ("This network uses the same router address as the Converge and Flint 2 network. The router's MAC "
-                 "address and the internet provider, which tell them apart, could not be read. Testing "
-                 "stays off until it can. Select Detect again in a moment.")
-
-
-def lock_state(snap: winnet.Snapshot, asn: str) -> tuple[bool, str]:
-    """Locked when the gateway is the Flint 2 (by its MAC address), or when the gateway address matches and
-    the internet provider is Converge (any of Converge's own networks). Neither the address nor an unknown provider is enough alone to lock.
-
-    The address alone is not enough to unlock either: when the router's MAC address and the provider are both
-    unknown and the address is the Flint 2's, Resolvent cannot tell the networks apart, so it stays locked."""
-    mac = snap.gateway_mac.lower()
-    if mac in FLINT2_MACS:
-        return True, LOCK_REASON
-    if snap.gateway == FLINT2_GATEWAY and providers.of(asn).key == "converge":
-        return True, LOCK_REASON
-    if snap.gateway == FLINT2_GATEWAY and not mac and not asn:
-        return True, UNSURE_REASON
-    return False, ""
-
-
 def default_name(snap: winnet.Snapshot, pub: PublicInfo, windows_name: str) -> str:
     owner = providers.of(pub.asn, pub.as_name).label
     if snap.hotspot:
@@ -349,7 +318,8 @@ async def identify(snap: winnet.Snapshot | None = None, peak_default: list[int] 
         return ""
 
     t4 = asyncio.create_task(public_info(False) if snap.ipv4 else none_info())
-    t6 = asyncio.create_task(public_info(True) if snap.ipv6 else none_info())
+    v6_works = await ipv6_works()
+    t6 = asyncio.create_task(public_info(True) if v6_works else none_info())
     ts = asyncio.create_task(cloudflare_site() if snap.ipv4 else no_site())
     pub4, pub6, site = await t4, await t6, await ts
     asn = pub4.asn or pub6.asn
@@ -364,11 +334,10 @@ async def identify(snap: winnet.Snapshot | None = None, peak_default: list[int] 
             ssid = wifi.info().ssid
         except Exception:  # noqa: BLE001 - the name only helps; without location access it is empty
             ssid = ""
-    locked, why = lock_state(snap, asn)
     a = snap.adapter
     kind = "mobile" if (snap.hotspot or (a and a.kind == "mobile")) else "home"
     net = Network(nid, default_name(snap, pub4 if pub4.asn else pub6, win_name), kind, a.kind if a else "",
-                  snap.gateway, snap.gateway_mac, list(snap.network_dns or snap.dns), snap.ipv4, snap.ipv6, pub4, pub6, locked, why,
+                  snap.gateway, snap.gateway_mac, list(snap.network_dns or snap.dns), snap.ipv4, v6_works, pub4, pub6,
                   peak_hours=list(peak_default or [19, 23]), hotspot=snap.hotspot, windows_name=win_name,
                   cloudflare_site=site, provider=providers.of(asn, (pub4 if pub4.asn else pub6).as_name).to_dict(),
                   ssid=ssid)
