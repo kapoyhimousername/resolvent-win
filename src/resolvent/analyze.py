@@ -29,7 +29,7 @@ from typing import Any
 
 from . import scoring as rules
 from .plan import unit_label
-from .stats import bootstrap_ci, count, mean, median, percentile, wilson
+from .stats import count, mean, median, median_gap_ci, percentile, wilson
 
 ERRORS_AS_FAILURE = {"timeout", "refused", "unreachable", "tls", "eof", "bad-response", "error", "connect",
                      "servfail", "formerr", "notimp"}
@@ -658,7 +658,7 @@ def analyze(run_dir: Path, scoring: dict[str, Any] | None = None) -> Analysis:
                  "first": len(cold), "after": len(warm), "effect_ms": None, "ci": [None, None], "adjusted": False}
         if len(cold) >= 20 and len(warm) >= 20:
             effect = median(cold) - median(warm)  # type: ignore[operator]
-            lo, hi = bootstrap_ci(lambda a, b: median(a) - median(b), [cold, warm])
+            lo, hi = median_gap_ci(cold, warm)
             entry.update(effect_ms=round(effect, 2), ci=[lo, hi])
             if lo is not None and lo > 0 and effect > 1.0:
                 entry["adjusted"] = True

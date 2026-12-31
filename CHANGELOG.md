@@ -2,7 +2,7 @@
 
 This file lists what each version of Resolvent added, changed and fixed, and where the change is in the code. The newest version comes first. The evidence behind changes to the measurement is in [docs/METHOD.md](docs/METHOD.md).
 
-## 3.0.0 (not released yet)
+## 3.0.0 (built on 31 December 2026)
 
 One app for Windows 11 and Linux. It replaces 2.1.0 on Windows and 1.2.0 on Linux.
 
@@ -32,6 +32,7 @@ One app for Windows 11 and Linux. It replaces 2.1.0 on Windows and 1.2.0 on Linu
 - **Resolvers.** 7 more public resolvers (IIJ, CleanBrowsing, DNS4EU in 2 versions, 114DNS, Volcano Engine, CIRA). 18 others have more protocols or addresses, for example DoH3 and DoQ at Quad9 (`defaults/resolvers.toml`, `docs/resolver-sources.md`).
 - **Selected from the start:** Automatic DNS and 13 public resolvers. Quad9 without filter and with ECS, and Gcore are new among them. A selection from an earlier version gets both once (`defaults/resolvers.toml`, `pages/TestPage.qml`).
 - A server with too few checked answers got a distance of 0 ms, as if its answers were the nearest. It now gets the median distance of the other servers (`scoring.py`).
+- Whether a provider answers from a shared cache is decided with 20,000 random draws instead of 300. With 300, a clear case could go the wrong way and shift the scores of a provider by about 2 ms (`stats.median_gap_ci`).
 - Up to 16 bursts per server instead of 10, so half of the longer list still goes in bursts (`plan.py`).
 - Tests from before 3.0.0 can be opened and compared. They do not count toward a recommendation, because they looked up fewer domains (`METHOD` in `plan.py`).
 - A Standard test at home takes about 9 minutes instead of 6, and a Thorough one about 18 instead of 11 to 12.

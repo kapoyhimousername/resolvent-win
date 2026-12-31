@@ -9,7 +9,7 @@ from resolvent.plan import Task, Unit
 from resolvent.race import Race, clearly_better
 from resolvent.runner import Runner, UnitState
 from resolvent.scoring import _clip
-from resolvent.stats import bootstrap_ci, mean, median, percentile, wilson
+from resolvent.stats import mean, median, median_gap_ci, percentile, wilson
 
 
 def test_one_dead_name_does_not_pause_a_unit_and_three_real_errors_do():
@@ -101,8 +101,23 @@ def test_statistics_helpers():
     assert mean(_clip(xs)) < 70     # one stray multi-second sample does not dominate
     lo, hi = wilson(98, 100)
     assert lo is not None and hi is not None and lo < 0.98 < hi
-    lo, hi = bootstrap_ci(lambda a: median(a), [[10.0, 11.0, 12.0, 13.0, 50.0]])
-    assert lo is not None and hi is not None and lo <= 12.0 <= hi
+    assert median_gap_ci([], [1.0]) == (None, None)
+
+
+def test_the_range_of_a_difference_of_medians_is_the_one_of_whole_drawn_lists():
+    """median_gap_ci draws only the places of the medians. Drawing the whole lists takes 100 times as long and has to
+    give the same range. The seed must not matter, because a correction of scores hangs on the lower end."""
+    import random
+
+    r = random.Random(5)
+    for n, m in ((70, 280), (69, 281), (20, 21), (2, 1)):
+        a, b = [r.lognormvariate(3, 0.5) for _ in range(n)], [r.lognormvariate(2.8, 0.5) for _ in range(m)]
+        slow = [median(r.choices(a, k=n)) - median(r.choices(b, k=m)) for _ in range(20000)]
+        for seed in (1, 2):
+            fast = median_gap_ci(a, b, seed=seed)
+            for p, got in zip((2.5, 97.5), fast, strict=True):
+                near = percentile(slow, max(0, p - 0.6)), percentile(slow, min(100, p + 0.6))
+                assert near[0] <= got <= near[1], (n, m, p, got, near)
 
 
 def test_device_choices_different_companies_and_same_company():

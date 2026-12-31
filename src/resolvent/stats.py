@@ -38,20 +38,28 @@ def wilson(k: int, n: int, z: float = 1.96) -> tuple[float | None, float | None]
     return max(0.0, (c - m) / d), min(1.0, (c + m) / d)
 
 
-def bootstrap_ci(fn, samples: list[list[float]], iters: int = 300, seed: int = 7) -> tuple[float | None, float | None]:
-    """Percentile bootstrap 95% CI of fn(*resampled lists). Each list is resampled independently."""
-    if any(not s for s in samples):
+def median_gap_ci(a: list[float], b: list[float], draws: int = 20000, seed: int = 7) -> tuple[float | None, float | None]:
+    """95% range of median(a) - median(b), by drawing both lists again and again (bootstrap).
+
+    A decision hangs on the lower end (the shared caches in analyze.py), so it needs many draws: with 300, a clear case
+    was decided the wrong way (31 December 2026). Drawing whole lists 20,000 times would take minutes. The median of a
+    drawn list is always one value of the sorted list, or the mean of two, and their places follow a beta distribution.
+    So each draw needs only the places."""
+    if not a or not b:
         return None, None
     rng = random.Random(seed)
-    vals = []
-    for _ in range(iters):
-        res = [rng.choices(s, k=len(s)) for s in samples]
-        v = fn(*res)
-        if v is not None:
-            vals.append(v)
-    if not vals:
-        return None, None
-    return percentile(vals, 2.5), percentile(vals, 97.5)
+
+    def drawn(s: list[float]) -> float:
+        n, half = len(s), len(s) // 2
+        if n % 2:
+            return s[min(n - 1, int(rng.betavariate(half + 1, half + 1) * n))]
+        low = rng.betavariate(half, half + 1)
+        high = 1 - (1 - low) * rng.random() ** (1 / half)       # the smallest of the drawn values above the lower one
+        return (s[min(n - 1, int(low * n))] + s[min(n - 1, int(high * n))]) / 2
+
+    a, b = sorted(a), sorted(b)
+    gaps = [drawn(a) - drawn(b) for _ in range(draws)]
+    return percentile(gaps, 2.5), percentile(gaps, 97.5)
 
 
 def fmt_ms(v: float | None, nd: int = 1) -> str:

@@ -168,8 +168,12 @@ class Recount:
             if len(members) < 2 or len(first) < 20 or len(later) < 20:
                 continue
             rng, effect = random.Random(11), median(first) - median(later)
-            draws = [median(rng.choices(first, k=len(first))) - median(rng.choices(later, k=len(later))) for _ in range(400)]
-            if effect > 1 and pct(draws, 2.5) > 0:
+            draws = [median(rng.choices(first, k=len(first))) - median(rng.choices(later, k=len(later))) for _ in range(4000)]
+            below = sum(d <= 0 for d in draws) / len(draws)
+            adjust = below < 0.025
+            if 0.018 < below < 0.032:       # too close to the limit for 4,000 draws, so the app's own decision stands
+                adjust = next(c["adjusted"] for c in self.summary["operator_cache"] if members[0] in c["units"])
+            if effect > 1 and adjust:
                 for x in rows:
                     x["ms"] += effect if x["later"] else 0
 

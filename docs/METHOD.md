@@ -31,6 +31,12 @@ These moments count for no server, so none is blamed for the local network:
 
 A domain that no server can resolve is removed for all of them.
 
+## Shared caches of one provider
+
+The addresses and protocols of one provider can answer from one cache. The second lookup of a name is then faster, and a provider with many addresses in the test would look faster than one with a single address. So the test compares the lookups of common names that were a provider's first with its later ones. When the first ones took longer by more than 1 ms in the median, and the 95% range of that difference lies above zero, the difference is added to the later lookups (`analyze.py`). Each side needs 20 lookups.
+
+The range comes from 20,000 draws (`stats.median_gap_ci`). Up to 31 December 2026 there were 300. In a real test on that day, the lookups of Google that came later were 3.4 ms faster, and 2.1% of the draws were at or below zero, which is under the limit of 2.5%. The 300 draws put the lower end at -0.35 ms and made no correction, so the score of Google was 2 ms too low. The second calculation (`tests/recount.py`) found it. Ties between servers rest on 400 draws and are stable: with other random numbers, at most 1 of 22 servers changed.
+
 ## What is checked before a test
 
 `netcheck.examine()` asks for about 4 seconds, all at once.

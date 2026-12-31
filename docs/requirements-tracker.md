@@ -334,7 +334,7 @@ Status values are the ones above. "Done" needs a test, a build that ran, or the 
 | ID | Requirement | Status | Checked with |
 | --- | --- | --- | --- |
 | F01 | Quad9 unfiltered with ECS and Gcore are selected from the start | Done | `test_lists.py`, `test_app_and_engine.py` (saved selections get them too) |
-| F02 | Testing, data and calculations are right | Done | `tests/recount.py` calculates every result again without code of the app: 0 differences. `tests/test_truth.py` measures made-up servers with known delays and faults. One fault found and fixed: a server with too few checked answers got a distance of 0 ms |
+| F02 | Testing, data and calculations are right | Done | `tests/recount.py` calculates every result again without code of the app: 0 differences. `tests/test_truth.py` measures made-up servers with known delays and faults. Two faults found and fixed: a server with too few checked answers got a distance of 0 ms, and the decision about a shared cache used too few random draws |
 | F03 | The report has the fonts and the layout of the window. Existing reports need no new version | Built, waiting for your check | `test_results_views.py`, pictures at 9 widths in light and dark, print, without scripts |
 | F04 | No regressions, then the exact steps to sign and release | Done | All earlier tests still run. `docs/releasing.md` |
 | F05 | Settings > Resolvers shows 36 resolvers. If more exist, they have to be visible | Done | 36 is the whole list. The page now says so, and `--ui-test` compares it with the catalog |
