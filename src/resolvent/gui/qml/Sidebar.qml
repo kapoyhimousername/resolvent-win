@@ -81,7 +81,9 @@ Item {
             }
         }
         ColumnLayout {
-            visible: !side.compact
+            id: foot
+            // About has the version too, so the footer leaves first when large text needs the room.
+            visible: !side.compact && side.height >= navAbout.y + navAbout.height + implicitHeight + 32
             spacing: 2
             Layout.leftMargin: 10
             Layout.fillWidth: true

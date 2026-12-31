@@ -47,6 +47,8 @@ One app for Windows 11 and Linux. It replaces 2.1.0 on Windows and 1.2.0 on Linu
 
 - The blurred background of a dialog kept its old size when the window was resized while the dialog was open.
 - The selection mark in the narrow sidebar sat beside its icon.
+- The Windows installer copied a new version over the old one and left libraries of the old version behind. It now clears that folder first. Settings and tests lie elsewhere (`installer/resolvent.iss`).
+- The box of a choice chip touched its border.
 
 ### For the project
 

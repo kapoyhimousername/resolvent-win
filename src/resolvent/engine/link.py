@@ -62,7 +62,8 @@ def engine_command(address: str) -> list[str]:
     # The Fedora package keeps the app outside Python's own folders, so the engine is told where this copy lies.
     root = str(Path(__file__).resolve().parents[2])
     start = f"import sys; sys.path[0] = {root!r}; from resolvent.cli import main; sys.exit(main())"
-    return [sys.executable, "-c", start, "--engine", "--link", address]
+    quiet = ["-B"] if sys.dont_write_bytecode else []       # as this process, leave no bytecode behind
+    return [sys.executable, *quiet, "-c", start, "--engine", "--link", address]
 
 
 def engine_log() -> Path | None:

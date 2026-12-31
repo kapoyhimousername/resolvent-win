@@ -38,7 +38,7 @@ AbstractButton {
     contentItem: RowLayout {
         spacing: n.compact ? 0 : 12
         Item { Layout.preferredWidth: 4; Layout.fillWidth: n.compact }
-        Glyph { id: ic; code: n.glyph; size: n.compact ? 20 : 16; color: n.current ? theme.c.acc : theme.c.tx2
+        Glyph { id: ic; code: n.glyph; size: n.compact ? 20 : Math.round(16 * Math.min(1.5, theme.text)); color: n.current ? theme.c.acc : theme.c.tx2
                 Layout.preferredWidth: size; Layout.preferredHeight: size }
         Item { visible: n.compact; Layout.preferredWidth: 4; Layout.fillWidth: true }
         Text { visible: !n.compact; text: n.text; color: theme.c.tx; font.pixelSize: Math.round(14 * theme.text)

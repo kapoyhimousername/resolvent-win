@@ -384,7 +384,9 @@ jobs:
             python3 -c "import json; r = json.load(open('/tmp/layout-$s.json')); print($s, len(r['problems']), 'problems')"
           done
       - name: Removal leaves nothing
-        run: dnf -y remove resolvent && test ! -e /usr/share/resolvent && test ! -e /usr/bin/resolvent
+        run: |
+          dnf -y remove resolvent
+          if [ -e /usr/share/resolvent ] || [ -e /usr/bin/resolvent ]; then find /usr/share/resolvent | head -n 20; exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

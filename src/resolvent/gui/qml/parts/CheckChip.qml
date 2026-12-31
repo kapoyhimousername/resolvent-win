@@ -16,7 +16,7 @@ AbstractButton {
     // The natural width comes from the text's own size (the wrapped column's width depends on the chip).
     TextMetrics { id: tm1; text: c.title; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold }
     TextMetrics { id: tm2; text: c.sub; font.pixelSize: Math.round(11 * theme.text) }
-    implicitWidth: Math.max(120, Math.ceil(Math.max(tm1.advanceWidth, c.sub !== "" ? tm2.advanceWidth : 0)) + 46)
+    implicitWidth: Math.max(120, Math.ceil(Math.max(tm1.advanceWidth, c.sub !== "" ? tm2.advanceWidth : 0)) + 50)
     // In a wrapping row a chip is never wider than the row; its text wraps instead.
     width: parent && parent.width > 0 ? Math.min(implicitWidth, parent.width) : implicitWidth
     implicitHeight: Math.max(sub !== "" ? 52 : 36, col.implicitHeight + 16)
@@ -33,17 +33,17 @@ AbstractButton {
         opacity: c.enabled ? 1 : 0.5
         GlassSurface {
             anchors.fill: parent
-            level: 2; round: 6; leaf: false
+            level: 2; round: 9; leaf: false
             hovered: c.hovered && c.enabled; pressed: c.down; selected: c.on
             light: chipHover.point.position; lightOn: c.hovered
         }
         HoverHandler { id: chipHover }
-        FocusRing { control: c; round: 6 }
+        FocusRing { control: c; round: 9 }
     }
     contentItem: RowLayout {
         spacing: 10
         Rectangle {
-            Layout.leftMargin: 4
+            Layout.leftMargin: 11
             Layout.preferredWidth: 16; Layout.preferredHeight: 16; radius: 3
             color: c.on ? theme.c.acc : "transparent"
             border.color: c.on ? theme.c.acc : theme.c.stroke2
@@ -59,6 +59,7 @@ AbstractButton {
             id: col
             spacing: 0
             Layout.fillWidth: true
+            Layout.rightMargin: 10
             Text { text: c.title; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold
                    Layout.fillWidth: true; wrapMode: Text.Wrap }
             Text { visible: c.sub !== ""; text: c.sub; color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text)

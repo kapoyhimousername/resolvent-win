@@ -52,9 +52,10 @@ which server to use and how to set it.
 %install
 install -d %{buildroot}%{_datadir}/resolvent %{buildroot}%{_bindir}
 cp -r src/resolvent vendor/dns vendor/dnspython-*.dist-info %{buildroot}%{_datadir}/resolvent/
-printf '#!/usr/bin/python3\nimport sys\nsys.path.insert(0, "%{_datadir}/resolvent")\nfrom resolvent.cli import main\nsys.exit(main())\n' > %{buildroot}%{_bindir}/resolvent
+printf '#!/usr/bin/python3\nimport sys\nsys.dont_write_bytecode = True\nsys.path.insert(0, "%{_datadir}/resolvent")\nfrom resolvent.cli import main\nsys.exit(main())\n' > %{buildroot}%{_bindir}/resolvent
 chmod 755 %{buildroot}%{_bindir}/resolvent
-# Bytecode for the Python of the build. A Fedora release with another Python ignores it and compiles at the start.
+# Bytecode for the Python of the build. A Fedora release with another Python ignores it and compiles at the start. The start
+# script writes none, because files that root would leave there are unknown to the package and survive its removal.
 %py_byte_compile %{python3} %{buildroot}%{_datadir}/resolvent
 desktop-file-install --dir %{buildroot}%{_datadir}/applications packaging/linux/%{app_id}.desktop
 for s in 16 24 32 48 64 96 256 512; do
