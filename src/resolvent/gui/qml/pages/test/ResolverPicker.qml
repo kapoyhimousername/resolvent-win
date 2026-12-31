@@ -36,7 +36,6 @@ ColumnLayout {
                 required property var modelData
                 Layout.fillWidth: true
                 Layout.fillHeight: true     // rows side by side share one height
-                room: (parent.room - 8 * (parent.columns - 1)) / parent.columns
                 resolver: modelData
                 on: rp.pg.picked.indexOf(modelData.id) >= 0
                 onFlip: { rp.pg.picked = rp.pg.toggle(rp.pg.picked, modelData.id); rp.pg.changed() }

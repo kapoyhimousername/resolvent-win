@@ -15,6 +15,7 @@ Item {
     property bool checking: false
     property string profile: ""
     property var choices: ({})
+    property string scope: "main"
     property string error: ""
     anchors.fill: parent
 
@@ -40,8 +41,8 @@ Item {
     readonly property var found: report && report.by_category ? (report.by_category[cur.cat] || []) : []
     readonly property bool intercepted: intercept != null && intercept.verdict === "intercepted"
 
-    function begin(prof, ch) {
-        profile = prof; choices = ch; step = 0; error = ""; confirmBox.on = false
+    function begin(prof, ch, sco) {
+        profile = prof; choices = ch; scope = sco || "main"; step = 0; error = ""; confirmBox.on = false
         pop.open(); recheck()
     }
     // Used by the layout check to show a step without starting a test.
@@ -57,7 +58,7 @@ Item {
     function next() {
         if (step < steps.length - 1) { step += 1; confirmBox.on = false; bodyScroll.contentY = 0; return }
         checking = true
-        app.call("start", {profile: profile, choices: choices, safety: {report: report, intercept: intercept}}, function (ok, d) {
+        app.call("start", {profile: profile, choices: choices, scope: scope, safety: {report: report, intercept: intercept}}, function (ok, d) {
             checking = false
             if (ok) { pop.close(); app.runStarted(d) } else error = d
         })
@@ -164,7 +165,7 @@ Item {
           BtnRow {
               end: true
               Btn {
-                  text: sc.step < 3 ? "Continue" : "Start test"; accent: true
+                  text: sc.step < 3 ? "Continue" : sc.checking ? "Starting…" : "Start test"; accent: true
                   tip: sc.step === 0 && sc.intercepted ? "Unavailable while HTTPS connections are being decrypted" : sc.step < 3 ? "Shows check " + (sc.step + 2) + " of 4" : ""
                   enabled: confirmBox.on && !sc.checking && sc.report != null && !(sc.step === 0 && sc.intercepted)
                   onClicked: sc.next()

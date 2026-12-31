@@ -14,18 +14,25 @@ Page {
     property string state: "idle"        // idle | running | stopping | finished | failed
     property string detail: ""
     property var headline: []
+    property string netName: ""
+    // {kind, s, why} while the test waits (for the internet, the router, or a time in its schedule), else null
+    readonly property var waiting: state === "running" && prog && prog.waiting ? prog.waiting : null
+    property string waitWhy: ""
     readonly property real inner: Math.min(availableWidth - 48, 1100) - 40   // the width inside a card
 
     Connections {
         target: backend
         function onRunEvent(ev) {
-            if (ev.type === "started") { pg.state = "running"; pg.events = []; pg.board = []; pg.prog = null; pg.headline = [] }
+            if (ev.type === "started") { pg.state = "running"; pg.events = []; pg.board = []; pg.prog = null; pg.headline = []; pg.waitWhy = ""
+                                         pg.netName = pg.app.detected ? pg.app.detected.network.name : "" }
             else if (ev.type === "progress") { pg.prog = ev; if (ev.board) pg.board = ev.board.slice(0, 12) }
             else if (ev.type === "event" || ev.type === "unit-down") {
                 var e = pg.events.slice(-30)
                 e.push(ev.type === "event" ? (ev.what + (ev.detail ? ". " + ev.detail : "")) : ("Not tested: " + ev.label + ". " + ev.why))
                 pg.events = e
             }
+            else if (ev.type === "offline") pg.waitWhy = ev.why
+            else if (ev.type === "online") { pg.waitWhy = ""; if (!pg.app.detected) pg.app.detect() }
             else if (ev.type === "finished") {
                 pg.state = "finished"; pg.headline = ev.headline || []; pg.detail = ev.stop_reason || ""
                 pg.app.running = false
@@ -39,7 +46,7 @@ Page {
     // the test failed, and none when it finished or no test runs.
     function showOnTaskbar() {
         if (typeof keeper === "undefined") return
-        if (state === "running") keeper.taskbar(prog && prog.phase === "dns" ? frac : -1, prog && prog.phase === "dns" ? "normal" : "indeterminate")
+        if (state === "running") keeper.taskbar(prog && prog.phase === "dns" ? frac : -1, waiting ? "paused" : prog && prog.phase === "dns" ? "normal" : "indeterminate")
         else if (state === "stopping") keeper.taskbar(frac, "paused")
         else if (state === "failed") keeper.taskbar(1, "error")
         else keeper.taskbar(-1, "none")
@@ -49,8 +56,10 @@ Page {
         if ((state === "finished" || state === "failed") && typeof keeper !== "undefined") keeper.flash()
     }
     onFracChanged: showOnTaskbar()
+    onWaitingChanged: showOnTaskbar()
     function phaseText() {
         if (!prog) return "Connecting to the servers…"
+        if (waiting) return (waitWhy || "Waiting for the connection.") + " The test goes on by itself."
         if (prog.phase === "probes") return "Lookups finished. Timing connections to the website addresses each server returned…"
         if (prog.phase === "owners") return "Identifying the networks of the returned addresses… " + prog.owners_done + " of " + prog.owners_total + "."
         // the counts are in the Lookups tile, so this line says what the test is doing
@@ -75,7 +84,7 @@ Page {
                 level: 3
                 eyebrow: pg.state === "finished" ? "Finished" : pg.state === "failed" ? "Stopped" : "Testing"
                 title: pg.state === "finished" ? "Test finished" : pg.state === "failed" ? "Test stopped by an error"
-                       : (pg.app && pg.app.detected ? pg.app.detected.network.name : "")
+                       : pg.waiting ? "Paused" : pg.netName
                 helpTitle: "How does Resolvent keep the test fair?"
                 helpBody: "Every server gets the same domains in a random order at the same pace. Half of the domains are looked up 8 at a time, as when a page opens. Resolvent also pings the router every second. Lookups from moments when the router was slow or many servers lost packets are set aside for every server."
             }
@@ -96,9 +105,9 @@ Page {
                     Radar {
                         anchors.fill: parent
                         ticks: 60
-                        sweep: pg.state === "running"
+                        sweep: pg.state === "running" && !pg.waiting
                         progress: !pg.prog || pg.prog.phase !== "dns" ? (pg.prog ? 1 : 0) : pg.frac
-                        arcColor: pg.state === "stopping" ? theme.c.amb : theme.c.acc
+                        arcColor: pg.state === "stopping" || pg.waiting ? theme.c.amb : theme.c.acc
                         blips: pg.board.slice(0, 8).map(function (b, i) {
                             // in the outer band, so no blip sits under the clock in the middle; faster is farther in
                             return {a: (i * 0.137 + 0.05) % 1, r: b.median_ms ? 0.62 + 0.33 * b.median_ms / pg.boardMax : 0.95, good: i === 0} })
@@ -111,7 +120,7 @@ Page {
                                text: pg.prog ? pg.clock(pg.prog.elapsed_s) + (gauge.total > 0 ? " of " + pg.clock(gauge.total) : "") : "0:00"
                                color: theme.c.tx; font.pixelSize: Math.round(22 * theme.text); font.weight: Font.Bold }
                         Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
-                               text: !pg.prog ? "Starting…" : pg.prog.phase !== "dns" ? "Checking answers…"
+                               text: !pg.prog ? "Starting…" : pg.waiting ? "Paused for " + pg.clock(pg.waiting.s) : pg.prog.phase !== "dns" ? "Checking answers…"
                                      : pg.prog.eta_s != null ? "About " + Math.max(1, Math.round(pg.prog.eta_s / 60)) + " min left" : "Testing…"
                                color: theme.c.tx2; font.pixelSize: Math.round(12 * theme.text) }
                     }

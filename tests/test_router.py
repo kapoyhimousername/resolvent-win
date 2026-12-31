@@ -11,7 +11,7 @@ from datetime import datetime
 
 import pytest
 
-from resolvent import config, networks, plan, session, winnet
+from resolvent import config, netcheck, networks, plan, session, winnet
 from resolvent.engine.main import Engine
 from resolvent.router import facts, gate, guard, link, overlay, schedule, section, vault
 from tests.fakenet import MISSING_ZONE, Behavior
@@ -374,6 +374,11 @@ async def router(monkeypatch, store):
     monkeypatch.setattr(gate, "HASH", b"")
     monkeypatch.setattr(gate, "digest", lambda pin, salt=b"": hashlib.sha256(pin.encode()).digest())
     monkeypatch.setattr(section.safety, "check", lambda snap: section.safety.SafetyReport())
+
+    async def examined(protocols, family):
+        return netcheck.Checks(blocked={"doq": "This network refuses DoQ on UDP port 853."} if "doq" in protocols else {})
+
+    monkeypatch.setattr(section.netcheck, "examine", examined)
     yield r
     config.OVERLAYS.pop("router", None)
     await r.stop()
@@ -420,6 +425,7 @@ async def test_set_up_then_everything_is_there_after_a_restart_with_the_pin(rout
     ok, st = await set_up(e)
     assert ok, st
     assert st["ready"] and st["here"] and st["kept"] and len(st["facts"]["upstreams"]) == 3, st["findings"]
+    assert list(st["barred"]) == ["doq"]
     ok, cat = await ask(e, "config", scope="router")
     assert ok and any(r["id"] == "router-smartdns" for r in cat["resolvers"])
     ok, main = await ask(e, "config")

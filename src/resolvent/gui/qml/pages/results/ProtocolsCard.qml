@@ -22,7 +22,7 @@ Card {
     // As many of the best addresses as fit beside the site names (one at least).
     readonly property var siteCols: ranked.slice(0, Math.max(1, Math.min(4, Math.floor((width - 40 - 150 * theme.text) / (56 * theme.text + 8)))))
     Layout.fillWidth: true
-    visible: bestPer.length > 0
+    visible: !hide && (bestPer.length > 0)
     Heading { eyebrow: "By protocol"; title: "Fastest server for each protocol"
               helpTitle: "Why compare protocols?"
               helpBody: "Devices support different protocols. Many routers support only unencrypted DNS. Phones support DNS over TLS (DoT) or DNS over HTTPS (DoH). Encrypted DNS takes longer because it has to open connections. It hides lookups from the internet provider." }

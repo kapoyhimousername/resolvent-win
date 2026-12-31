@@ -41,7 +41,7 @@ Popup {
         app.call("network_update", {name: nameField.text, kind: kind, peak_hours: [peakFrom, peakTo]}, function (ok, d) {
             if (!ok) { ed.error = d; return }
             var det = ed.app.detected
-            ed.app.detected = {snapshot: det.snapshot, network: d, wifi: det.wifi}
+            ed.app.detected = {snapshot: det.snapshot, network: d, wifi: det.wifi, router: det.router}
             ed.close()
         })
     }

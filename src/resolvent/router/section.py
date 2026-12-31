@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from .. import config, plan, safety, session
+from .. import config, netcheck, plan, safety, session
 from . import guard, overlay, schedule, vault
 from .facts import Facts, FactsError, State, Upstream, parse
 from .gate import Gate
@@ -57,6 +57,7 @@ class Section:
         self.last: State | None = None
         self.checked = 0.0
         self.findings: list[dict[str, str]] = []
+        self.barred: dict[str, str] = {}        # protocol -> why it cannot be tested on this network
 
     # ------------------------------------------------------------ state
     def require(self) -> None:
@@ -88,7 +89,7 @@ class Section:
                 "fingerprints": self.setup.get("fingerprints", []), "user": self.setup.get("user", "root"),
                 "adguard_user": self.setup.get("adguard_user", "admin"), "kept": bool(self.setup.get("kept")),
                 "note": self.vault.note, "facts": self.facts.to_dict() if self.facts else None,
-                "modem": self.setup.get("modem", DEFAULT_MODEM), "findings": self.findings,
+                "modem": self.setup.get("modem", DEFAULT_MODEM), "findings": self.findings, "barred": self.barred,
                 "ready": bool(self.findings) and not any(f["level"] == "stop" for f in self.findings)
                          and time.monotonic() - self.checked < 3600,
                 "ask_password": bool((self.link and self.link.refused) or (self.adguard and self.adguard.refused)),
@@ -237,6 +238,10 @@ class Section:
             if rep.vpn_is_route:
                 say("stop", "A VPN carries the traffic of this PC. Disconnect it before the test.")
             await self._check_router(say, found)
+            res = await netcheck.examine(["dot", "doh", "doh3", "doq"], "ipv4")
+            self.barred = {p: why for p, why in res.blocked.items() if "/" not in p}
+            if not res.internet and not any(f["level"] == "stop" for f in found):
+                say("stop", "The internet cannot be reached from this PC.")
         self.findings, self.checked = found, time.monotonic()
         return self.state()
 

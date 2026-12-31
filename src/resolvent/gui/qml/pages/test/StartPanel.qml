@@ -17,10 +17,7 @@ Item {
             id: dial
             // the scope takes the spare height, and leaves when the window is too low for it
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(sp.width - 36, 230)
-            Layout.fillHeight: true
-            Layout.maximumHeight: sp.width - 20
-            Layout.minimumHeight: 84 * theme.text
+            Layout.preferredHeight: Math.max(84 * theme.text, Math.min(sp.width - 36, sp.height - 330 * theme.text))
             Radar {
                 anchors.centerIn: parent
                 width: Math.min(parent.width, parent.height); height: width
@@ -41,17 +38,21 @@ Item {
             Layout.fillWidth: true
             spacing: 6
             Repeater {
-                model: [{k: "Servers", v: sp.est ? String(sp.est.units) : "–"},
+                model: [{k: "Resolvers", v: String(sp.pg.picked.length)},
+                        {k: "Protocols", v: sp.pg.usable().length ? ["udp", "tcp", "dot", "doh", "doh3", "doq"].filter(function (p) { return sp.pg.usable().indexOf(p) >= 0 }).map(sp.pg.protoName).join(", ") : "None"},
+                        {k: "Over", v: ({ipv4: "IPv4", ipv6: "IPv6", both: "IPv4 and IPv6"})[sp.pg.family]},
+                        {k: "Servers", v: sp.est ? String(sp.est.units) : "–"},
                         {k: "Lookups", v: sp.est ? sp.est.queries.toLocaleString(Qt.locale(), "f", 0) : "–"},
                         {k: "Data", v: sp.est ? sp.est.data_mb + " MB" : "–"}]
                 delegate: RowLayout {
                     required property var modelData
                     Layout.fillWidth: true
-                    Text { text: modelData.k; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text); Layout.fillWidth: true }
-                    Text { text: modelData.v; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold }
+                    Text { text: modelData.k; color: theme.c.tx3; font.pixelSize: Math.round(13 * theme.text); Layout.alignment: Qt.AlignTop }
+                    Text { text: modelData.v; color: theme.c.tx; font.pixelSize: Math.round(13 * theme.text); font.weight: Font.DemiBold; Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; wrapMode: Text.Wrap }
                 }
             }
         }
+        Item { Layout.fillHeight: true }
         Text {
             visible: text !== ""
             text: sp.pg.why !== "" ? sp.pg.why + "." : sp.pg.skippedText

@@ -378,6 +378,55 @@ def shoot(app: Any, main: Any, folder: str, name: str, pages: tuple[str, ...] | 
     main.theme.setMode("auto")
 
 
+def _router_pages(app: Any, main: Any, shots: str, catalog: Any) -> tuple[list[str], list[str]]:
+    """The hidden section with made-up states, the normal page while it is open, and its two dialogs."""
+    from resolvent.gui import sampledata
+
+    problems, elided = [], []
+    sizes = by_width(zones(main.window.devicePixelRatio()))
+    detected = sampledata.networks()[-1][1]
+    main.window.setProperty("detected", dict(detected, router={"open": True, "here": True}))
+    main.window.setProperty("routerCatalog", catalog)
+    for name, state in sampledata.router_states():
+        main.window.setProperty("router", state)
+        main.window.setProperty("page", "router")
+        _wait(app, 0.6)
+        page = find(main, "routerTestPage")
+        if page is not None and state.get("set_up"):
+            QMetaObject.invokeMethod(page, "openAll", Q_ARG("QVariant", True))
+        for pages in (("router",), ("test",)) if state.get("set_up") else (("router",),):
+            p, e = sweep(app, main, pages=pages, sizes=sizes)
+            problems += [x.replace(f"{pages[0]} ", f"{pages[0]} ({name}) ", 1) for x in p]
+            elided += e
+        if shots:
+            main.window.setProperty("page", "router")
+            shoot(app, main, shots, f"router-{name}", None)
+        if page is not None:
+            QMetaObject.invokeMethod(page, "openAll", Q_ARG("QVariant", False))
+    main.window.setProperty("router", {"open": False})
+    main.window.setProperty("page", "about")
+    for dialog, opener in (("unlockDialog", "begin"), ("offlineDialog", "open")):
+        d = main.window.findChild(QObject, dialog)
+        if d is None:
+            problems.append(f"{dialog} was not found, so it was not checked")
+            continue
+        if dialog == "offlineDialog":
+            d.setProperty("waiting", {"kind": "internet", "s": 14100})
+        QMetaObject.invokeMethod(d, opener)
+        for w, h in sizes:
+            main.resize(w, h)
+            _wait(app, 0.15)
+            p, e = check(main.window.contentItem(), f"{dialog} {w}x{h}")
+            problems += p
+            elided += e
+        if shots:
+            shoot(app, main, shots, dialog, None)
+        QMetaObject.invokeMethod(d, "close")
+        _wait(app, 0.4)
+    main.window.setProperty("page", "test")
+    return problems, elided
+
+
 def run(out_path: str | None = None, wait_s: float = 60.0) -> int:
     """The `--layout-check` command: build the window with the engine, fill each page (a sample test in
     progress, the four safety checks, the results of earlier tests if there are any), sweep every page at
@@ -443,6 +492,20 @@ def run(out_path: str | None = None, wait_s: float = 60.0) -> int:
             elided += en
             if shots:
                 shoot(app, main, shots, f"test-{name}", None)
+        # Every line of the Test page open, on the network with the most cards.
+        main.window.setProperty("detected", sampledata.networks()[0][1])
+        test_page = find(main, "testPage")
+        QMetaObject.invokeMethod(test_page, "openAll", Q_ARG("QVariant", True))
+        _wait(app, 0.5)
+        pn, en = sweep(app, main, pages=("test",), sizes=by_width(zones(main.window.devicePixelRatio())))
+        problems += [p.replace("test ", "test (lines open) ", 1) for p in pn]
+        elided += en
+        if shots:
+            shoot(app, main, shots, "test-open", None)
+        QMetaObject.invokeMethod(test_page, "openAll", Q_ARG("QVariant", False))
+        p4, e4 = _router_pages(app, main, shots, catalog)
+        problems += p4
+        elided += e4
         main.window.setProperty("detected", real)
         _wait(app, 0.5)
     # The network editor, at every size.
@@ -526,19 +589,21 @@ def run(out_path: str | None = None, wait_s: float = 60.0) -> int:
         summ = summ.toVariant() if hasattr(summ, "toVariant") else summ
         if summ and summ.get("units"):
             results.setProperty("pickedUid", summ["units"][0]["uid"])
-        for view in ("tests", "compare", "decide"):
+        for view, part in (("tests", "overview"), ("tests", "charts"), ("tests", "table"), ("compare", "overview"), ("decide", "overview")):
             results.setProperty("view", view)
+            results.setProperty("part", part)
             if view == "compare":
                 cmp_view = find(main, "compareView")
                 if cmp_view is not None:
                     QMetaObject.invokeMethod(cmp_view, "pickFirst", Q_ARG("QVariant", 4))
             _wait(app, 1.5)
             pv, ev = sweep(app, main, pages=("results",), sizes=by_width(zones(main.window.devicePixelRatio())))
-            problems += [p.replace("results ", f"results ({view}) ", 1) for p in pv]
+            problems += [p.replace("results ", f"results ({view} {part}) ", 1) for p in pv]
             elided += ev
             if shots:
-                shoot(app, main, shots, f"results-{view}", None)
+                shoot(app, main, shots, f"results-{view}-{part}", None)
         results.setProperty("view", "tests")
+        results.setProperty("part", "overview")
     if shots:
         shoot(app, main, shots, "page", ("test", "results", "settings", "about"))
     main.backend.runEvent.emit({"type": "started", "run_dir": "x", "estimate": {}})

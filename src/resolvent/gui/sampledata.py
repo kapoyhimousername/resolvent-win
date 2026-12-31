@@ -210,3 +210,23 @@ def networks() -> list[tuple[str, dict[str, Any]]]:
                              "CONVERGE-AS Converge ICT Solutions Inc., PH", dns=["192.168.254.1"],
                              dhcp=["192.168.254.1"])),
     ]
+
+
+def router_states() -> list[tuple[str, dict[str, Any]]]:
+    """States of the hidden section, as router/section.py gives them, with made-up values."""
+    now = time.time()
+    facts = {"model": "GL.iNet GL-MT6000", "system": "OpenWrt 24.10.8 r29233-443ec4032a", "adguard": "0.107.78", "smartdns": "1.2026.08.05-1",
+             "download": "340000", "upload": "300000", "upstreams": [
+                 {"name": "AdGuard_Unfiltered", "ip": "203.0.113.140", "host": "unfiltered.adguard-dns.example.com", "path": "/dns-query"},
+                 {"name": "Google", "ip": "203.0.113.4", "host": "dns.example.net", "path": "/dns-query"}]}
+    full = {"open": True, "set_up": True, "here": True, "host": "192.168.254.1", "fingerprints": ["SHA256:" + "aB3+" * 10 + "x/w"],
+            "user": "root", "adguard_user": "admin", "kept": True, "note": "", "ready": True, "ask_password": False, "facts": facts,
+            "modem": ["4:28", "4:40"], "findings": [{"level": "ok", "text": "The router is ready. SmartDNS uses 2 servers."}],
+            "barred": {"dot": "This network refuses DoT on TCP port 853.", "doq": "This network refuses DoQ on UDP port 853."},
+            "schedule": [{"label": "The router changes its speed limit", "kind": "speed", "from": now + 9000, "to": now + 9480},
+                         {"label": "The modem's power is cut", "kind": "modem", "from": now + 52000, "to": now + 52720}]}
+    trouble = dict(full, ready=False, kept=False, ask_password=True,
+                   note="The password store of this PC cannot be used (NoKeyringError). The passwords stay until Resolvent closes.",
+                   findings=[{"level": "stop", "text": "Another device answers at this address. Its key is SHA256:" + "aB3+" * 10
+                              + "x/w. No password was sent."}, {"level": "info", "text": "The servers of SmartDNS changed since the last check. The test uses the new ones."}])
+    return [("setup", dict(full, set_up=False, facts=None, findings=[])), ("ready", full), ("trouble", trouble)]

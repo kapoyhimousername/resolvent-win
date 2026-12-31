@@ -12,7 +12,7 @@ Card {
     readonly property real max: Math.max.apply(null, rows.map(function (u) { return u.popular_p99 || u.popular_p90 || 0 }).concat([1]))
     readonly property bool narrow: width < 640 * theme.text
     Layout.fillWidth: true
-    visible: rows.length > 0
+    visible: !hide && (rows.length > 0)
     Heading { eyebrow: "Variation"; title: "Consistency"
               helpTitle: "How do I read this chart?"
               helpBody: "Each row shows lookups of common domains on one server. The dot is the median. The bar reaches the slowest 10%. The thin line reaches the slowest 1%. A short bar and line mean steady lookup times." }

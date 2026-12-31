@@ -17,6 +17,7 @@ Rectangle {                         // a Rectangle on purpose: the layout check 
     default property alias content: body.data
     property alias deco: decoLayer.data
     property int level: 2
+    property bool hide: false       // the view that holds this card is not the one shown
     property int pad: level >= 3 ? 24 : 20
     property int gap: 12
     property color tint: "transparent"

@@ -12,6 +12,7 @@ Popup {
     property var app: null
     property string error: ""
     property string editingId: ""
+    readonly property string scope: settingsPage.scope      // the list this resolver goes into
     property string filtering: "none"
     property var original: []         // the endpoints before this edit, to keep their 'optional' marks
     property var checked: ({lines: [], pins: [], errors: 0, servers: 0, protocols: []})
@@ -94,7 +95,7 @@ Popup {
     }
     function check() {
         probing = true; probe = null
-        app.call("server_check", {text: linesBox.text + "\n", family: "ipv4"}, function (ok, d) {
+        app.call("server_check", {scope: ed.scope, text: linesBox.text + "\n", family: "ipv4"}, function (ok, d) {
             ed.probing = false
             if (ok) ed.probe = d; else ed.error = d
         })
@@ -107,9 +108,9 @@ Popup {
     }
     function save() {
         error = ""
-        app.call("resolver_save", {resolver: build(), "new": editingId === ""}, function (ok, d) {
+        app.call("resolver_save", {scope: ed.scope, resolver: build(), "new": editingId === ""}, function (ok, d) {
             if (!ok) { ed.error = d; return }
-            ed.app.catalog = d
+            if (ed.scope === "router") ed.app.routerCatalog = d; else ed.app.catalog = d
             ed.saved()
             ed.close()
         })

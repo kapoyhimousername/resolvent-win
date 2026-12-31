@@ -87,7 +87,7 @@ ColumnLayout {
                               text: row.r.hidden ? "Show" : "Hide"
                               tip: row.r.hidden ? "Shows this resolver on the Test page again" : "Removes this resolver from the Test page and from tests"
                               onClicked: sec.page.apply("resolver_hide", {id: row.r.id, hidden: !row.r.hidden}) }
-                        Btn { visible: row.r.kind !== "network"; text: "Copy"
+                        Btn { visible: row.r.kind !== "network" && row.r.kind !== "router"; text: "Copy"
                               tip: "Starts a new resolver with a copy of these servers"
                               onClicked: resolverEditor.begin(row.r.resolver, true) }
                         Btn { visible: row.r.source !== "built in"; text: "Edit"

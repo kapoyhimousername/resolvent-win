@@ -46,12 +46,53 @@ def rename(font: TTFont, family: str, weight: int) -> None:
     font["head"].macStyle = 1 if style == "Bold" else 0
 
 
+def even_numbers(font: TTFont) -> None:
+    """Take the kerning out of numbers. The font pulls "1.1" together by a quarter of an em, which makes the dots of
+    an IP address hard to see. A subtable of its own at the front holds 0 for each pair of digits and points."""
+    from fontTools.ttLib.tables import otTables as ot
+
+    cmap = font.getBestCmap()
+    glyphs = [cmap[ord(c)] for c in "0123456789.,:"]
+    order = font.getReverseGlyphMap()
+    glyphs.sort(key=order.__getitem__)
+    st = ot.PairPos()
+    st.Format = 1
+    st.Coverage = ot.Coverage()
+    st.Coverage.glyphs = list(glyphs)
+    st.ValueFormat1, st.ValueFormat2 = 4, 0         # 4: the advance width
+    st.PairSet = []
+    for _ in glyphs:
+        ps = ot.PairSet()
+        ps.PairValueRecord = []
+        for second in glyphs:
+            r = ot.PairValueRecord()
+            r.SecondGlyph, r.Value1, r.Value2 = second, ot.ValueRecord(), None
+            r.Value1.XAdvance = 0
+            ps.PairValueRecord.append(r)
+        ps.PairValueCount = len(ps.PairValueRecord)
+        st.PairSet.append(ps)
+    st.PairSetCount = len(st.PairSet)
+    gpos = font["GPOS"].table
+    kern = {i for fr in gpos.FeatureList.FeatureRecord if fr.FeatureTag == "kern" for i in fr.Feature.LookupListIndex}
+    for i in kern:
+        lookup = gpos.LookupList.Lookup[i]
+        if lookup.LookupType == 9:
+            ext = ot.ExtensionPos()
+            ext.Format, ext.ExtensionLookupType, ext.ExtSubTable = 1, 2, st
+            lookup.SubTable.insert(0, ext)
+        elif lookup.LookupType == 2:
+            lookup.SubTable.insert(0, st)
+        lookup.SubTableCount = len(lookup.SubTable)
+
+
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     for source, family, axes, weights in CUTS:
         for w in weights:
             font = instancer.instantiateVariableFont(TTFont(SOURCE / source), {**axes, "wght": w})
             rename(font, family, w)
+            if "GPOS" in font:
+                even_numbers(font)
             for tag in ("STAT", "avar", "MVAR", "HVAR"):
                 if tag in font:
                     del font[tag]

@@ -75,17 +75,47 @@ Window {
             }
         }
         function onEngineFailed(reason) { win.fatal = reason }
-        function onNetworkEvent(d) { win.detected = null; win.detect() }
+        function onNetworkEvent(d) {
+            // During a test the page keeps the network it started with. The engine decides whether the test goes on.
+            if (d.test_running) return
+            win.detected = null; win.detect()
+        }
     }
     property string fatal: ""
     property var runInfo: null        // the reply to "start": run folder, estimate, skipped
     property var lastRun: ""          // the folder name of the test that finished last
-    function startChecks(profile, choices) { checks.begin(profile, choices) }
+    function startChecks(profile, choices, scope) { checks.begin(profile, choices, scope) }
     function editNetwork(n) { netEditor.edit(n) }
-    function openSettings(section) { settingsPage.show(section); page = "settings" }
+    function openSettings(section, scope) { settingsPage.scope = scope || "main"; settingsPage.show(section); page = "settings" }
     function runStarted(info) { runInfo = info; running = true; page = "running" }
     function detect() {
-        win.call("detect", {}, function (ok, d) { if (ok) win.detected = d; else win.fatal = d })
+        win.call("detect", {}, function (ok, d) { if (!ok) { win.fatal = d; return }
+            win.detected = d
+            // the section can move with the PC to another network and back
+            if (win.router.open) win.call("router_state", {}, function (ok2, st) { if (ok2) win.setRouter(st) })
+        })
+    }
+
+    // ---- the hidden section for the owner's router. Closed until the PIN was entered, and again after a restart.
+    property var router: ({open: false})            // router/section.py, state()
+    property var routerCatalog: null
+    readonly property bool routerHere: router.open && !!router.here && !!router.set_up
+    function setRouter(st) {
+        var opened = st.open && !router.open
+        router = st
+        if (!st.open) { routerCatalog = null; if (page === "router") page = "test"; return }
+        if (st.set_up) win.call("config", {scope: "router"}, function (ok, d) { if (ok) win.routerCatalog = d })
+        if (opened) page = "router"
+    }
+    function checkRouter() { routerPage.check() }
+    readonly property bool reminding: side.reminding        // the version number shimmers (Sidebar.qml)
+    property int knocks: 0                          // presses on the version number in About
+    Timer { id: knockTimer; interval: 3000; onTriggered: win.knocks = 0 }
+    function knock() {
+        knocks += 1; knockTimer.restart()
+        if (knocks < 7) return
+        knocks = 0
+        if (router.open) page = "router"; else unlock.begin()
     }
 
     // ---- canvas tint over Mica (opaque when Mica is not available)
@@ -145,10 +175,11 @@ Window {
                 StackLayout {
                     id: pages
                     anchors.fill: parent
-                    currentIndex: ["test", "running", "results", "settings", "about"].indexOf(win.page)
-                    TestPage { app: win }
-                    RunningPage { app: win }
+                    currentIndex: ["test", "running", "results", "router", "settings", "about"].indexOf(win.page)
+                    TestPage { app: win; closed: win.routerHere }
+                    RunningPage { id: runningPage; app: win }
                     ResultsPage { app: win }
+                    RouterPage { id: routerPage; app: win }
                     SettingsPage { id: settingsPage; app: win }
                     AboutPage { app: win }
                 }
@@ -159,13 +190,17 @@ Window {
 
     // ---- the opening panel and the dialogs: the window behind them is blurred (frosted), so the panel in
     // front is the one thing in focus. The blur eases in and out with a dialog.
-    readonly property bool veiled: opening.visible || checks.shown || netEditor.visible || resolverEditor.visible
+    readonly property bool veiled: opening.visible || checks.shown || netEditor.visible || resolverEditor.visible || unlock.visible || offline.visible
     property real veil: veiled ? 1 : 0
     Behavior on veil { enabled: motion.on; NumberAnimation { duration: motion.slow; easing.type: Easing.OutCubic } }
+    // The picture takes the place of the window while it is blurred. Without that, sharp text shines through where the
+    // window has no background of its own (the sidebar).
+    readonly property bool blurred: veil > 0.01 && GraphicsInfo.api !== GraphicsInfo.Software
+    ShaderEffectSource { id: still; anchors.fill: shell; sourceItem: win.blurred ? shell : null; hideSource: win.blurred; live: true; visible: false }
     MultiEffect {
         anchors.fill: shell
-        source: shell
-        visible: win.veil > 0.01 && GraphicsInfo.api !== GraphicsInfo.Software
+        source: still
+        visible: win.blurred
         blurEnabled: true; blur: opening.visible ? 1.0 : 0.55 * win.veil; blurMax: 48
     }
     Rectangle {
@@ -228,6 +263,8 @@ Window {
     }
 
     SafetyChecks { id: checks; app: win }
+    UnlockDialog { id: unlock; objectName: "unlockDialog"; app: win; behind: shell }
+    OfflineDialog { id: offline; objectName: "offlineDialog"; app: win; behind: shell; waiting: runningPage.waiting }
     NetworkEditor { id: netEditor; objectName: "networkEditor"; app: win }
     ResolverEditor { id: resolverEditor; objectName: "resolverEditor"; app: win }
 }

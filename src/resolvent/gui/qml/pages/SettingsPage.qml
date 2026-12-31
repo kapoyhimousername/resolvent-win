@@ -13,6 +13,11 @@ Page {
     objectName: "settingsPage"
     property var app: null
     property string section: "resolvers"
+    property string scope: "main"           // whose settings: normal tests ("main") or the router section ("router")
+    readonly property bool two: !!app && app.router.open && !!app.router.set_up
+    onTwoChanged: if (!two) scope = "main"
+    onScopeChanged: { error = ""; note = ""; st = null; list = []; if (app && app.catalog) load() }
+    function ask(cmd, params, cb) { app.call(cmd, Object.assign({scope: pg.scope}, params), cb) }
     property var list: []             // resolver_list
     property var st: null             // settings_get
     property string error: ""
@@ -26,18 +31,18 @@ Page {
         {id: "limits", name: "Limits and scoring", tip: "Lookup speed limits, the Custom test and scoring rules"},
         {id: "look", name: "Appearance and files", tip: "Color theme and the folders Resolvent uses"}]
     function load() {
-        app.call("resolver_list", {}, function (ok, d) { if (ok) pg.list = d; else pg.error = d })
-        app.call("settings_get", {}, function (ok, d) { if (ok) pg.st = d; else pg.error = d })
+        ask("resolver_list", {}, function (ok, d) { if (ok) pg.list = d; else pg.error = d })
+        ask("settings_get", {}, function (ok, d) { if (ok) pg.st = d; else pg.error = d })
     }
     // Save through the engine. Settings replies carry the new settings, resolver replies the new catalog.
     // Either way the catalog is read again, so the Test page shows the change at once.
     function apply(cmd, params, done) {
         error = ""; note = ""
-        app.call(cmd, params, function (ok, d) {
+        ask(cmd, params, function (ok, d) {
             if (!ok) { pg.error = d; if (done) done(false, d); return }
             if (d && d.limits !== undefined) pg.st = d
-            pg.app.call("config", {}, function (ok2, c) { if (ok2) pg.app.catalog = c })
-            app.call("resolver_list", {}, function (ok3, l) { if (ok3) pg.list = l })
+            pg.ask("config", {}, function (ok2, c) { if (!ok2) return; if (pg.scope === "router") pg.app.routerCatalog = c; else pg.app.catalog = c })
+            pg.ask("resolver_list", {}, function (ok3, l) { if (ok3) pg.list = l })
             pg.note = "Saved."
             if (done) done(true, d)
         })
@@ -59,6 +64,9 @@ Page {
             Text { id: settingsTitle; text: "Settings"; color: theme.c.tx; font.pixelSize: Math.round(26 * theme.text); font.weight: Font.Bold
                    width: parent.width; wrapMode: Text.Wrap; anchors.verticalCenter: parent.verticalCenter }
         }
+        Seg { visible: pg.two; current: pg.scope; onPicked: function (id) { pg.scope = id }
+              items: [{id: "main", name: "Normal tests", tip: "Settings for every network"},
+                      {id: "router", name: "My router", tip: "Settings for the test of your router. They share nothing with the normal tests."}] }
         Seg { items: pg.sections; current: pg.section; onPicked: function (id) { pg.section = id } }
         Rectangle {
             visible: pg.error !== "" || pg.note !== ""

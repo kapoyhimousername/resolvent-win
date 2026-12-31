@@ -53,10 +53,11 @@ Card {
     }
     Notice {                // DNS typed in on this PC
         visible: !!nc.snap && !!nc.snap.adapter && nc.snap.adapter.dns_manual
-        text: nc.snap && nc.snap.adapter ? "DNS servers are set by hand on this PC (" + nc.snap.dns.join(", ") + "). They do not affect the test. "
-              + (nc.snap.adapter.dns_dhcp.length ? "Your router gives devices " + nc.snap.adapter.dns_dhcp.join(", ") + ", and these are tested as Automatic DNS."
-                                                 : "The servers your router gives devices could not be read, so Automatic DNS is tested with the servers this PC uses.") : ""
-        button: "Open network settings"
+        tone: "info"
+        text: nc.snap && nc.snap.adapter ? "This PC has its own DNS servers (" + nc.snap.dns.join(", ") + "). "
+              + (nc.snap.adapter.dns_dhcp.length ? "The test uses the ones of your router, which your other devices get."
+                                                 : "The ones your router gives devices could not be read, so the test uses the servers of this PC.") : ""
+        button: "Network settings"
         buttonTip: (backend.windows ? "Opens Windows Settings > Network & internet." : "Opens the network settings.") + " DNS servers are set in each connection's properties."
         onPressed: backend.openSettings(nc.cable ? "ethernet" : "wifi")
     }

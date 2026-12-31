@@ -38,7 +38,7 @@ Item {
         var ids = cat.resolvers.map(function (r) { return r.id })
         if (!chosen) {
             var kept = backend.loadUi()["choices_" + scope]     // what was chosen last time, where it still exists
-            picked = kept && kept.picked ? kept.picked.filter(function (id) { return ids.indexOf(id) >= 0 }) : defaults
+            picked = kept && kept.picked ? kept.picked.filter(function (id) { return ids.indexOf(id) >= 0 }) : cat.resolvers.filter(function (r) { return r["default"] }).map(function (r) { return r.id })     // not `defaults`: it may not have followed yet
             family = kept && kept.family && scope === "main" ? kept.family : scope === "main" ? cat.settings.default_family : "ipv4"
             if (kept && kept.protocols && kept.protocols.length) protocols = kept.protocols
             if (kept && kept.profile) profile = kept.profile
@@ -159,9 +159,11 @@ Item {
                         glyph: "lock"; title: "Protocols"
                         now: pg.usable().length ? pg.cat ? ["udp", "tcp", "dot", "doh", "doh3", "doq"].filter(function (p) { return pg.usable().indexOf(p) >= 0 }).map(pg.protoName).join(", ") : "" : "None selected"
                         warn: pg.usable().length === 0
-                        Flow {
+                        GridLayout {
                             Layout.fillWidth: true
-                            spacing: 8
+                            columns: pg.cardInner >= 6 * 118 * theme.text ? 6 : pg.cardInner >= 3 * 128 * theme.text ? 3 : 2
+                            columnSpacing: 8; rowSpacing: 8
+                            uniformCellWidths: true
                             Repeater {
                                 model: [
                                     {id: "udp", name: "UDP", port: "port 53", tip: "Unencrypted DNS over UDP. Routers and most devices use it by default."},
@@ -173,6 +175,7 @@ Item {
                                 ]
                                 delegate: CheckChip {
                                     required property var modelData
+                                    Layout.fillWidth: true; Layout.fillHeight: true
                                     title: modelData.name; sub: pg.barred[modelData.id] || modelData.port; tip: modelData.tip
                                     enabled: !pg.barred[modelData.id]
                                     on: enabled && pg.protocols.indexOf(modelData.id) >= 0
@@ -268,6 +271,7 @@ Item {
         id: panel
         pg: pg
         visible: pg.wide
+        opacity: pg.closed ? 0.6 : 1
         anchors { right: parent.right; top: parent.top; bottom: parent.bottom; rightMargin: 20; topMargin: 24; bottomMargin: 20 }
         width: pg.panelWidth
     }

@@ -28,7 +28,7 @@ Card {
          tip: "Share of lookups that failed multiplied by the cost in Settings > Limits and scoring. A device waits that long before it tries again."}] : []
     readonly property real partSum: parts.reduce(function (a, p) { return a + p.v }, 0)
     Layout.fillWidth: true
-    visible: !!u
+    visible: !hide && (!!u)
     Heading { eyebrow: "Details"; title: dc.u ? dc.u.label : ""
               helpTitle: "How is the score made up?"
               helpBody: "The bar shows the parts that add up to the score. Point to a part to see what it is. Times below the bar are medians unless they say otherwise." }
