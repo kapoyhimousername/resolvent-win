@@ -86,6 +86,19 @@ Make a full private backup first. Links to old commits in `CHANGELOG.md`, the tr
 
 **To settle first:** nothing. If the plug's schedule changes before that release, take the times from the new schedule.
 
+## 5. An upstream of the router that Resolvent takes for another company
+
+**Found (1 January 2027):** in a check of 3.0.0 against the router's settings of that day. All seven upstreams, the ports and the schedule were read correctly. One company was not recognized.
+
+**In 3.0.0:** SmartDNS uses OpenDNS Sandbox as `sandbox.opendns.com` at 208.67.220.2. The built-in list has its DoH server under `doh.sandbox.opendns.com`. `overlay.apply` compares host name and path, finds no entry, and adds one with the host name as its operator. The test then has two OpenDNS Sandbox servers over DoH, one of "Cisco" and one of "sandbox.opendns.com". The rule of one server per company does not see that they belong together. In a simulation with made-up lookup times, the result named OpenDNS Sandbox as the best server to add although the router already uses it. A swap can name it for the same reason. Measured times are not affected, and nothing changes the router. Until the fix, turn off "OpenDNS Sandbox (unfiltered)" in the resolver list of My router and leave the router's own "OpenDNS_Sandbox" on.
+
+**What it needs:**
+
+1. In `src/resolvent/router/overlay.py`, look for the address of an upstream in every endpoint of the list when host name and path do not match. Take the operator from the entry that has it.
+2. Add a test to `tests/test_router.py`: the upstream at 208.67.220.2 gets the operator "Cisco".
+
+**To settle first:** nothing.
+
 ## How this file is kept
 
 When a later request is moved here, it gets its own numbered section with the same four parts: what was asked, what the current release does, what is needed, and what has to be settled first. When a release delivers an entry, the entry moves to `CHANGELOG.md` and to that release's notes in `docs/MANUAL.md`.
