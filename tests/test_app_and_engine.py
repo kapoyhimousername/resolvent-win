@@ -19,7 +19,81 @@ from resolvent.engine.link import EngineProcess
 def test_version_flag_writes_the_version(tmp_path):
     out = tmp_path / "v.txt"
     assert main(["--version", "--out", str(out)]) == 0
-    assert out.read_text().strip() == f"Resolvent {identity.VERSION}"
+    commit, date = identity.build()
+    assert out.read_text().strip() == f"Resolvent {identity.VERSION}" + (f" (build {commit} of {date})" if commit else "")
+
+
+def test_about_names_the_build(monkeypatch):
+    """A test build and the release have the same version number. The commit tells them apart."""
+    from resolvent.gui.bridge import Backend
+
+    monkeypatch.setattr(identity, "build", lambda: ("8d8ba06", "2026-12-31"))
+    assert Backend.identity(None)["build"] == "Build 8d8ba06 of 31 December 2026"
+    monkeypatch.setattr(identity, "build", lambda: ("", ""))
+    assert Backend.identity(None)["build"] == ""
+
+
+def test_a_new_default_resolver_joins_the_kept_selection():
+    """What was selected last time stays. A resolver that became a default since then is selected too, and one that the
+    person took out stays out."""
+    from PySide6.QtQml import QJSEngine
+
+    from resolvent.gui.app import QML_DIR, create_application
+
+    create_application(["test"])
+    page = (QML_DIR / "pages" / "TestPage.qml").read_text(encoding="utf-8")
+    body = page[page.index("function restored("):page.index("onNetChanged:")]
+    js = QJSEngine()
+    restored = js.evaluate(f"({body.strip()})")
+    assert restored.isCallable()
+    catalog = [{"id": f"r{i}", "default": i < 14} for i in range(20)]
+
+    def ask(kept):
+        return restored.call([js.toScriptValue(kept), js.toScriptValue(catalog)]).toVariant()
+
+    now, before = [f"r{i}" for i in range(14)], [f"r{i}" for i in range(12)]
+    assert ask(None) == now
+    assert ask({"picked": before}) == now                                               # the first test builds of 3.0.0
+    assert ask({"picked": before, "defaults": before}) == now                           # two new defaults
+    assert ask({"picked": ["r3", "r17"], "defaults": before}) == ["r3", "r17", "r12", "r13"]
+    assert ask({"picked": before[1:], "defaults": now}) == before[1:]                   # taken out, and it stays out
+    assert ask({"picked": ["r3", "gone"], "defaults": now}) == ["r3"]
+
+
+def test_the_presses_of_the_window_test_need_a_button_that_can_be_reached():
+    """hands.py finds a covered button and one that is switched off, and it presses a free one."""
+    from PySide6.QtCore import QObject, QUrl
+    from PySide6.QtQml import QQmlApplicationEngine
+
+    from resolvent.gui import hands
+    from resolvent.gui.app import create_application
+
+    qapp = create_application(["test"])
+    engine = QQmlApplicationEngine()
+    engine.loadData(b"""import QtQuick
+import QtQuick.Controls.Basic
+Window { width: 300; height: 200; visible: true
+    AbstractButton { objectName: "free"; property int n: 0; width: 100; height: 40; onClicked: n += 1 }
+    AbstractButton { objectName: "covered"; y: 60; width: 100; height: 40 }
+    MouseArea { y: 60; width: 200; height: 40 }
+    AbstractButton { objectName: "off"; y: 120; width: 100; height: 40; enabled: false } }""", QUrl())
+    window = engine.rootObjects()[0]
+    qapp.processEvents()
+
+    def press(name):
+        return hands.click(qapp, window, window.findChild(QObject, name))
+
+    assert press("free") == "" and window.findChild(QObject, "free").property("n") == 1
+    assert "another item lies over it" in press("covered") and "nothing takes the press" in press("off")
+    window.close()
+
+
+def test_the_settings_page_says_how_many_resolvers_there_are():
+    """The list is complete, and the page says so. The owner took a list of 36 for a part of a longer one."""
+    from resolvent.gui.app import QML_DIR
+
+    text = (QML_DIR / "pages" / "settings" / "ResolversSection.qml").read_text(encoding="utf-8")
+    assert "This is the whole list: " in text and "None is hidden." in text
 
 
 def test_engine_flag_without_link_is_refused():

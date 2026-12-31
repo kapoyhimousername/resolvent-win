@@ -108,7 +108,7 @@ Window {
         if (opened) page = "router"
     }
     function checkRouter() { routerPage.check() }
-    readonly property bool reminding: side.reminding        // the version number shimmers (Sidebar.qml)
+    readonly property bool inviting: side.inviting          // the version number in About shimmers (Sidebar.qml)
     property int knocks: 0                          // presses on the version number in About
     Timer { id: knockTimer; interval: 3000; onTriggered: win.knocks = 0 }
     function knock() {

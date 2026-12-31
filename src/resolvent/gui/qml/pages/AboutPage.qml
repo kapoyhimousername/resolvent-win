@@ -64,17 +64,58 @@ Page {
                     Layout.fillWidth: true
                     spacing: 4
                     Text { text: pg.me.name; color: theme.c.tx; font.family: theme.display; font.pixelSize: Math.round(30 * theme.text); font.weight: Font.ExtraBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                    // The version. Every press answers with a ring of light, wherever it lands in the 44 px around the
+                    // text. It counts when the button goes down, so a hand that slides or clicks fast loses no press.
+                    // From the third press on, one drop per press shows how far it is.
                     AbstractButton {
                         id: version
                         objectName: "versionNumber"
-                        implicitWidth: versionText.implicitWidth; implicitHeight: versionText.implicitHeight + 6
-                        focusPolicy: Qt.TabFocus
+                        property bool counted: false
+                        function tap() { ring.restart(); if (motion.on) nudge.restart(); if (pg.app) pg.app.knock() }
+                        Layout.leftMargin: -14; Layout.topMargin: -6; Layout.bottomMargin: -4
+                        implicitWidth: versionRow.implicitWidth + 28; implicitHeight: Math.max(44, versionRow.implicitHeight + 16)
+                        focusPolicy: Qt.TabFocus; hoverEnabled: true
                         Accessible.name: "Version " + pg.me.version
-                        onClicked: { if (motion.on) nudge.restart(); if (pg.app) pg.app.knock() }
-                        NumberAnimation { id: nudge; target: versionText; property: "scale"; from: 0.94; to: 1; duration: motion.normal; easing.type: Easing.OutBack; easing.overshoot: 3 }
-                        contentItem: Shimmer { id: versionText; text: "Version " + pg.me.version; size: 14; weight: Font.DemiBold; color: theme.c.tx2
-                                               run: pg.visible && !!pg.app && pg.app.reminding }
-                        background: FocusRing { control: version; round: 6 }
+                        onPressed: { counted = true; tap() }
+                        onClicked: { if (!counted) tap(); counted = false }       // a screen reader clicks without a press
+                        NumberAnimation { id: nudge; target: versionText; property: "scale"; from: 0.9; to: 1; duration: motion.normal; easing.type: Easing.OutBack; easing.overshoot: 3 }
+                        contentItem: Item {
+                            implicitWidth: versionRow.implicitWidth; implicitHeight: versionRow.implicitHeight
+                            Row {
+                                id: versionRow
+                                x: 14; anchors.verticalCenter: parent.verticalCenter
+                                spacing: 10
+                                Shimmer { id: versionText; objectName: "versionShimmer"; text: "Version " + pg.me.version; size: 14; weight: Font.DemiBold; color: theme.c.tx2
+                                          run: pg.visible && !!pg.app && pg.app.inviting }
+                                Row {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: 4
+                                    visible: opacity > 0; opacity: pg.app && pg.app.knocks >= 3 ? 1 : 0
+                                    Behavior on opacity { NumberAnimation { duration: motion.fast } }
+                                    Repeater {
+                                        model: 7
+                                        delegate: Rectangle { required property int index; width: 6; height: 6; radius: 3
+                                                              color: pg.app && index < pg.app.knocks ? theme.c.cyVivid : theme.c.track }
+                                    }
+                                }
+                            }
+                        }
+                        background: Rectangle {
+                            radius: height / 2
+                            color: version.down ? theme.c.track : version.hovered ? theme.c.well : "transparent"
+                            Behavior on color { enabled: motion.on; ColorAnimation { duration: motion.fast } }
+                            Rectangle {
+                                id: halo
+                                anchors.fill: parent; radius: parent.radius
+                                color: "transparent"; border.width: 2; border.color: theme.c.cyVivid; opacity: 0
+                                SequentialAnimation {
+                                    id: ring
+                                    PropertyAction { target: halo; property: "opacity"; value: 0.9 }
+                                    NumberAnimation { target: halo; property: "opacity"; to: 0; duration: 450; easing.type: Easing.OutCubic }
+                                }
+                            }
+                            FocusRing { control: version; round: height / 2 }
+                        }
                     }
                     Para { text: "Resolvent measures how fast and reliable DNS servers are on this PC's network. It recommends DNS servers for each of your devices." }
                 }
@@ -100,7 +141,7 @@ Page {
                       helpTitle: "Does Resolvent contact other servers?"
                       helpBody: "Only what a test needs, as the manual lists. It does not check for updates." }
             Para { text: "Test results stay on this PC, in " + backend.shortPaths.reports + ". Resolvent is free software under the GNU General Public License, version 3." }
-            Para { small: true; text: pg.me.copyright }
+            Para { objectName: "buildInfo"; small: true; text: (pg.me.build !== "" ? pg.me.build + ". " : "") + pg.me.copyright }
         }
         Item { Layout.preferredHeight: 16 }
     }

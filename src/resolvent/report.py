@@ -64,7 +64,7 @@ def unit_dict(u: UnitResult) -> dict[str, Any]:
 
 
 # Raised when the summary's wording or fields change, so saved tests are written again on opening.
-SUMMARY_FORMAT = 6
+SUMMARY_FORMAT = 7
 
 
 def judged_with(scoring: dict[str, Any], cfg: Config | None) -> str:

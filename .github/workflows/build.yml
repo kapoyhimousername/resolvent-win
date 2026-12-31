@@ -172,6 +172,17 @@ jobs:
           Get-Content $out
           if ($p.ExitCode -ne 0) { throw "The UI test failed with exit code $($p.ExitCode)" }
 
+      - name: Calculate the results of these tests a second time, with code that shares nothing with the app
+        run: python tests/recount.py (Get-ChildItem rvhome\reports\runs -Directory).FullName
+
+      - name: Use the installed app from outside, with the mouse of Windows (About, seven presses, PIN dialog)
+        timeout-minutes: 6
+        run: |
+          python -m pip install -q uiautomation pillow
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          $env:RESOLVENT_HOME = "$PWD\clickhome"
+          python tools/click_check.py "$env:LOCALAPPDATA\Programs\Resolvent\Resolvent.exe" "$PWD\desktop-shots"
+
       - name: Desktop screenshots of the installed app (Mica, transparency, maximize)
         timeout-minutes: 12
         continue-on-error: true
@@ -327,7 +338,10 @@ jobs:
         with:
           name: resolvent-fedora
           path: dist
-      - run: dnf -y install xorg-x11-server-Xvfb xprop mesa-dri-drivers xcb-util-cursor weston dbus-daemon gtk-update-icon-cache
+      - run: dnf -y install xorg-x11-server-Xvfb xprop mesa-dri-drivers xcb-util-cursor weston dbus-daemon gtk-update-icon-cache xdotool git
+      - uses: actions/checkout@v4
+        with:
+          path: source
       - name: Install the package the way the manual says
         run: dnf -y install ./dist/resolvent-*.rpm
       - name: Self-test
@@ -337,6 +351,12 @@ jobs:
           rpm -q --qf '%{VERSION}\n' resolvent | xargs -I{} grep -F "Resolvent {}" v.txt
           QT_QPA_PLATFORM=offscreen resolvent --self-test --out self.json || { cat self.json; exit 1; }
           python3 -c "import json; [print(c['status'], c['name'], c.get('detail', '')) for c in json.load(open('self.json'))['checks']]"
+      - name: A second build of the same version replaces the first with dnf reinstall
+        run: |
+          sed -i 's/COMMIT = .*/COMMIT = "0000000"/' /usr/share/resolvent/resolvent/build_info.py
+          dnf -y install ./dist/resolvent-*.rpm | tail -n 3; echo "after install: $(resolvent --version)"
+          dnf -y reinstall ./dist/resolvent-*.rpm | tail -n 3; echo "after reinstall: $(resolvent --version)"
+          resolvent --version | grep -F "(build ${GITHUB_SHA:0:7} "
       - name: A real Quick test over all six protocols
         run: |
           cd /tmp
@@ -350,7 +370,7 @@ jobs:
           print('protocols with a ranked result:', sorted(ok))
           assert {'udp', 'tcp', 'dot', 'doh'} <= ok
           PY
-      - name: A test through the window on X11, and the icon of the dock
+      - name: A test through the window on X11 with the mouse of the X server, and the icon of the dock
         run: |
           cd /tmp
           Xvfb :9 -screen 0 2560x1600x24 & sleep 2
@@ -359,7 +379,7 @@ jobs:
            id=$(xprop -root _NET_CLIENT_LIST 2>/dev/null | grep -o '0x[0-9a-f]*' | tail -1)
            for w in $id $(xwininfo -root -tree 2>/dev/null | grep -o '0x[0-9a-f]*'); do xprop -id "$w" WM_CLASS 2>/dev/null; done | sort -u | tee class.txt
            kill "$(cat pid)") || true
-          dbus-run-session -- timeout 900 resolvent --ui-test --out ui.json || { cat ui.json; exit 1; }
+          RESOLVENT_MOUSE=xdotool dbus-run-session -- timeout 900 resolvent --ui-test --out ui.json || { cat ui.json; exit 1; }
           python3 -c "import json; [print(s['step'], s['detail']) for s in json.load(open('/tmp/ui.json'))['steps']]"
       - name: The same on Wayland. The window names the .desktop file, and that file has its icon
         run: |
@@ -374,6 +394,8 @@ jobs:
           test "$id" = io.github.kapoyhimousername.Resolvent
           icon=$(sed -n 's/^Icon=//p' "/usr/share/applications/$id.desktop"); echo "icon: $icon"
           test "$icon" != network-workgroup && ls /usr/share/icons/hicolor/*/apps/"$icon".png
+      - name: Calculate the results of these tests a second time, with code that shares nothing with the app
+        run: python3 source/tests/recount.py /tmp/rv/reports/runs/*/
       - name: Layout at 125 and 150 percent on Wayland
         run: |
           cd /tmp
@@ -405,7 +427,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: sudo apt-get update -q && sudo apt-get install -yq xvfb dbus-x11 libegl1 libopengl0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 libxcb-randr0 libxcb-render-util0 desktop-file-utils > /dev/null
+      - run: sudo apt-get update -q && sudo apt-get install -yq xvfb dbus-x11 libegl1 libopengl0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 libxcb-randr0 libxcb-render-util0 desktop-file-utils xdotool > /dev/null
       - run: python -m pip install -q -e ".[build]"
       - run: packaging/linux/build.sh
       - name: Unpack, add to the menu, test, and remove
@@ -415,7 +437,8 @@ jobs:
           ls ~/.local/share/icons/hicolor/*/apps/io.github.kapoyhimousername.Resolvent.png
           export RESOLVENT_HOME=/tmp/rv
           QT_QPA_PLATFORM=offscreen ~/.local/bin/resolvent --self-test --out /tmp/self.json || { cat /tmp/self.json; exit 1; }
-          xvfb-run -a -s "-screen 0 2560x1600x24" dbus-run-session -- timeout 900 ~/.local/bin/resolvent --ui-test --out /tmp/ui.json || { cat /tmp/ui.json; exit 1; }
+          xvfb-run -a -s "-screen 0 2560x1600x24" env RESOLVENT_MOUSE=xdotool dbus-run-session -- timeout 900 ~/.local/bin/resolvent --ui-test --out /tmp/ui.json || { cat /tmp/ui.json; exit 1; }
+          python "$GITHUB_WORKSPACE/tests/recount.py" /tmp/rv/reports/runs/*/
           ./install.sh --remove
           test ! -e ~/.local/share/applications/io.github.kapoyhimousername.Resolvent.desktop && test ! -e ~/.local/bin/resolvent
       - uses: actions/upload-artifact@v4

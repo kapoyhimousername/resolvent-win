@@ -168,7 +168,7 @@ class Engine:
             out.append({"id": rid, "name": r.get("name", rid), "operator": r.get("operator", rid),
                         "kind": r.get("kind", "public"), "filtering": r.get("filtering", "none"),
                         "source": "changed" if rid in built_in and rid in mine else "yours" if rid in mine else "built in",
-                        "hidden": rid in hidden, "protocols": [e.get("protocol") for e in r.get("endpoint", [])],
+                        "hidden": rid in hidden, "default": bool(r.get("default")), "protocols": [e.get("protocol") for e in r.get("endpoint", [])],
                         "resolver": r})
         return out
 

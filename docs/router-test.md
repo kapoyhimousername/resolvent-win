@@ -18,7 +18,9 @@ How Resolvent tests the owner's Converge network behind the Flint 2 (OpenWrt, Ad
 
 **Lock and forget** in **Access** deletes the passwords, the key and the setup. Lists and tests stay.
 
-A reminder appears now and then while the section is closed: a small drop of glass beside About and a shimmer over the version number.
+The section opens with 7 presses on "Version 3.0.0" in About, the line under the name Resolvent. The version at the bottom of the sidebar does nothing. Each press answers with a ring of light, and from the third press on, small drops count them. A press counts anywhere within about 20 px of the text and also when the pointer slides. More than 3 seconds without a press start the count again.
+
+Two reminders exist while the section is closed and no test runs. Light runs over the version number every few seconds while About is open. On the other pages, a small drop of glass appears beside About 20 seconds after the start and then every 3 minutes, for 8 seconds.
 
 ## The network
 

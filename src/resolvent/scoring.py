@@ -11,7 +11,8 @@ resent lookups    the share of lookups that needed the second UDP send x the wai
 new connections   connection_share x the extra time a lookup takes when an encrypted connection has to be
                   opened first (measured on fresh connections).
 failed lookups    the share of failed lookups x failure_cost_ms.
-distant answers   the mean extra connect time of its answers x answer_weight.
+distant answers   the mean extra connect time of its answers x answer_weight. A server with too few answers to
+                  measure gets the median of the others, so it gains nothing from that.
 
 Uncertainty comes from one bootstrap for all servers. Every server is asked the same names, and a slow name
 is slow for all of them. Each draw therefore picks the same names for every server, so what the names have in
@@ -113,11 +114,13 @@ def judge(units: list[UnitResult], *, wp: float, wu: float, fail_ms: float, retr
     # ---- the other parts
     extra = fresh_extra(us)
     names = sorted(excess)
+    usual_excess = median([u.answer_excess for u in us if u.answer_excess is not None]) or 0.0
+    far = [usual_excess if u.answer_excess is None else u.answer_excess for u in us]
     ans = []
-    for u in us:
+    for i, u in enumerate(us):
         have = {q: excess[q][u.uid] for q in names if u.uid in excess[q]} if u.answer_excess is not None else {}
-        m = mean(list(have.values())) or 0.0
-        ans.append([have.get(q, m) for q in names])
+        m = mean(list(have.values())) if have else far[i]
+        ans.append([have.get(q, m or 0.0) for q in names])
 
     nk, nz = len(keys), len(zones)
     for i, u in enumerate(us):
@@ -127,7 +130,7 @@ def judge(units: list[UnitResult], *, wp: float, wu: float, fail_ms: float, retr
         u.fail_cost = u.failures / n * fail_ms if n else 0.0
         u.fresh_extra = extra[u.uid]
         u.fresh_cost = (u.fresh_extra or 0.0) * connection_share
-        u.answer_cost = (u.answer_excess or 0.0) * answer_w
+        u.answer_cost = far[i] * answer_w
         u.score = u.expected + u.resent_cost + u.fail_cost + u.fresh_cost + u.answer_cost
         u.draws = []
 

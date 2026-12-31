@@ -29,6 +29,12 @@ Write down every step that looks different, with a picture, and send them togeth
    ```
 
    Good: `Complete!`. Bad: an error about a missing package. Send the whole output.
+
+   If an earlier build of the same version is installed, `install` keeps it. Use this instead:
+
+   ```
+   sudo dnf reinstall ./resolvent-3.0.0-1.noarch.rpm
+   ```
 3. Run the self-test:
 
    ```
@@ -37,7 +43,7 @@ Write down every step that looks different, with a picture, and send them togeth
    grep -E '"(name|status|passed)"' ~/rv-selftest.json
    ```
 
-   Good: `Resolvent 3.0.0`, no `"fail"`, and `"passed": true` at the end. Three checks say `"skip"`, because they exist only on Windows.
+   Good: `Resolvent 3.0.0` with the build that you were given in brackets, no `"fail"`, and `"passed": true` at the end. Three checks say `"skip"`, because they exist only on Windows.
 4. Open Resolvent from the app overview. Good: the overview, the dock and Alt+Tab show the Resolvent logo. Bad: a plain or gray icon.
 5. In GNOME Settings, switch between Light and Dark with Resolvent open. Good: the window follows within a second.
 6. Drag the window to a quarter of the screen and back. Good: nothing is cut off, and at a small width the panel with **Start test** becomes a bar at the bottom.
@@ -46,6 +52,7 @@ Write down every step that looks different, with a picture, and send them togeth
 
 1. Run `Resolvent-3.0.0-win-x64-setup.exe`. A test build has no signature, so Windows warns: click **More info**, then **Run anyway**. Good: it installs over 2.1.0, and your tests and network names are still there.
 2. Start it from the last page of the installer. Good: the taskbar shows the Resolvent icon at once, and again after you pin it, close it and open it from the pin.
+   The last line of **About** names the build. It has to be the one that you were given.
 3. In PowerShell, run the self-test:
 
    ```powershell
@@ -65,7 +72,7 @@ Write down every step that looks different, with a picture, and send them togeth
 3. Choose **Standard**, keep the rest, and click **Start test**. Confirm the 4 safety checks. On a PC with Bitdefender, turn off **Encrypted web scan** first and on again after the test.
 4. While it runs, switch to another window. Good: the taskbar button shows the progress. On GNOME, a notification comes at the end.
 5. Click **View results**. Good: the name of the test and the views **Overview**, **Charts** and **All numbers** stay at the top while you scroll.
-6. Click **Open report**. Good: one page in the browser with "Resolvent 3.0.0" at the bottom.
+6. Click **Open report**. Good: one page in the browser that looks like the window, with a sidebar, the same 3 views and "Resolvent 3.0.0" at the bottom.
 7. Click **Decide**. Good: earlier tests are listed as not counted ("pre-3.0.0"), and it asks for new ones.
 
 ## 4. Internet loss
@@ -89,7 +96,7 @@ Unplugging for less than 10 minutes tests everything except the dialog.
 [router-test.md](router-test.md) describes the section and its setup. On the Converge network:
 
 1. Before you open the section, look at the normal Test page. Good: nothing is gray because of the router. A test would leave out UDP, TCP, DoT, DoH3 and DoQ with their reasons.
-2. Open **About** and press the version number 7 times. Enter a wrong PIN first. Good: the drops shake, and the section stays closed. Then enter the right one.
+2. Open **About** and press "Version 3.0.0" under the name 7 times. Good: each press gives a ring of light, and small drops count from the third one on. The dialog for the PIN opens. Enter a wrong PIN first. Good: the drops shake, and the section stays closed. Then enter the right one.
 3. Set up the router. Good: the page shows the 2 fingerprints of `router-test.md`. Compare them before you go on.
 4. Good after **Save and connect**: "The router is ready. SmartDNS uses 7 servers.", the speed limits, and the next 24 hours with the modem's power cut.
 5. Look at the normal Test page again. Good: it is gray and leads to My router.

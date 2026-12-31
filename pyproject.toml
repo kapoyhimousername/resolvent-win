@@ -47,7 +47,7 @@ resolvent = "resolvent.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-resolvent = ["defaults/*", "reportkit/*", "gui/fonts/*", "gui/qml/**/*"]
+resolvent = ["defaults/*", "reportkit/*", "reportkit/fonts/*", "gui/fonts/*", "gui/qml/**/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

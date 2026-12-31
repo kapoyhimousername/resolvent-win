@@ -18,6 +18,8 @@ ColumnLayout {
         return f === "" || (r.name + " " + r.operator + " " + r.id).toLowerCase().indexOf(f) >= 0
     })
     readonly property var protoNames: ({udp: "UDP", tcp: "TCP", dot: "DoT", doh: "DoH", doh3: "DoH3", doq: "DoQ"})
+    // Automatic DNS has no address of its own: it counts as one server for each protocol.
+    function servers(r) { return ((r.resolver || {}).endpoint || []).reduce(function (n, e) { return n + Math.max(1, (e.ips || []).length) }, 0) }
     function openFirst() { if (shown.length > 1) open = shown[1].id }
     Card {
         Layout.fillWidth: true
@@ -40,7 +42,18 @@ ColumnLayout {
             }
             Btn { text: "Add resolver"; glyph: "add"; accent: true; onClicked: resolverEditor.begin(null, false) }
         }
-        Para { small: true; text: sec.shown.length + " of " + (sec.page ? sec.page.list.length : 0) + " resolvers" }
+        // What the list holds, so nobody looks for more: resolvers, their servers, and which of them are on.
+        Para {
+            objectName: "resolverCount"
+            small: true
+            readonly property var all: sec.page ? sec.page.list : []
+            readonly property int off: all.filter(function (r) { return r.hidden }).length
+            text: sec.filter.trim() !== "" ? sec.shown.length + " of " + theme.count(all.length, "resolver") + " match"
+                  : "This is the whole list: " + theme.count(all.length, "resolver") + " with " + all.reduce(function (n, r) { return n + sec.servers(r) }, 0)
+                    + " servers. A server is one address with one protocol. " + all.filter(function (r) { return r.default && !r.hidden }).length
+                    + " are selected on the Test page at the start, and you can tick the others there. "
+                    + (off > 0 ? (off === 1 ? "1 is hidden and stays" : off + " are hidden and stay") + " in this list." : "None is hidden.")
+        }
         Repeater {
             model: sec.shown
             delegate: ColumnLayout {
@@ -64,7 +77,7 @@ ColumnLayout {
                                Layout.fillWidth: true; wrapMode: Text.Wrap }
                         Text { text: row.r.operator + ", " + (row.r.source === "yours" ? "added by you"
                                      : row.r.source === "changed" ? "built-in, edited" : "built-in")
-                                     + (row.r.hidden ? ", hidden" : "")
+                                     + ", " + theme.count(sec.servers(row.r), "server") + (row.r.hidden ? ", hidden" : "")
                                color: theme.c.tx3; font.pixelSize: Math.round(11 * theme.text); Layout.fillWidth: true; wrapMode: Text.Wrap }
                         Flow {
                             Layout.fillWidth: true; spacing: 4
@@ -73,6 +86,7 @@ ColumnLayout {
                                 delegate: Tag { required property var modelData; text: sec.protoNames[modelData] || modelData; tone: "cy" }
                             }
                             Tag { visible: row.r.kind === "network"; text: "Automatic DNS"; tone: "acc"; tip: "The DNS servers this network gives devices. Every test compares the other servers with it." }
+                            Tag { visible: !!row.r.default && !row.r.hidden && row.r.kind !== "network"; text: "Default"; tone: "acc"; tip: "Selected on the Test page at the start" }
                             Tag { visible: row.r.filtering !== "none"; tone: "warn"
                                   text: ({security: "Blocks malware", family: "Family filter", ads: "Blocks ads"})[row.r.filtering] || row.r.filtering }
                         }

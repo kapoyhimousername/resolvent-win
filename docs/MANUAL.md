@@ -46,7 +46,7 @@ To remove Resolvent, open Settings > Apps > Installed apps, find **Resolvent**, 
    sudo dnf install ./resolvent-3.0.0-1.noarch.rpm
    ```
 
-   Fedora installs the packages that Resolvent needs with it.
+   Fedora installs the packages that Resolvent needs with it. If a test build of the same version is installed, use `sudo dnf reinstall` with the same file, because `install` keeps what is there.
 3. Resolvent appears in the app overview as **Resolvent**, with its own icon in the dock.
 
 **If Resolvent 1.2.0 is installed**, both appear under the same name. The old one has a plain network icon. These commands remove its program and keep its settings and reports:
@@ -139,7 +139,7 @@ Each tile shows the estimated time for the resolvers and protocols you selected.
 | Thorough | Like Standard, with more lookups and every address of each resolver over UDP, DNS over TLS (DoT), and DNS over HTTPS (DoH). Use it when Standard results are close. | Yes |
 | Overnight | 8 short rounds, 1 every 60 minutes, to see how each server changes through the night | No |
 
-With the 12 default resolvers over UDP and DoH on IPv4, Quick takes about 3 minutes, Standard about 8, and Thorough about 16. The tiles show the estimate for your own selection.
+With the 14 default resolvers over UDP and DoH on IPv4, Quick takes about 3 minutes, Standard about 9, and Thorough about 18. The tiles show the estimate for your own selection.
 
 Half of the common domains are looked up in bursts of 8, and the rest one at a time. Every server gets the same domains, the same bursts and the same zones for uncached lookups.
 
@@ -174,7 +174,7 @@ IPv4 only (recommended for most networks), IPv6 only, or both. Testing both show
 
 ### Resolvers
 
-The line says how many resolvers are selected. The list shows every resolver Resolvent knows, with its protocols. Click a resolver to add it to the test or remove it. **Find a resolver** filters the list. **Select defaults** selects Automatic DNS and 11 widely used public resolvers, **Select all** selects every resolver in the list, and **Clear selection** clears it. Tags mark resolvers that filter ("Blocks malware", "Family filter", "Blocks ads"), and Automatic DNS has the tag "Comparison point". Hover over a resolver for notes about it. `docs/resolver-sources.md` names the source of every address.
+The line says how many resolvers are selected. The list shows every resolver Resolvent knows, with its protocols. Click a resolver to add it to the test or remove it. **Find a resolver** filters the list. **Select defaults** selects Automatic DNS and 13 widely used public resolvers, **Select all** selects every resolver in the list, and **Clear selection** clears it. Tags mark resolvers that filter ("Blocks malware", "Family filter", "Blocks ads"), and Automatic DNS has the tag "Comparison point". Hover over a resolver for notes about it. `docs/resolver-sources.md` names the source of every address.
 
 Keep Automatic DNS selected. Every other server is compared with it. Without it, the results cannot say how much faster or slower a server is than the DNS your network uses now. If the network gives out a server that is also a selected resolver (a router set to give out 1.1.1.1, for example), that server is tested once, under the resolver's name.
 
@@ -345,7 +345,9 @@ While a test is shown, the window's title names it, for example "PLDT Deco, 3 De
 - a table with every number of every server, which sorts by any column
 - how the test was measured: its speed limits, lists, weights, router ping and events
 
-The bar at the top jumps to a section. It becomes a small button while you scroll down. The round button switches between light and dark. On a phone, wide tables and charts scroll sideways. Without scripts, the page still shows everything. Printing opens every details section.
+The report is laid out like the window. **Overview**, **Charts** and **All numbers** are 3 views, and the sidebar jumps to a section in any of them. In a narrow window and on a phone, a bar at the top takes the place of the sidebar. It becomes a small button while you scroll down, and the button opens the list of sections. The round button switches between light and dark. On a phone, wide tables and charts scroll sideways. Without scripts, the page shows all three views below each other. Printing does the same and opens every details section.
+
+A test from an earlier version gets a report in the current look when you open it in Results, because Resolvent then judges it by the current rules. Files you copied elsewhere stay as they are.
 
 ### Compare
 
@@ -650,7 +652,7 @@ These are not in 3.0.0. Each is described, with what has to be settled first, in
 - No network is locked any more. Before a test, Resolvent finds redirected DNS and blocked protocols, also when a network drops them without an answer.
 - IPv6 is offered only when a real lookup over IPv6 worked.
 - A test waits for up to 4 hours when the internet drops out, and asks the lost lookups again.
-- 95 more domains: Philippine services, websites popular in the Philippines and in Asia, more servers of phone apps, and gambling websites in a list of their own. A Standard test takes about 8 minutes instead of 6.
+- 95 more domains: Philippine services, websites popular in the Philippines and in Asia, more servers of phone apps, and gambling websites in a list of their own. A Standard test takes about 9 minutes instead of 6.
 - 7 more public resolvers, and more protocols or addresses for 18 others. `docs/resolver-sources.md` lists the source of each.
 - Tests from before 3.0.0 are shown and compared. They do not count toward a recommendation, because they looked up fewer domains.
 
@@ -665,4 +667,4 @@ Section 13 of the manual of each earlier version, and `CHANGELOG.md`, list the o
 
 ## About
 
-Resolvent is made by Vince Andrei B. Retutal. Email: varetutalisawesome@gmail.com. Discord: `_vret`. Copyright © 2026 Vince Retutal. The About page in the app also has these, with a link to Resolvent on GitHub.
+Resolvent is made by Vince Andrei B. Retutal. Email: varetutalisawesome@gmail.com. Discord: `_vret`. Copyright © 2026 Vince Retutal. The About page in the app also has these, with a link to Resolvent on GitHub. Its last line names the build, for example "Build 8d8ba06 of 31 December 2026". It tells two builds with the same version number apart. `resolvent --version` prints it too.

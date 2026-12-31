@@ -3,7 +3,8 @@
 check(window) walks every visible item of the current page and reports:
 - text that is cut off without an ellipsis (a single line wider than the room it has),
 - text that runs past the right or bottom edge of the box it sits in (the mockup's DoH3 chip fault),
-- items wider than the window, outside scrolling areas.
+- items wider than the window, outside scrolling areas,
+- buttons that a press cannot get to, because something lies over them or because they are too small.
 Text that ends in an ellipsis on purpose (long resolver names in narrow lists, with the full name in a
 tooltip) is allowed and counted separately.
 
@@ -18,6 +19,8 @@ from typing import Any
 
 from PySide6.QtCore import Q_ARG, QMetaObject, QObject
 from PySide6.QtQuick import QQuickItem
+
+from resolvent.gui import hands
 
 PAGES = ("test", "running", "results", "settings", "about")
 # Screens to model Snap Layout zones on (physical pixels). Add the user's own screens here.
@@ -173,6 +176,8 @@ def check(root: QQuickItem, label: str = "") -> tuple[list[str], int]:
                 problems.append(f"{label}: an icon button has no tooltip")
             elif tip and name and _same_words(tip, name):
                 problems.append(f"{label}: a tooltip repeats its label: {tip[:60]!r}")
+        if item.inherits("QQuickAbstractButton") and _visible(item) and item.isEnabled() and item.width() > 0:
+            problems += unreachable(root, item, label)
         if not item.inherits("QQuickText") or not _visible(item):
             continue
         text = str(item.property("text") or "")
@@ -211,6 +216,38 @@ def check(root: QQuickItem, label: str = "") -> tuple[list[str], int]:
             if r.right() > win_w + 1 or r.bottom() > win_h + 1:
                 problems.append(f"{label}: text runs past the window: {text[:60]!r}")
     return problems, elided
+
+
+def unreachable(root: QQuickItem, item: QQuickItem, label: str) -> list[str]:
+    """Whether a press on this button gets to it: nothing else lies over its middle, and it is large enough to hit
+    (24 px, WCAG 2.5.8). Under a floating bar or a dialog it can be covered for now, so that is no fault."""
+    name = str(item.property("text") or item.property("title") or "").strip() or item.objectName() or item.metaObject().className().split("_QML")[0]
+    out = []
+    if min(item.width(), item.height()) < 23.5:
+        out.append(f"{label}: too small to press: {name[:60]!r} is {item.width():.0f} x {item.height():.0f} px")
+    at = hands.middle(item)
+    if not (0 <= at.x() < root.width() and 0 <= at.y() < root.height()):
+        return out
+    area = item.parentItem()
+    while area is not None and not area.inherits("QQuickFlickable"):
+        area = area.parentItem()
+    if area is not None and not area.contains(area.mapFromScene(at)):
+        return out                                  # scrolled out of view
+    hit = hands.topmost(root, at)
+    if hit is None:
+        # A page behind an open dialog is switched off as a whole.
+        return out if not root.isEnabled() else [*out, f"{label}: a press on {name[:60]!r} reaches nothing"]
+    if hands.inside(hit, item) or (area is not None and not hands.inside(hit, area)) or _in_overlay(hit):
+        return out
+    return [*out, f"{label}: {hit.metaObject().className().split('_QML')[0]} lies over {name[:60]!r} and takes its presses"]
+
+
+def _in_overlay(item: QQuickItem | None) -> bool:
+    while item is not None:
+        if item.metaObject().className().startswith("QQuickOverlay"):
+            return True
+        item = item.parentItem()
+    return False
 
 
 def _wait(app: Any, seconds: float) -> None:

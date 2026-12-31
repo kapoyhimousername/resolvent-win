@@ -294,13 +294,13 @@ Status values are the ones above. "Done" needs a test, a build that ran, or the 
 | C04 | Gambling sites get a list of their own. It is on | Done | `gambling`, 10 names. `playtime.ph` stays where it was, in `ph-local` |
 | C05 | Every built-in list is on, except `legacy` | Done | `test_lists.py` |
 | C06 | More resolvers and providers. Each address has a source and a real check for UDP, TCP, DoT, DoH, DoH3 and DoQ, IPv4 and IPv6 | Built, waiting for your check | Every IPv4 entry answered on 31 December 2026. IPv6 comes from the providers and waits for a line with IPv6 |
-| C07 | The owner approves the final resolver list before the release. His version replaces it when he sends one | Waiting for the owner | The list goes to him before the release |
+| C07 | The owner approves the final resolver list before the release | Done | Approved on 31 December 2026, with Quad9 unfiltered with ECS and Gcore selected from the start (F01) |
 
 ### My router
 
 | ID | Requirement | Status | Checked with |
 | --- | --- | --- | --- |
-| D01 | A section for the owner's Flint 2 that stays hidden. Seven presses on the version in About open a glass dialog for a PIN | Built, waiting for your check | `--ui-test`: 6 presses do nothing, the 7th asks, a wrong PIN is refused |
+| D01 | A section for the owner's Flint 2 that stays hidden. Seven presses on the version in About open a glass dialog for a PIN | Built, waiting for your check | `--ui-test` with real mouse events, `tools/click_check.py` with the mouse of Windows. See F06 |
 | D02 | The PIN does not appear in the code, tests, documents or commit messages. The code holds a salted scrypt hash | Built, waiting for your check | A test compares every 6-digit number in the repository with the hash |
 | D03 | First setup: the router's key fingerprint, compared by the owner, then the passwords. No password is sent before the key matches | Built, waiting for your check | Real SSH against a made-up router |
 | D04 | The section closes with the app. Seven presses and the PIN open it again with everything as it was | Built, waiting for your check | `test_router.py` |
@@ -317,7 +317,7 @@ Status values are the ones above. "Done" needs a test, a build that ran, or the 
 | D15 | Own settings: resolvers, domains, websites, limits, choices. They are separate from normal tests and survive a restart | Built, waiting for your check | `test_router.py` |
 | D16 | With the section open on this router, the normal Test page is gray and links to My router. Before that, nothing is gray | Built, waiting for your check | Layout check |
 | D17 | A test does not start while a VPN carries the traffic | Built, waiting for your check | `test_router.py` |
-| D18 | Reminder: a small glass bubble without words near About, and a shimmer on the version that starts by itself. Seldom, never during a test, gone while the section is open | Built, waiting for your check | Pictures |
+| D18 | Reminder: a small glass bubble without words near About, and a shimmer on the version that starts by itself. Seldom, never during a test, gone while the section is open. Changed after F06: the shimmer runs whenever About is open, and the drop comes every 3 minutes | Built, waiting for your check | Pictures, `--ui-test` |
 
 ### Work
 
@@ -328,6 +328,18 @@ Status values are the ones above. "Done" needs a test, a build that ran, or the 
 | E03 | Tests cover faults and abnormal cases besides normal ones | Done | Outages, blocked and redirected ports, missing tools, damaged files, wrong passwords, another router |
 | E04 | Every document is current at the release | Done | `tools/check_writing.py` reads every document. `test_files.py` follows every link between them |
 | E05 | No regression from 2.1.0 or from the router test of 1.2.0 | Built, waiting for your check | All tests of 2.1.0 still run. `router-test.md` lists what came from 1.2.0 |
+
+### Approval of 31 December 2026, 20:37
+
+| ID | Requirement | Status | Checked with |
+| --- | --- | --- | --- |
+| F01 | Quad9 unfiltered with ECS and Gcore are selected from the start | Done | `test_lists.py`, `test_app_and_engine.py` (saved selections get them too) |
+| F02 | Testing, data and calculations are right | Done | `tests/recount.py` calculates every result again without code of the app: 0 differences. `tests/test_truth.py` measures made-up servers with known delays and faults. One fault found and fixed: a server with too few checked answers got a distance of 0 ms |
+| F03 | The report has the fonts and the layout of the window. Existing reports need no new version | Built, waiting for your check | `test_results_views.py`, pictures at 9 widths in light and dark, print, without scripts |
+| F04 | No regressions, then the exact steps to sign and release | Done | All earlier tests still run. `docs/releasing.md` |
+| F05 | Settings > Resolvers shows 36 resolvers. If more exist, they have to be visible | Done | 36 is the whole list. The page now says so, and `--ui-test` compares it with the catalog |
+| F06 | Pressing the version in About did nothing, and the shimmer was not visible. Fix both and keep them from coming back | Built, waiting for your check | The effect on the owner's PC could not be reproduced: with the same installer, the dialog opened on a GitHub computer. The button was only as high as its text, lost presses that slid, and gave no sign. It is now 44 px high, counts when the button goes down, and answers every press. The checks press with a real mouse |
+| F07 | Every check and fix on Windows and on Linux | Done | GitHub runs them on Windows, Fedora 44, Fedora 45 and Ubuntu 22.04 |
 
 ## Later versions
 

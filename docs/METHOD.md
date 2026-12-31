@@ -57,14 +57,14 @@ The second check compares the answers with each other, because nobody promises t
 1. **Lookup time.** 80% common domains and 20% uncached. The slowest 1% is capped at the server's own 99th percentile.
 2. **New connections.** The share in `connection_share` (0.2) times the extra time of a lookup that opens an encrypted connection first.
 3. **Resent lookups.** The share of UDP lookups that needed the second packet, times the 1 second before it. The cap in part 1 would hide this, so it is removed there and counted here.
-4. **Distant answers.** The mean extra connection time to this server's answers, times 3.
+4. **Distant answers.** The mean extra connection time to this server's answers, times 3. It needs 5 measured answers. A server with fewer gets the median of the others.
 5. **Failed lookups.** The share of failed lookups, times 1,000 ms.
 
 ## Comparing two servers
 
 One bootstrap with 400 draws serves all servers. Each draw picks the same names for every server. A server is tied with the fastest when the lower end of the 95% range of their difference is at or below zero, or when the difference is under 3 ms or 5%.
 
-A name that one server failed to answer is filled in with that server's own typical value scaled by how slow the name is for the others. Without this, a server could look faster by failing on slow names.
+A name that one server failed to answer is filled in with the typical time of that name plus the server's usual distance from the typical time. Without this, a server could look faster by failing on slow names.
 
 ## Evidence
 
@@ -105,6 +105,10 @@ Failures came in clusters from single providers and favored neither speed. This 
 | Check | `tools/verify_domains.py` looks up every name with 4 resolvers. On 31 December 2026, 301 of 302 had an address. The one without is `conduit.com` in the old list `legacy`, which is off |
 
 A Standard test at home grew from an estimated 6.0 to 8.2 minutes, and a Thorough one from 11.5 to 15.5. Bursts still take half of the names, so a server now gets up to 16 of them instead of 10.
+
+**A second calculation (3.0.0).** `tests/recount.py` computes the results of a test again from its raw records. It was written from this document and shares no code with the app. On 31 December 2026, it compared 4,086 numbers of 9 tests and found no difference. `tests/test_truth.py` runs it in every build, on tests against made-up servers whose delays and faults are known.
+
+**How sure a range is (3.0.0).** Two servers with a known difference were simulated 150 times for each of 5 differences, with 150 names, 1.5% resent and 0.4% failed lookups. The 95% range held the true difference in 91% to 96% of the simulations. Two equal servers were called tied in 91%. One test can therefore see a difference that is not there in about 1 of 11 cases, which is a reason why a recommendation needs 4 tests.
 
 ## Known limits
 

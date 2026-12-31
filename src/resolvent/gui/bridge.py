@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import threading
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -310,7 +311,10 @@ class Backend(QObject):
 
     @Slot(result="QVariantMap")
     def identity(self) -> dict[str, str]:
+        commit, date = identity.build()
+        day = datetime.fromisoformat(date) if date else None
         return {"name": identity.APP_NAME, "version": identity.VERSION, "publisher": identity.PUBLISHER,
                 "author": identity.AUTHOR_FULL_NAME, "copyright": identity.COPYRIGHT,
+                "build": f"Build {commit} of {day.day} {day:%B %Y}" if commit and day else "",
                 "email": identity.CONTACT_EMAIL, "facebook": identity.CONTACT_FACEBOOK,
                 "discord": identity.CONTACT_DISCORD, "repo": identity.REPOSITORY_URL}

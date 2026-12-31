@@ -175,7 +175,7 @@ Popup {
                                 id: ex
                                 required property var modelData
                                 Layout.fillWidth: true
-                                implicitHeight: exText.implicitHeight + 8
+                                implicitHeight: Math.max(28, exText.implicitHeight + 8)
                                 hoverEnabled: true
                                 focusPolicy: Qt.StrongFocus
                                 Accessible.name: "Add example " + modelData.line

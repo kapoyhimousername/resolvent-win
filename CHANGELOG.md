@@ -30,15 +30,19 @@ One app for Windows 11 and Linux. It replaces 2.1.0 on Windows and 1.2.0 on Linu
 - **Internet loss.** A test waits for up to 4 hours, asks the lost lookups again and goes on. After 10 minutes, a red dialog tells about it without stopping anything (`runner.py`, `session.py`, `OfflineDialog.qml`).
 - **Lists.** 95 more domains in the lists that are on: Philippine services, popular in the Philippines, popular in Asia, more servers of phone apps, and a list for gambling websites. No domain was removed (`defaults/domains.toml`, `docs/METHOD.md`).
 - **Resolvers.** 7 more public resolvers (IIJ, CleanBrowsing, DNS4EU in 2 versions, 114DNS, Volcano Engine, CIRA). 18 others have more protocols or addresses, for example DoH3 and DoQ at Quad9 (`defaults/resolvers.toml`, `docs/resolver-sources.md`).
+- **Selected from the start:** Automatic DNS and 13 public resolvers. Quad9 without filter and with ECS, and Gcore are new among them. A selection from an earlier version gets both once (`defaults/resolvers.toml`, `pages/TestPage.qml`).
+- A server with too few checked answers got a distance of 0 ms, as if its answers were the nearest. It now gets the median distance of the other servers (`scoring.py`).
 - Up to 16 bursts per server instead of 10, so half of the longer list still goes in bursts (`plan.py`).
 - Tests from before 3.0.0 can be opened and compared. They do not count toward a recommendation, because they looked up fewer domains (`METHOD` in `plan.py`).
-- A Standard test at home takes about 8 minutes instead of 6, and a Thorough one about 16 instead of 11 to 12.
+- A Standard test at home takes about 9 minutes instead of 6, and a Thorough one about 18 instead of 11 to 12.
 
 ### Window
 
 - **Test page:** one line for each choice, which opens in place, and a panel with time, size and the start button that stays in view. In a narrow window it is a floating bar (`pages/TestPage.qml`, `pages/test/`).
 - **Results:** the name of the test and 3 views (overview, charts, all numbers) stay at the top (`pages/ResultsPage.qml`).
-- **About:** a smaller logo beside the version, and contact details as rows.
+- **About:** a smaller logo beside the version, contact details as rows, and the build of the app.
+- **Settings > Resolvers** says that the list is complete, how many servers each resolver has, and which are selected from the start.
+- **Report:** `report.html` has the fonts of the window, its sidebar, and its 3 views. Printed, it has white paper in light mode too, and the details of the servers stand in 2 columns (`htmlreport.py`, `reportkit/`).
 - One handler for the mouse wheel on every page. Cards below the visible part no longer wait for the scroll position (`parts/Wheel.qml`, `parts/Page.qml`).
 - Own fonts (Google Sans Flex and Google Sans Code) and own icons on both systems (`gui/fonts`, `parts/icons.js`).
 - Floating parts are liquid glass that shows the page through it (`parts/FloatGlass.qml`).
@@ -49,6 +53,7 @@ One app for Windows 11 and Linux. It replaces 2.1.0 on Windows and 1.2.0 on Linu
 - The selection mark in the narrow sidebar sat beside its icon.
 - The Windows installer copied a new version over the old one and left libraries of the old version behind. It now clears that folder first. Settings and tests lie elsewhere (`installer/resolvent.iss`).
 - The box of a choice chip touched its border.
+- Rows of the ranking chart and the examples in the resolver editor were 23 px high, less than the 24 px that a pointer needs.
 - With text at 200% and more, the footer of the sidebar, the switches and the dialog about lost internet no longer run out of their boxes. The bubble of a chart stays inside the chart.
 - An error in a command without a window (self-test, test, layout check) ends with a report. The packaged Windows app used to show a message box and wait for a click (`cli.py`).
 
@@ -57,6 +62,7 @@ One app for Windows 11 and Linux. It replaces 2.1.0 on Windows and 1.2.0 on Linu
 - `docs/files.md` explains every file, and a test compares it with the repository. `docs/decisions.md` and `docs/continue.md` are new.
 - GitHub builds and tries all three packages, on Windows, Fedora 44, Fedora 45 (X11 and Wayland) and Ubuntu 22.04.
 - `tools/verify_resolvers.py`, `tools/verify_domains.py` and `tools/check_network.py` check the lists and the network checks against the real internet.
+- The window test presses with the mouse of the system on Windows and Linux. Every build calculates its results a second time with separate code (`gui/hands.py`, `tools/click_check.py`, `tests/recount.py`).
 - My router, a section for the owner's network, is described in `docs/router-test.md`.
 
 ## 2.1.0 (23 December 2026)

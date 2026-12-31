@@ -399,8 +399,10 @@ def watch(on_change: Callable[[], None], stop: threading.Event) -> bool:
         s.close()
         return False
 
+    first = _dns_state()        # before the thread starts, so that a change at that moment is noticed
+
     def loop() -> None:
-        dns = _dns_state()
+        dns = first
         with s:
             while not stop.is_set():
                 ready, _, _ = select.select([s], [], [], 1.0)

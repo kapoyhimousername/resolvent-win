@@ -1,4 +1,4 @@
-"""Make the window's font files from the two variable fonts in assets/fonts.
+"""Make the font files of the window and of report.html from the two variable fonts in assets/fonts.
 
     python tools/make_fonts.py
 
@@ -10,6 +10,9 @@ Resolvent Sans      Google Sans Flex, cut for text of 10 to 16 px
 Resolvent Display   Google Sans Flex, cut for headings and large numbers: narrower, and its corners a little round
 Resolvent Code      Google Sans Code, for addresses
 
+The report embeds its fonts in every file, so it gets smaller copies (reportkit/fonts, WOFF2) with the letters of the
+languages of Europe, punctuation and arrows. A browser takes other letters from the fonts of the system.
+
 Both fonts are under the SIL Open Font License, which allows changed copies. They reserve no font name.
 """
 
@@ -17,12 +20,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from fontTools.subset import Options, Subsetter, parse_unicodes
 from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "assets" / "fonts"
 OUT = ROOT / "src" / "resolvent" / "gui" / "fonts"
+REPORT = ROOT / "src" / "resolvent" / "reportkit" / "fonts"
+REPORT_CUTS = {"sans-400": "ResolventSans-Regular", "sans-600": "ResolventSans-SemiBold", "display-700": "ResolventDisplay-Bold", "code-400": "ResolventCode-Regular"}
+REPORT_LETTERS = "U+0020-007E,U+00A0-017F,U+2010-2015,U+2018-201E,U+2022,U+2026,U+2030,U+2039-203A,U+20AC,U+2190-2193,U+2212"
 WEIGHTS = {400: "Regular", 500: "Medium", 600: "SemiBold", 700: "Bold", 800: "ExtraBold"}
 CUTS = (("GoogleSansFlex.ttf", "Resolvent Sans", {"opsz": 14, "wdth": 100, "ROND": 0, "slnt": 0}, (400, 500, 600, 700)),
         ("GoogleSansFlex.ttf", "Resolvent Display", {"opsz": 40, "wdth": 94, "ROND": 35, "slnt": 0}, (600, 700, 800)),
@@ -85,11 +92,22 @@ def even_numbers(font: TTFont) -> None:
         lookup.SubTableCount = len(lookup.SubTable)
 
 
+def equal_digits_only(font: TTFont) -> None:
+    """The font's setting for digits of equal width (tnum) also widens spaces, points and commas, which pulls names and
+    numbers apart. Keep it for the ten digits."""
+    digits = {font.getBestCmap()[ord(c)] for c in "0123456789"}
+    gsub = font["GSUB"].table
+    for i in {i for fr in gsub.FeatureList.FeatureRecord if fr.FeatureTag == "tnum" for i in fr.Feature.LookupListIndex}:
+        for st in gsub.LookupList.Lookup[i].SubTable:
+            st = getattr(st, "ExtSubTable", st)
+            st.mapping = {a: b for a, b in st.mapping.items() if a in digits}
+
+
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     for source, family, axes, weights in CUTS:
         for w in weights:
-            font = instancer.instantiateVariableFont(TTFont(SOURCE / source), {**axes, "wght": w})
+            font = instancer.instantiateVariableFont(TTFont(SOURCE / source, recalcTimestamp=False), {**axes, "wght": w})
             rename(font, family, w)
             if "GPOS" in font:
                 even_numbers(font)
@@ -99,6 +117,19 @@ def main() -> int:
             target = OUT / f"{family.replace(' ', '')}-{WEIGHTS[w]}.ttf"
             font.save(target)
             print(f"{target.relative_to(ROOT)}  {target.stat().st_size // 1024} KB")
+    REPORT.mkdir(parents=True, exist_ok=True)
+    for name, source in REPORT_CUTS.items():
+        font = TTFont(OUT / f"{source}.ttf", recalcTimestamp=False)
+        if "GSUB" in font and not name.startswith("code"):
+            equal_digits_only(font)
+        options = Options(layout_features=["kern", "liga", "mark", "ccmp", "locl", "tnum"], flavor="woff2", hinting=False, name_IDs=[0, 1, 2, 4, 6, 13, 14])
+        cut = Subsetter(options)
+        cut.populate(unicodes=parse_unicodes(REPORT_LETTERS))
+        cut.subset(font)
+        font.flavor = "woff2"
+        target = REPORT / f"{name}.woff2"
+        font.save(target)
+        print(f"{target.relative_to(ROOT)}  {target.stat().st_size // 1024} KB")
     return 0
 
 

@@ -14,7 +14,7 @@ For whoever continues, a person or a language model. Read [AGENTS.md](../AGENTS.
 | 4 | My router (D01 to D18) | Done, tried against a made-up router. The owner tries it on the real one |
 | 5 | RPM, tar.gz, build checks | Done |
 | 6 | Checks and documents | Done |
-| 7 | The owner approves the resolver list (C07) and tries the packages | Waiting for the owner |
+| 7 | The owner approved the resolver list (C07) and tried the first packages. His points (F01 to F07) are in | Done |
 | 8 | Release | Open |
 
 ## The build to try
@@ -23,11 +23,10 @@ GitHub run [52935643701](https://github.com/kapoyhimousername/resolvent-win/acti
 
 ## What to do next
 
-1. Wait for the owner's answer about the resolver list. He approves `resolvers.toml` as it is or sends a changed version. A changed version is final. Update [resolver-sources.md](resolver-sources.md) with it.
-2. Fix what he finds with [checking-a-build.md](checking-a-build.md).
-3. Set the date in `CHANGELOG.md`, and fill in the build in [releasing.md](releasing.md).
-4. He merges `dev` into `main` and makes the tag and the release. A language model cannot push tags to this repository.
-5. After the release, note the hashes of the files in the tracker, as for 2.1.0.
+1. The owner tries the new build with [checking-a-build.md](checking-a-build.md), above all the version number in About. Fix what he finds.
+2. Set the date in `CHANGELOG.md`, and check the build in [releasing.md](releasing.md).
+3. He merges `dev` into `main`, signs, and makes the tag and the release. A language model cannot push tags to this repository.
+4. After the release, note the hashes of the files in the tracker, as for 2.1.0.
 
 ## What nobody could check yet
 

@@ -7,6 +7,7 @@ The taskbar ID and the installer AppId must never change between versions.
 
 from __future__ import annotations
 
+import importlib
 import sys
 
 SYSTEM = "Windows" if sys.platform == "win32" else "Linux" if sys.platform.startswith("linux") else "This PC"
@@ -38,3 +39,14 @@ REPOSITORY_URL = "https://github.com/kapoyhimousername/resolvent-win"
 def version_string() -> str:
     """Return the version shown to users, for example "3.0.0"."""
     return VERSION
+
+
+def build() -> tuple[str, str]:
+    """The commit this app was built from and its date, for example ("8d8ba06", "2026-12-31"). A test build and the
+    release can have the same version number, and this tells them apart. Both are empty when the source runs without
+    tools/build_resources.py."""
+    try:
+        info = importlib.import_module("resolvent.build_info")
+        return str(info.COMMIT), str(info.DATE)
+    except (ImportError, AttributeError):
+        return "", ""

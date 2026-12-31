@@ -89,7 +89,8 @@ def _unattended(args: argparse.Namespace) -> int:
         from resolvent.selftest import run as run_selftest
 
         return run_selftest(args.out)
-    text = f"{identity.APP_NAME} {identity.VERSION}\n"
+    commit, date = identity.build()
+    text = f"{identity.APP_NAME} {identity.VERSION}{f' (build {commit} of {date})' if commit else ''}\n"
     if args.out:
         with open(args.out, "w", encoding="utf-8") as handle:
             handle.write(text)

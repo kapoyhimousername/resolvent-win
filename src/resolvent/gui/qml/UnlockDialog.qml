@@ -9,6 +9,10 @@ GlassDialog {
     property var app: null
     property string error: ""
     property bool busy: false
+    // Presses on the version number can still go on when the dialog opens. They must not reach Cancel.
+    property bool settled: false
+    Timer { interval: 900; running: ud.opened; onTriggered: ud.settled = true }
+    onClosed: settled = false
     function begin() { pin.text = ""; error = ""; busy = false; open(); pin.forceActiveFocus() }
     onOpened: pin.forceActiveFocus()
     function typeIn(digits) { pin.text = digits }    // for the window test
@@ -85,6 +89,6 @@ GlassDialog {
         }
         Text { visible: text !== ""; text: ud.busy ? "Checking…" : ud.error; color: ud.error !== "" ? theme.c.red : theme.c.tx2
                font.pixelSize: Math.round(13 * theme.text); Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap }
-        Btn { text: "Cancel"; Layout.alignment: Qt.AlignHCenter; onClicked: ud.close() }
+        Btn { text: "Cancel"; Layout.alignment: Qt.AlignHCenter; onClicked: { if (ud.settled) ud.close(); else pin.forceActiveFocus() } }
     }
 }

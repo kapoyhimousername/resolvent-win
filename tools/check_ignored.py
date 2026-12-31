@@ -14,7 +14,7 @@ import sys
 ALLOWED = [
     r"(^|/)__pycache__/", r"\.py[cod]$",
     r"^\.venv/", r"^\.(mypy|ruff|pytest)_cache/", r"^src/[^/]+\.egg-info/",
-    r"^src/resolvent/gui/resources_rc\.py$", r"^assets/resources\.qrc$",
+    r"^src/resolvent/gui/resources_rc\.py$", r"^src/resolvent/build_info\.py$", r"^assets/resources\.qrc$",
     r"^build/", r"^dist/", r"^installer/output/",
     r"^[^/]+\.log$", r"^selftest[^/]*\.json$",
     r"\.(pfx|p12|key|pem|cer)$", r"(^|/)\.env$", r"^signing/",

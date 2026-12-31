@@ -11,6 +11,7 @@ top=$(mktemp -d); work=$(mktemp -d)
 mkdir -p "$top/SOURCES" "$work/resolvent" dist
 git archive HEAD | tar -x -C "$work/resolvent"
 cp src/resolvent/gui/resources_rc.py "$work/resolvent/src/resolvent/gui/"
+cp src/resolvent/build_info.py "$work/resolvent/src/resolvent/"
 # Fedora has an older dnspython, so the package carries the same version as the Windows app. It is pure Python.
 python3 -m pip install --quiet --no-deps --no-compile --target "$work/resolvent/vendor" "dnspython==$dns"
 tar -C "$work" -czf "$top/SOURCES/resolvent.tar.gz" resolvent

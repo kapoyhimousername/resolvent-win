@@ -224,12 +224,13 @@ The Python side of the window.
 | `backdrop.py` | The Mica material, painted by Resolvent itself from the desktop wallpaper |
 | `bridge.py` | The window's side of the engine link |
 | `desktop.py` | One name for what the window needs from the desktop, on Windows (winfx.py) and on Linux (linuxfx.py) |
+| `hands.py` | Hands for the checks: they press and type like a person, through the window |
 | `layoutcheck.py` | Layout check of every page for cut, overlapping and escaping text, with a walk by keyboard and pictures on request |
 | `linuxfx.py` | Linux desktop: animations, text size and contrast of the system, progress in the dock, notification, settings pages |
 | `motion.py` | Motion for the window: the user's preference and the timing tokens, read in QML as motion |
 | `sampledata.py` | Made-up test results for checking the window's layout and taking screenshots |
 | `theme.py` | Colors and type for the window, taken from the approved mockup |
-| `uitest.py` | The --ui-test command: a real test driven through the window, as a person would click it |
+| `uitest.py` | The --ui-test command: a real test driven through the window, with real mouse and key events (hands.py) |
 | `winfx.py` | Windows 11 window effects through DWM |
 
 ## `src/resolvent/gui/fonts/`
@@ -408,13 +409,12 @@ Fonts of the report, cut to the characters it needs.
 
 | File | Purpose |
 | --- | --- |
-| `OFL-Bricolage-Grotesque.txt` | License of the font |
-| `OFL-Inter.txt` | License of the font |
-| `OFL-JetBrains-Mono.txt` | License of the font |
-| `bricolage.woff2` | Font bricolage |
-| `inter-400.woff2` | Font inter 400 |
-| `inter-600.woff2` | Font inter 600 |
-| `mono-400.woff2` | Font mono 400 |
+| `OFL-GoogleSansCode.txt` | License of the font |
+| `OFL-GoogleSansFlex.txt` | License of the font |
+| `code-400.woff2` | Font code 400 |
+| `display-700.woff2` | Font display 700 |
+| `sans-400.woff2` | Font sans 400 |
+| `sans-600.woff2` | Font sans 600 |
 
 ## `src/resolvent/reportkit/`
 
@@ -450,6 +450,8 @@ Run them with `python -m pytest`.
 | --- | --- |
 | `__init__.py` | Makes the tests a package, so they can share helpers |
 | `conftest.py` | Settings and fixtures for all tests |
+| `recount.py` | A second opinion on every number: computes the results of a test again from its raw records |
+| `router_engine.py` | The engine for tests/test_router_window.py: the real one, with the made-up router's port, a PIN of the test, and a password store in a file |
 | `test_addresses.py` | The server address lines of the resolver editor: what each accepted form means, and the errors |
 | `test_app_and_engine.py` | The command line, the engine link, the window, and the self-test work from source |
 | `test_audit_fixes.py` | Fixes from the 2026-12-09 logic audit: each test names the finding it covers |
@@ -467,9 +469,11 @@ Run them with `python -m pytest`.
 | `test_outage.py` | The internet goes away during a test: the test waits, asks the lost lookups again and goes on |
 | `test_results_views.py` | What the redesigned Results, Compare and Decide views and report.html read from the summaries |
 | `test_router.py` | The hidden section for the owner's router |
+| `test_router_window.py` | My router through the window, the way the owner uses it |
 | `test_servercheck.py` | 'Check what this server supports' against the fake network |
 | `test_shared_cache.py` | The shared-cache check |
 | `test_transports.py` | The engine's transports against the fake network: every protocol, retries, and error classes |
+| `test_truth.py` | Whole tests against servers whose true behavior is known |
 | `test_windows_detection.py` | Network detection, safety checks, and change notices |
 
 ## `tests/fakenet/`
@@ -494,8 +498,9 @@ Made-up DNS servers for the tests.
 | `check_ignored.py` | Fail when git ignores any file that is not a known build output or secret |
 | `check_network.py` | Print what the network checks of netcheck.py see on this line: the raw answers, not only the verdict |
 | `check_writing.py` | Check the texts a person reads against docs/WRITING.md |
+| `click_check.py` | Uses the installed app the way a person does: from outside, with the mouse of the system |
 | `desktop_shots.py` | Real desktop screenshots of the installed app on a Windows runner |
-| `make_fonts.py` | Make the window's font files from the two variable fonts in assets/fonts |
+| `make_fonts.py` | Make the font files of the window and of report.html from the two variable fonts in assets/fonts |
 | `make_installer_images.py` | Make the installer's wizard images from the brand images (requirement R28) |
 | `make_resolvent_ico.py` | Makes `Resolvent.ico` and the PNG icons from the source picture |
 | `make_version_file.py` | Write build/version_info.txt, the version resource PyInstaller embeds in Resolvent.exe |

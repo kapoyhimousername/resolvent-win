@@ -94,9 +94,9 @@ Item {
     }
     property var app: null
 
-    // A quiet reminder that the version number opens something: a drop of glass near About and a shimmer on the
-    // version. It comes by itself, soon after the start and then seldom, never during a test, and not once the
-    // section is open.
+    // A quiet reminder that the version number opens something. While About is open, light runs over the version
+    // every few seconds. A drop of glass rises beside About 20 seconds after the start and then every 3 minutes, for
+    // 8 seconds. Nothing of it shows during a test, or once the section is open.
     Item {
         id: reminder
         property bool on: false
@@ -104,11 +104,12 @@ Item {
         readonly property bool may: !!side.app && !side.app.busy && !side.app.running && !side.app.router.open && motion.mode !== "off"
         onMayChanged: if (!may) on = false
         Timer {
-            interval: reminder.on ? 7000 : reminder.count === 0 ? 20000 : reminder.count === 1 ? 15 * 60000 : 45 * 60000
+            interval: reminder.on ? 8000 : reminder.count === 0 ? 20000 : 3 * 60000
             running: reminder.may; repeat: true
             onTriggered: { if (!reminder.on) reminder.count += 1; reminder.on = !reminder.on }
         }
     }
     readonly property alias reminding: reminder.on
+    readonly property alias inviting: reminder.may
     function remind() { reminder.on = true }        // for pictures and tests
 }

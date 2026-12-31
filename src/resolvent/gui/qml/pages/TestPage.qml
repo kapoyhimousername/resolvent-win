@@ -38,7 +38,7 @@ Item {
         var ids = cat.resolvers.map(function (r) { return r.id })
         if (!chosen) {
             var kept = backend.loadUi()["choices_" + scope]     // what was chosen last time, where it still exists
-            picked = kept && kept.picked ? kept.picked.filter(function (id) { return ids.indexOf(id) >= 0 }) : cat.resolvers.filter(function (r) { return r["default"] }).map(function (r) { return r.id })     // not `defaults`: it may not have followed yet
+            picked = restored(kept, cat.resolvers)
             family = kept && kept.family && scope === "main" ? kept.family : scope === "main" ? cat.settings.default_family : "ipv4"
             if (kept && kept.protocols && kept.protocols.length) protocols = kept.protocols
             if (kept && kept.profile) profile = kept.profile
@@ -49,6 +49,16 @@ Item {
         if (!cat.profiles.some(function (p) { return p.name === pg.profile })) profile = cat.settings.default_profile
         refresh()
     }
+    // The resolvers picked last time that still exist, and the ones that became defaults since then. The first test builds
+    // of 3.0.0 did not note their defaults: whoever had just those 12 selected gets the new defaults.
+    function restored(kept, all) {
+        var ids = all.map(function (r) { return r.id })
+        var now = all.filter(function (r) { return r["default"] }).map(function (r) { return r.id })       // not `defaults`: it may not have followed yet
+        if (!kept || !kept.picked) return now
+        var old = kept.picked.filter(function (id) { return ids.indexOf(id) >= 0 })
+        if (!kept.defaults) return old.length === 12 && old.every(function (id) { return now.indexOf(id) >= 0 }) ? now : old
+        return old.concat(now.filter(function (id) { return kept.defaults.indexOf(id) < 0 && old.indexOf(id) < 0 }))
+    }
     onNetChanged: if (net && family !== "ipv4" && !hasIpv6) family = "ipv4"
     onBarredChanged: refresh()
 
@@ -57,7 +67,7 @@ Item {
     function choices() { return {resolvers: picked, protocols: usable(), family: family, budget: budget} }
     function refresh() { estTimer.restart() }
     function changed() {
-        var keep = {}; keep["choices_" + scope] = {picked: picked, protocols: protocols, family: family, profile: profile}
+        var keep = {}; keep["choices_" + scope] = {picked: picked, protocols: protocols, family: family, profile: profile, defaults: defaults}
         backend.saveUi(keep)
         refresh()
     }

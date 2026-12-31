@@ -28,7 +28,7 @@ These rules describe the look and behavior of the window and the report. They co
 
 ## Type and spacing
 
-- The window uses Google Sans Flex for text and headings and Google Sans Code for addresses. Both ship with the app under names of their own (`gui/fonts`, made by `tools/make_fonts.py`), so the window looks the same on Windows and Linux. The code font has digits of equal width, and the pair spacing between digits is removed, because it pulled the dots of IP addresses together. The report uses Bricolage Grotesque for headings and large numbers, Inter for text and JetBrains Mono for labels. All three are embedded with their licenses (`reportkit/fonts`).
+- The window uses Google Sans Flex for text and headings and Google Sans Code for addresses. Both ship with the app under names of their own (`gui/fonts`, made by `tools/make_fonts.py`), so the window looks the same on Windows and Linux. The code font has digits of equal width, and the pair spacing between digits is removed, because it pulled the dots of IP addresses together. The report uses the same fonts, cut down to the letters it needs (`reportkit/fonts`). Digits of equal width stand only in columns of numbers. In names and large numbers they would pull the figures apart.
 - Spacing follows a 4 px grid: 4, 8, 12, 16, 24, 32, 48.
 - A heading sits closer to its content than to the block above it.
 - Text stops at about 72 characters per line. Each sentence of a note starts on its own line (`Para`, `theme.lines()`).
@@ -63,13 +63,15 @@ These rules describe the look and behavior of the window and the report. They co
 - It works from 480 x 400 to a full 4K screen, at Windows scaling of 100% to 250% and text sizes of 100% to 225%. `gui/layoutcheck.py` checks all pages at eight combinations for cut or overlapping text.
 - A narrow window turns columns into rows. Wide tables and charts scroll sideways and keep a readable size.
 - A disabled button has a reason beside it.
+- **Everything that can be pressed** is at least 24 px high and wide, and nothing lies over it. A press counts when it slides a little. The layout check looks for buttons that a mouse cannot reach.
 
 ## The report
 
 - One HTML file. It works offline, without scripts, on a phone, and in print.
 - All data is present: every server, every domain, and every number the app has.
-- Scripts add sorting, filters, the floating bar, tips and entrances. The page holds the same data without them.
-- Layout rules for a screen size are written as `screen and (...)`. Print has its own block: A4 landscape, details open, no floating bar, no light.
+- It follows the window: a sidebar with the sections, and the views overview, charts and all numbers at the top. Under 1,160 px, a floating bar with a list of sections replaces the sidebar.
+- Scripts add the views, sorting, filters, the floating bar, tips and entrances. The page holds the same data without them, with the three views below each other.
+- Layout rules for a screen size are written as `screen and (...)`. Print has its own block. It is A4 landscape on white paper in light and dark mode. All views follow each other, the details are open in two columns, and the sidebar, the bar and the light are gone.
 - On a phone, wide charts and tables scroll inside their card.
 - A bar chart's axis stops at a readable value. A server far beyond it gets a bar to the edge and its number.
 
@@ -77,4 +79,5 @@ These rules describe the look and behavior of the window and the report. They co
 
 - `python tools/check_all.py --with-layout` finds cut and overlapping text.
 - Set `RESOLVENT_SHOTS=<folder>` during a layout check for pictures of every page, and look at them.
+- The window test (`--ui-test`) presses with mouse events at the place where a button is drawn, never by calling the code behind it. On GitHub, the presses come from the mouse of the system (`gui/hands.py`, `tools/click_check.py`).
 - For the report, look at 1440, 1024 and 440 px, light and dark, print, and with scripts turned off.

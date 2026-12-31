@@ -26,7 +26,11 @@ What was decided, when, and why. A decision stays until a newer row replaces it.
 | 31 Dec 2026 | Settings on Linux lie in `~/.config/resolvent-app` | `~/.config/resolvent` belongs to 1.2.0, whose files have another form |
 | 31 Dec 2026 | A redirect of known servers is found by comparing 4 providers with each other | Fixed forms of their names were wrong at the first real try (`docs/METHOD.md`) |
 | 31 Dec 2026 | `METHOD` is 3, and tests of 2.1.0 no longer count | The lists that are on grew from 167 to 262 names, and a score over other names is another score |
-| 31 Dec 2026 | The default selection stays Automatic DNS and 11 resolvers | More would make every test longer. The new resolvers can be ticked |
+| 31 Dec 2026 | The owner approved the list of 36 resolvers. Quad9 (no filter, ECS) and Gcore are on from the start, so 14 are | His choice. With them, a Quick test still takes about 3 minutes, a Standard one 9 and a Thorough one 18 |
+| 31 Dec 2026 | A resolver that becomes a default is added to a saved selection, and one that the person took out stays out | Otherwise nobody with an earlier version would get the new defaults |
+| 31 Dec 2026 | Checks press buttons with the mouse, at the place where they are drawn | The first check of the hidden section called the code behind the version number. It passed, and the owner pressed the number 10 times without any effect |
+| 31 Dec 2026 | About and `--version` name the build | A test build and the release have the same version number |
+| 31 Dec 2026 | The results are calculated a second time by code that shares nothing with the app (`tests/recount.py`), on every build and on both systems | A mistake in the calculation gives no error message. It only gives another number |
 | 31 Dec 2026 | OneDNS stays out | 5 of its 6 protocols did not answer from abroad |
 | 31 Dec 2026 | PDF reports wait | Not important for this release |
 | 31 Dec 2026 | Privacy is no reason to leave facts out of the documents | The owner makes the repository private later. The PIN, passwords, the certificate and its password still never enter it |
