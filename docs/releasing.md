@@ -1,6 +1,6 @@
 # Releasing a version
 
-These steps take a tested build on `dev` to a release for Windows and Linux. They take about 25 minutes, and the owner does them on a Windows PC. Do them in order. The commands name version 3.0.0. For a later version, replace the number.
+These steps take a tested build on `dev` to a release for Windows and Linux. They take about 30 minutes, and the owner does them on a Windows PC. Do them in order. The commands name version 3.0.0. For a later version, replace the number.
 
 ## Before you start
 
@@ -10,7 +10,7 @@ These steps take a tested build on `dev` to a release for Windows and Linux. The
 
 | | For 3.0.0 |
 | --- | --- |
-| Build to release | Filled in after the owner approved the resolver list and tested the packages |
+| Build to release | [52988599902](https://github.com/kapoyhimousername/resolvent-win/actions/runs/52988599902), commit `9799381`, 31 December 2026. GitHub deletes its files on 14 January 2027 |
 | Changes after that commit | Documents only |
 
 The three files of the release come from this one build:
@@ -57,16 +57,19 @@ A good result: the last line shows `#define AppVersion "3.0.0"`. If it shows ano
 ```powershell
 $app = "$HOME\Downloads\resolvent-app-3.0.0"
 $zip = Get-ChildItem "$HOME\Downloads\resolvent-app-folder*.zip" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if (Test-Path $app) { Remove-Item $app -Recurse -Force }
 Expand-Archive -LiteralPath $zip.FullName $app -Force
-(Get-Item "$app\Resolvent.exe").VersionInfo.FileVersion
+Start-Process "$app\Resolvent.exe" -ArgumentList '--version','--out',"`"$app.txt`"" -Wait
+Get-Content "$app.txt"
 ```
 
-A good result: `3.0.0.0`. If it shows another number, the newest zip in Downloads is from an earlier release. Delete the folder `resolvent-app-3.0.0`, download the artifact again, and repeat the block.
+A good result: `Resolvent 3.0.0 (build 9799381 of 2026-12-31)`. The build has to be the commit in the table above. If it is another one, or the line has no build, the newest zip in Downloads is from an earlier build. Download the artifact again and repeat the block.
 
 4. Unpack the two Linux packages, so that the files themselves can be uploaded:
 
 ```powershell
 $linux = "$HOME\Downloads\resolvent-linux-3.0.0"
+if (Test-Path $linux) { Remove-Item $linux -Recurse -Force }
 foreach ($n in 'resolvent-fedora','resolvent-linux') { $z = Get-ChildItem "$HOME\Downloads\$n*.zip" | Sort-Object LastWriteTime -Descending | Select-Object -First 1; Expand-Archive -LiteralPath $z.FullName $linux -Force }
 Get-ChildItem $linux | Select-Object Name, Length
 Get-FileHash "$linux\*" -Algorithm SHA256 | Format-List Path, Hash
@@ -94,7 +97,8 @@ explorer "$HOME\Documents\resolvent-win\installer\output\signed"
 ## 5. Check the signed installer
 
 1. Run `Resolvent-3.0.0-win-x64-setup.exe` from that folder. It installs over the test build, and settings and results stay.
-2. Start Resolvent from the last page. The sidebar shows "Version 3.0.0".
+2. Start Resolvent from the last page and open **About**. The last line says "Build 9799381 of 31 December 2026".
+   Press **Version 3.0.0** under the name Resolvent 7 times. Each press gives a ring of light, and the seventh opens the dialog for the PIN. If it does not open, stop here and do not publish.
 3. In PowerShell, paste:
 
 ```powershell
@@ -103,7 +107,26 @@ Get-AuthenticodeSignature "$env:LOCALAPPDATA\Programs\Resolvent\Resolvent.exe" |
 
 A good result: `Status : Valid`, and the certificate's subject starts with `CN=Vince Retutal`. The path is for an installation with **Only for me**.
 
-## 6. Publish the release
+## 6. Check the Fedora package
+
+On the ThinkBook:
+
+1. Open the build from the table at the top, sign in to GitHub, and click **resolvent-fedora** under **Artifacts**.
+2. Open a terminal and paste:
+
+```
+cd ~/Downloads
+rm -rf resolvent-rpm && mkdir resolvent-rpm
+unzip -o "$(ls -t resolvent-fedora*.zip | head -n 1)" -d resolvent-rpm
+if rpm -q resolvent; then sudo dnf reinstall ./resolvent-rpm/resolvent-3.0.0-1.noarch.rpm; else sudo dnf install ./resolvent-rpm/resolvent-3.0.0-1.noarch.rpm; fi
+resolvent --version
+```
+
+A good result: `Complete!`, and then `Resolvent 3.0.0 (build 9799381 of 2026-12-31)`. The command `dnf install` alone keeps a test package with the same version number, so another build in the last line means that the package was not replaced.
+
+3. Open Resolvent and press **Version 3.0.0** in About 7 times, as on Windows.
+
+## 7. Publish the release
 
 1. Open [a new release](https://github.com/kapoyhimousername/resolvent-win/releases/new).
 2. Click **Choose a tag** (newer pages say **Select tag**), type `v3.0.0`, and click **Create new tag: v3.0.0 on publish**.
@@ -115,9 +138,9 @@ A good result: `Status : Valid`, and the certificate's subject starts with `CN=V
 
 A good result: the [Releases page](https://github.com/kapoyhimousername/resolvent-win/releases) shows "Resolvent 3.0.0" with the label **Latest**, and the 3 files are under **Assets**.
 
-## 7. Clean up
+## 8. Clean up
 
-- In Downloads, delete `resolvent-app-3.0.0`, `resolvent-linux-3.0.0`, the zip files, and the unsigned test installer. Two installers with the same name are easy to confuse.
+- In Downloads, delete `resolvent-app-3.0.0`, `resolvent-app-3.0.0.txt`, `resolvent-linux-3.0.0`, the zip files, and the unsigned test installer. Two installers with the same name are easy to confuse.
 - Delete the `resolvent-win-old-...` folder in Documents when nothing in it is needed.
 
 ## For the next version

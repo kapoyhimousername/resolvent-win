@@ -17,16 +17,15 @@ For whoever continues, a person or a language model. Read [AGENTS.md](../AGENTS.
 | 7 | The owner approved the resolver list (C07) and tried the first packages. His points (F01 to F07) are in | Done |
 | 8 | Release | Open |
 
-## The build to try
+## The build to release
 
-GitHub run [52935643701](https://github.com/kapoyhimousername/resolvent-win/actions/runs/52935643701) of 31 December 2026, commit `8d8ba06`. Every job passed: tests on both systems, the installer over 2.1.0, real tests in the window on Windows, Fedora 44, Fedora 45 and Ubuntu 22.04, the layout at 8 sizes on Windows, and the removal. Later commits up to the release change documents only, unless the owner changes the resolver list or finds a fault. In that case a new build replaces this one.
+GitHub run [52988599902](https://github.com/kapoyhimousername/resolvent-win/actions/runs/52988599902) of 31 December 2026, commit `9799381`. Every job passed: tests on both systems, the installer over 2.1.0, real tests in the window with the mouse of the system on Windows, Fedora 44, Fedora 45 and Ubuntu 22.04, the second calculation of their results, the layout at 8 sizes on Windows, and the removal. Later commits up to the release change documents only. If the owner finds a fault, a new build replaces this one here and in [releasing.md](releasing.md).
 
 ## What to do next
 
 1. The owner tries the new build with [checking-a-build.md](checking-a-build.md), above all the version number in About. Fix what he finds.
-2. Set the date in `CHANGELOG.md`, and check the build in [releasing.md](releasing.md).
-3. He merges `dev` into `main`, signs, and makes the tag and the release. A language model cannot push tags to this repository.
-4. After the release, note the hashes of the files in the tracker, as for 2.1.0.
+2. He merges `dev` into `main`, signs, and makes the tag and the release. A language model cannot push tags to this repository.
+3. After the release, note the hashes of the files in the tracker, as for 2.1.0.
 
 ## What nobody could check yet
 
