@@ -49,6 +49,8 @@ One app for Windows 11 and Linux. It replaces 2.1.0 on Windows and 1.2.0 on Linu
 - The selection mark in the narrow sidebar sat beside its icon.
 - The Windows installer copied a new version over the old one and left libraries of the old version behind. It now clears that folder first. Settings and tests lie elsewhere (`installer/resolvent.iss`).
 - The box of a choice chip touched its border.
+- With text at 200% and more, the footer of the sidebar, the switches and the dialog about lost internet no longer run out of their boxes. The bubble of a chart stays inside the chart.
+- An error in a command without a window (self-test, test, layout check) ends with a report. The packaged Windows app used to show a message box and wait for a click (`cli.py`).
 
 ### For the project
 
