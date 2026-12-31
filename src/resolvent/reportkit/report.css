@@ -53,7 +53,7 @@ p{margin:0;max-width:76ch} .head p,.w12 .th p{max-width:118ch} b,strong,th{font-
 .sheet:popover-open{animation:pop .28s var(--spring)} @keyframes pop{from{opacity:0;transform:translateY(-10px) scale(.97)}}
 
 /* the window's frame: the sidebar, and the sheet of glass that holds the page */
-body{background:var(--bg2)} .sheetpage{min-height:100vh;background:color-mix(in srgb,var(--bg) 84%,transparent)}
+body{background:var(--bg2)} .sheetpage{display:flow-root;min-height:100vh;background:color-mix(in srgb,var(--bg) 84%,transparent)}
 .side{display:none} .brand{display:flex;align-items:center;gap:12px;font:700 13px/1 var(--f);letter-spacing:2.8px;margin:6px 0 18px} .brand img{border-radius:10px}
 .side nav{position:relative;display:grid;gap:14px} .grp{display:grid;gap:2px} .grp a{position:relative;display:flex;align-items:center;gap:12px;min-height:32px;padding:0 14px 0 44px;border-radius:999px;color:var(--tx2);text-decoration:none;font-size:13px;transition:color .2s,background .2s}
 .grp a.vw{min-height:40px;padding-left:14px;color:var(--tx);font-size:14px} .grp a svg{width:18px;height:18px;flex:none;color:var(--tx2);transition:color .2s,transform .35s var(--spring)} .grp a:hover{background:var(--fill);color:var(--tx)} .grp a:hover svg{transform:rotate(-8deg) scale(1.12)}
