@@ -40,6 +40,7 @@ GlassDialog {
         Item {
             Layout.alignment: Qt.AlignHCenter
             implicitWidth: cells.width; implicitHeight: cells.height
+            Accessible.role: Accessible.Grouping; Accessible.name: "PIN with 6 digits"       // Qt gives a password field no name
             transform: Translate { id: off }
             SequentialAnimation {
                 id: shake

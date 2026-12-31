@@ -13,6 +13,7 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: 4
     property bool named: true       // false: the text above it already says what it is
+    Accessible.role: fl.secret ? Accessible.Grouping : Accessible.NoRole; Accessible.name: fl.label    // Qt gives a password field no name
     Text { visible: fl.named; text: fl.label; color: theme.c.tx3; font.pixelSize: Math.round(12 * theme.text); Layout.fillWidth: true; wrapMode: Text.Wrap }
     TextField {
         id: tf

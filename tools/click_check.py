@@ -64,8 +64,14 @@ def main() -> int:
     ImageGrab.grab().save(out / "after.png")
     pin = [c.Name for c, _ in uia.WalkControl(win, maxDepth=25) if "PIN" in c.Name]
     print("PIN dialog:", pin)
+    cancel = next((c for c, _ in uia.WalkControl(win, maxDepth=25) if c.Name == "Cancel" and not c.IsOffscreen), None)
+    if cancel:
+        press(*middle(cancel))
+        time.sleep(1.5)
+    left = [c.Name for c, _ in uia.WalkControl(win, maxDepth=25) if "PIN" in c.Name]
+    print("after Cancel:", left)
     app.terminate()
-    return 0 if pin else 1
+    return 0 if pin and cancel and not left else 1
 
 
 if __name__ == "__main__":
