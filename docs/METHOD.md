@@ -122,6 +122,7 @@ A Standard test at home grew from an estimated 6.0 to 8.2 minutes, and a Thoroug
 - The public servers are measured from the PC. A router with its own cache answers repeated lookups itself, whichever server it uses.
 - The domain lists are chosen by hand. They do not record what a household looks up. The rankings behind them come from Chrome and from companies that use Umbrella.
 - Two servers of one DNS provider may share a cache. The analysis measures this and corrects it when it is beyond the margin of error.
+- The range of a difference holds for one pair of servers. In simulations with 14 and 28 equal servers, 15% to 45% of them were called slower than the fastest. Scores are not affected. Found on 2 January 2027 (`docs/research-dns-tools.md`), planned in `docs/future-releases.md`, section 6.
 
 ## Changing the method
 

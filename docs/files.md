@@ -121,6 +121,7 @@ Every document. `AGENTS.md` gives the reading order.
 | `future-releases.md` | Plans for later versions and what has to be settled first |
 | `releasing.md` | The steps of a release, for the owner |
 | `requirements-tracker.md` | Every request by version, with its state |
+| `research-dns-tools.md` | Other DNS test tools compared with Resolvent, and the proposal for 3.1.0 |
 | `resolver-sources.md` | Source and last check of every resolver address |
 | `router-test.md` | My router: the hidden section, the network it tests, and how to use it |
 | `signing.md` | The signing certificate and how a build is signed |

@@ -1,6 +1,6 @@
 # Planned for future releases
 
-Things Vince asked to keep for a later release of Resolvent. None of them is in 3.0.0. Each entry says what was asked, what the current release does, and what has to be settled before the work starts.
+Things Vince asked to keep for a later release of Resolvent, and faults found after the release. None of them is in 3.0.0. Each entry says what was asked, what the current release does, and what has to be settled before the work starts.
 
 ## 1. Saving a report as a PDF
 
@@ -98,6 +98,30 @@ Make a full private backup first. Links to old commits in `CHANGELOG.md`, the tr
 2. Add a test to `tests/test_router.py`: the upstream at 208.67.220.2 gets the operator "Cisco".
 
 **To settle first:** nothing.
+
+## 6. Ties with the fastest server when many are tested
+
+**Found (2 January 2027):** in the research on other tools (`docs/research-dns-tools.md`). Simulations with the app's own code showed it.
+
+**In 3.0.0:** each server is compared with the fastest one alone. In simulations with 14 and 28 equal servers, 15% to 45% of them were called slower than the fastest in one test. With 2 servers it was about 3%. Scores are right. The list of ties is too short, and Decide can leave out a good server.
+
+**What it needs:**
+
+1. In `src/resolvent/scoring.py`, one joint range for all comparisons with the fastest, from the same draws. A count of 0 resent or failed lookups gets the uncertainty that its number of lookups allows.
+2. The same check for the swaps in `src/resolvent/race.py`, which picks the best of many options.
+3. A test with many equal servers, the new numbers in `docs/METHOD.md`, and the same rule in `tests/recount.py`.
+
+**To settle first:** a comparison of the old and the new rule on real tests, as in 2.1.0.
+
+## 7. Ideas from other tools
+
+**Asked for (2 January 2027):** improvements and features for the next release, from DNS Benchmark v2 and other tools, without forcing any.
+
+**In 3.0.0:** `docs/research-dns-tools.md` compares them point by point.
+
+**What it needs:** the owner's choice from the proposal at the end of that document.
+
+**To settle first:** the questions in the same document.
 
 ## How this file is kept
 

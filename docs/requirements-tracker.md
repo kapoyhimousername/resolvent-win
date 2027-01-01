@@ -358,5 +358,7 @@ The owner tested the packages on Windows and on Fedora, reported no fault, and p
 | Public launch: nothing tied to one home, provider or country (23 December 2026) | Blueprint in `docs/future-releases.md`, section 2. No change now, because the app is shared with friends and family in the Philippines | Deferred |
 | My router: the protected time for the modem's power cut ends at 4:45 instead of 4:40 (1 January 2027) | Placed in a later release by the owner. Described in `docs/future-releases.md`, section 4 | Deferred |
 | My router: OpenDNS Sandbox of the router is taken for another company than the one in the list (found 1 January 2027) | Described in `docs/future-releases.md`, section 5, with a way around it | Deferred |
+| Ties with the fastest are too few when many servers are tested (found 2 January 2027) | Described in `docs/future-releases.md`, section 6 | Deferred |
+| Improvements from DNS Benchmark v2 and other tools, none forced (2 January 2027) | Compared in `docs/research-dns-tools.md`, with a proposal. The owner's choice is open | Deferred |
 | License | GPL-3.0, chosen on 31 December 2026 for 3.0.0 | Done |
 | Name, email, city and Discord name in the app and documents | The owner agrees that they are public | Done |
